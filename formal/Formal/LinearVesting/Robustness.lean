@@ -6,7 +6,8 @@ import Formal.LinearVesting.Spec
 
 What `Spec.specAccepts` guarantees about every transaction it accepts, for every
 script context: no list bounds, any number of inputs, outputs, signatories and
-withdrawals, any values. Proved in plain Lean, without Blaster.
+withdrawals, any values. The aggregate remainder proof uses the arithmetic bound
+`Spec.required_nonneg`.
 
 `ClaimAllowed` and `CancelAllowed` state, in plain terms, when a claim and a cancel are
 allowed, and `claim_iff` and `cancel_iff` prove that the spec accepts exactly those.
@@ -317,6 +318,64 @@ theorem cancel_iff (d : VestingDatum) (ctx : ScriptContext) :
 
 Each theorem: if the spec accepts a claim, then … -/
 
+private def assetKeyLT (a b : VestedAsset) : Prop :=
+  a.policy < b.policy ∨ a.policy = b.policy ∧ a.name < b.name
+
+private theorem assetKeyLT_trans {a b c : VestedAsset}
+    (hab : assetKeyLT a b) (hbc : assetKeyLT b c) : assetKeyLT a c := by
+  rcases hab with hab | ⟨hab, hnameAB⟩ <;> rcases hbc with hbc | ⟨hbc, hnameBC⟩
+  · exact Or.inl (String.lt_trans hab hbc)
+  · exact Or.inl (hbc ▸ hab)
+  · exact Or.inl (hab.symm ▸ hbc)
+  · exact Or.inr ⟨hab.trans hbc, String.lt_trans hnameAB hnameBC⟩
+
+private theorem assetKeyLT_ne {a b : VestedAsset} (hlt : assetKeyLT a b) :
+    (a.policy, a.name) ≠ (b.policy, b.name) := by
+  intro heq
+  obtain ⟨hpolicy, hname⟩ := Prod.mk.inj heq
+  rcases hlt with hlt | ⟨_, hlt⟩
+  · rw [hpolicy] at hlt
+    exact String.lt_irrefl _ hlt
+  · rw [hname] at hlt
+    exact String.lt_irrefl _ hlt
+
+private theorem bundleWellFormed_properties {assets : List VestedAsset}
+    (h : bundleWellFormed assets = true) :
+    (∀ a ∈ assets, 0 ≤ a.total) ∧ assets.Pairwise assetKeyLT := by
+  induction assets with
+  | nil => simp
+  | cons a rest ih =>
+    cases rest with
+    | nil => simpa [bundleWellFormed] using h
+    | cons b rest =>
+      simp only [bundleWellFormed, Bool.and_eq_true, decide_eq_true_eq] at h
+      obtain ⟨⟨htotal, hcompare⟩, hrest⟩ := h
+      have hab : assetKeyLT a b := by
+        by_cases hpolicy : a.policy = b.policy
+        · exact Or.inr ⟨hpolicy, by simpa [hpolicy] using hcompare⟩
+        · have hbeq : (a.policy == b.policy) = false := beq_eq_false_iff_ne.mpr hpolicy
+          exact Or.inl (by simpa [hbeq] using hcompare)
+      obtain ⟨hnonnegative, hordered⟩ := ih hrest
+      refine ⟨?_, List.pairwise_cons.mpr ⟨?_, hordered⟩⟩
+      · intro entry hentry
+        rcases List.mem_cons.mp hentry with rfl | hentry
+        · exact htotal
+        · exact hnonnegative entry hentry
+      · intro entry hentry
+        rcases List.mem_cons.mp hentry with rfl | hentry
+        · exact hab
+        · exact assetKeyLT_trans hab ((List.pairwise_cons.mp hordered).1 entry hentry)
+
+private theorem sum_lower_bound (xs : List Int) (lower : Int)
+    (h : ∀ x ∈ xs, lower ≤ x) : (xs.length : Int) * lower ≤ xs.sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    have hx := h x (by simp)
+    have htail := ih (fun y hy => h y (List.mem_cons_of_mem x hy))
+    simp only [List.length_cons, Int.natCast_succ, Int.add_mul, Int.one_mul, List.sum_cons]
+    omega
+
 section Claim
 variable {d : VestingDatum} {ctx : ScriptContext}
 
@@ -332,6 +391,17 @@ theorem claim_requires_ordered_schedule (h : specAccepts d .claim ctx = true) :
     d.startTime < d.endTime := by
   obtain ⟨_, _, _, _, hs, _⟩ := (claim_iff d ctx).mp h
   exact hs
+
+private theorem claim_requires_well_formed_bundle (h : specAccepts d .claim ctx = true) :
+    bundleWellFormed d.vesting = true := by
+  obtain ⟨_, _, _, _, _, _, _, hb, _⟩ := (claim_iff d ctx).mp h
+  exact hb
+
+/-- An accepted claim has one schedule total per policy and asset name. -/
+theorem claim_requires_unique_asset_keys (h : specAccepts d .claim ctx = true) :
+    (d.vesting.map (fun a => (a.policy, a.name))).Nodup :=
+  (bundleWellFormed_properties (claim_requires_well_formed_bundle h)).2.map _
+    (fun _ _ hlt => assetKeyLT_ne hlt)
 
 /-- R4: an accepted claim spends a vesting UTxO among the inputs, carrying the datum
 inline, not as a hash. -/
@@ -376,6 +446,32 @@ theorem claim_requires_continuation_per_input {own : TxOut} {t : Int}
   rcases hrest with hend | ⟨hle, _⟩
   · exact absurd hend (Int.not_le.mpr hbefore)
   · exact hle
+
+/-- I2: before vesting ends, the matching continuations of an accepted claim
+collectively retain at least the required remainder of each scheduled asset
+multiplied by the number of inputs sharing the full address and inline datum. -/
+theorem claim_preserves_unvested_value {own : TxOut} {t : Int} {a : VestedAsset}
+    (h : specAccepts d .claim ctx = true)
+    (hown : ownInputOf ctx = some own) (ht : claimTimeOf ctx = some t)
+    (hbefore : t < d.endTime) (ha : a ∈ d.vesting) :
+    (sharedInputCount d own ctx.scriptContextTxInfo : Int) *
+        required a.total d.startTime d.endTime t ≤
+      ((continuations d own ctx.scriptContextTxInfo).map
+        (fun o => valueOf a.policy a.name o.txOutValue)).sum := by
+  let outputs := continuations d own ctx.scriptContextTxInfo
+  let remainder := required a.total d.startTime d.endTime t
+  let balance := fun o : TxOut => valueOf a.policy a.name o.txOutValue
+  have htotal := (bundleWellFormed_properties (claim_requires_well_formed_bundle h)).1 a ha
+  have hnonnegative : 0 ≤ remainder := required_nonneg _ _ _ _ htotal (claim_requires_ordered_schedule h)
+  have hcount : (sharedInputCount d own ctx.scriptContextTxInfo : Int) ≤ (outputs.length : Int) :=
+    Int.ofNat_le.mpr (claim_requires_continuation_per_input h hown ht hbefore)
+  have hsum : (outputs.length : Int) * remainder ≤ (outputs.map balance).sum := by
+    have hvalues : ∀ qty ∈ outputs.map balance, remainder ≤ qty := by
+      intro qty hqty
+      obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hqty
+      exact claim_requires_remainder h hown ht hbefore o ho a ha
+    simpa only [List.length_map] using sum_lower_bound (outputs.map balance) remainder hvalues
+  exact Int.le_trans (Int.mul_le_mul_of_nonneg_right hcount hnonnegative) hsum
 
 /-- R3, I3: before the end of vesting, an accepted claim has an output at the
 vesting UTxO's own address carrying the same datum inline. -/
@@ -542,6 +638,13 @@ theorem reject_claim_underfunded_batch {own o₁ o₂ : TxOut} {t : Int} {a : Ve
 theorem reject_claim_bad_schedule (hs : d.endTime ≤ d.startTime) :
     specAccepts d .claim ctx = false :=
   Bool.eq_false_iff.mpr fun h => absurd hs (Int.not_le.mpr (claim_requires_ordered_schedule h))
+
+/-- R7: a claim is rejected when an asset key appears twice, regardless of
+the entries' positions and quantities. -/
+theorem reject_claim_duplicate_asset_keys
+    (hdup : ¬ (d.vesting.map (fun a => (a.policy, a.name))).Nodup) :
+    specAccepts d .claim ctx = false :=
+  Bool.eq_false_iff.mpr fun h => hdup (claim_requires_unique_asset_keys h)
 
 /-- A claim with no claim time, because its validity range has no finite lower
 bound or does not decode, is rejected. -/

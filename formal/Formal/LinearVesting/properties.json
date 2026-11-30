@@ -107,10 +107,15 @@
   },
   {
     "id": "LV-010",
-    "title": "No release beyond the vested amount",
+    "title": "Claims preserve unvested value",
     "category": "vesting-escrow",
-    "summary": "Every matching continuation of a partial claim accepted by the model holds the required remainder of every vested asset. The compiled-validator corollaries cover constructed single-native-asset claims with one output under their stated hypotheses. Tests exercise the exact remainder, one unit short, time boundaries and rounding.",
+    "summary": "Before vesting ends, the model requires each matching continuation to hold the scheduled remainder of every asset. Their combined quantity for each asset is at least the per-instance remainder times the number of spent inputs sharing the full address and inline datum. The model rejects repeated asset keys at any position. Two concrete compiled-validator checks return an evaluation error for a repeated key before and at full vesting. The compiled remainder corollaries cover constructed single-native-asset claims with one output under their stated hypotheses.",
     "theorems": [
+      "Formal.LinearVesting.Robustness.claim_preserves_unvested_value",
+      "Formal.LinearVesting.Robustness.claim_requires_unique_asset_keys",
+      "Formal.LinearVesting.Robustness.reject_claim_duplicate_asset_keys",
+      "Formal.LinearVesting.Tests.validator_reject_claim_duplicate_asset_keys_partial",
+      "Formal.LinearVesting.Tests.validator_reject_claim_duplicate_asset_keys_full",
       "Formal.LinearVesting.Robustness.claim_requires_remainder",
       "Formal.LinearVesting.Robustness.reject_claim_over_release",
       "Formal.LinearVesting.Corollaries.claim_sound_partial",
