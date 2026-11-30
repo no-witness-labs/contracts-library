@@ -447,7 +447,7 @@ theorem claim_requires_continuation_per_input {own : TxOut} {t : Int}
   · exact absurd hend (Int.not_le.mpr hbefore)
   · exact hle
 
-/-- I2: before vesting ends, the matching continuations of an accepted claim
+/-- I2a: before vesting ends, the matching continuations of an accepted claim
 collectively retain at least the required remainder of each scheduled asset
 multiplied by the number of inputs sharing the full address and inline datum. -/
 theorem claim_preserves_unvested_value {own : TxOut} {t : Int} {a : VestedAsset}
