@@ -18,11 +18,9 @@ Decisions that are not in `spec.md`:
   redeemers, also for `Close` (see SET-016).
 - A redeemer that does not decode is rejected.
 
-Two points come from `spec.md` and not from the Aiken code:
-
-- P4: the continuation must have `next_apply = now + apply_delay` exactly.
-  The Aiken code accepts `next_apply ≥ now + apply_delay`.
-- `apply_delay` is not checked. A negative delay is possible (`spec.md` §6.a).
+`Propose` uses the finite upper validity bound and checks
+`next_apply ≥ upper + apply_delay`. The model leaves `apply_delay` unconstrained
+(`spec.md` §6.a).
 -/
 
 namespace Formal.Settings.Spec
@@ -170,6 +168,12 @@ def nowOf (info : TxInfo) : Option Int :=
   | some (.FiniteLowerBound t _) => some t
   | _ => none
 
+/-- The finite upper validity bound used by `Propose`. -/
+def upperOf (info : TxInfo) : Option Int :=
+  match (IsData.fromData info.txInfoValidRange : Option POSIXTimeRange) with
+  | some ⟨_, .FiniteUpperBound t _⟩ => some t
+  | _ => none
+
 /-! ## Parts of the transaction -/
 
 /-- A key signs the transaction. A script has a withdrawal in the transaction. -/
@@ -200,7 +204,7 @@ def holdsOnlyNft (policy : ScriptHash) (name : TokenName) (v : List (Data × Dat
   v.filter (fun e => e.1 != Data.B "") ==
     [(Data.B policy, Data.Map [(Data.B name, Data.I 1)])]
 
-/-- The datum of a settings output, if the output has the necessary form (M3, P3, A4):
+/-- The datum of the launch output, if the output has the necessary form (M3):
 only the NFT and ADA, an inline datum, and no reference script. The address is
 not checked here. -/
 def settingsOutputDatum (policy : ScriptHash) (name : TokenName) (o : TxOut) : Option Data :=
@@ -208,13 +212,18 @@ def settingsOutputDatum (policy : ScriptHash) (name : TokenName) (o : TxOut) : O
   | .OutputDatum d, none => if holdsOnlyNft policy name o.txOutValue then some d else none
   | _, _ => none
 
-/-- The datum of the continuation at `outIx` (P3, A4). The continuation must have
-the full address of the spent UTxO. The policy is the script hash of that address. -/
-def continuationDatum (p : Params) (own : TxOut) (info : TxInfo) (outIx : Int) :
-    Option Data :=
-  match scriptHashOf own, outputAt info.txInfoOutputs outIx with
-  | some h, some o =>
-      if o.txOutAddress == own.txOutAddress then settingsOutputDatum h p.tokenName o else none
+/-- The inline datum of the selected continuation (P3, A4). The output preserves
+the full input address and exact non-ADA value, carries at least the input's
+lovelace, and has no reference script. The value helpers assume canonical values. -/
+def continuationDatum (own : TxOut) (info : TxInfo) (outIx : Int) : Option Data := do
+  let o ← outputAt info.txInfoOutputs outIx
+  match o.txOutDatum, o.txOutReferenceScript with
+  | .OutputDatum d, none =>
+      if o.txOutAddress == own.txOutAddress &&
+        withoutLovelace o.txOutValue == withoutLovelace own.txOutValue &&
+        decide (lovelaceOf own.txOutValue ≤ lovelaceOf o.txOutValue) then
+        some d
+      else none
   | _, _ => none
 
 /-! ## The checks for each redeemer (§6.c) -/
@@ -248,15 +257,15 @@ def burnOk (policy : ScriptHash) (info : TxInfo) : Bool :=
 
 /-- `Propose`: P1, P3, P4. P0 is in `spendOk`. -/
 def proposeOk (p : Params) (d : SettingsDatum) (own : TxOut) (info : TxInfo)
-    (now outIx : Int) : Bool :=
+    (upper outIx : Int) : Bool :=
   -- P1
   authorized p.proposeAuth info &&
   -- P3, P4
-  match continuationDatum p own info outIx with
+  match continuationDatum own info outIx with
   | some raw =>
       match datumOfData raw with
       | some ⟨c, some next, some t⟩ =>
-          c == d.current && t == now + p.applyDelay &&
+          c == d.current && decide (t ≥ upper + p.applyDelay) &&
           p.validateDatum next && next != d.current
       | _ => false
   | none => false
@@ -273,7 +282,7 @@ def applyOk (p : Params) (d : SettingsDatum) (own : TxOut) (info : TxInfo)
       decide (now ≥ t) &&
       -- A4, A5
       p.validateDatum next &&
-      continuationDatum p own info outIx == some (datumData ⟨next, none, none⟩)
+      continuationDatum own info outIx == some (datumData ⟨next, none, none⟩)
   | _, _ => false
 
 /-- `Close`: C1–C3. The spend side asks for a negative quantity (§5.d). -/
@@ -297,8 +306,8 @@ def spendOk (p : Params) (d : SettingsDatum) (r : SpendRedeemer) (own : TxOut)
   match r with
   | .propose outIx =>
       -- P0
-      match nowOf info with
-      | some now => proposeOk p d own info now outIx
+      match upperOf info with
+      | some upper => proposeOk p d own info upper outIx
       | none => false
   | .apply outIx =>
       -- A0
