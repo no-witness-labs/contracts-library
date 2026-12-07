@@ -47,3 +47,21 @@ about transaction submission and ledger inclusion.
 ## Proof evidence
 
 The decisions above record catalogue acceptance. For a completed proof, record the checked theorem, its assumptions and bounds, and the commands and results for the controls. For compiled claims, link the artifact and a direct proof or checked agreement with the model. Record build and axiom checks.
+
+## How do we run the compiled fixture?
+
+From `formal/`:
+
+```sh
+lake build +Formal.Settings.Spec
+lake env lean --run Formal/Settings/ApplyFixture.lean
+```
+
+The fixture applies the five values in `ApplyFixture.parameters` to the pinned
+reference script. A synthetic Plutus V3 context uses a Settings input, a fee
+input authorized by the applier key, a continuation at `out_ix = 0`, and change.
+[Fixture](ApplyFixture.lean) · [Validator metadata](validator-metadata.json)
+
+The model and compiled script must agree on acceptance at the deadline and
+rejection of the early and wrong-datum cases. Each case has a 100,000 CEK-step
+bound. A rejection control requires a script error within that bound.
