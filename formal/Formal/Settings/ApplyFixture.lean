@@ -38,19 +38,20 @@ def fuel : Nat := 100000
 
 /-- Synthetic Plutus V3 context with one Settings input and one fee input.
 The continuation is at output zero and the change goes to the applier. -/
-def context (policy : ScriptHash) (deadline lowerBound : Int) (pending promoted : Data) :
+def contextWithState (policy : ScriptHash) (pending : Option Data) (deadline : Option Int)
+    (validRange continuationDatum : Data) :
     ScriptContext :=
   let applier := repeatedByte 28 0x33
   let ownRef : TxOutRef := ⟨repeatedByte 32 0x44, 0⟩
   let feeRef : TxOutRef := ⟨repeatedByte 32 0x55, 0⟩
-  let inputDatum := datumData ⟨.I 0, some pending, some deadline⟩
+  let inputDatum := datumData ⟨.I 0, pending, deadline⟩
   let spent : TxOut :=
     ⟨⟨.ScriptCredential policy, none⟩,
       lovelaceValue 4000000 ++ singleton policy parameters.tokenName 1,
       .OutputDatum inputDatum, none⟩
   let feeInput : TxOut :=
     ⟨⟨.PubKeyCredential applier, none⟩, lovelaceValue 5000000, .NoOutputDatum, none⟩
-  let continuation := { spent with txOutDatum := .OutputDatum (datumData ⟨promoted, none, none⟩) }
+  let continuation := { spent with txOutDatum := .OutputDatum continuationDatum }
   let change := { feeInput with txOutValue := lovelaceValue 4800000 }
   let redeemer := spendRedeemerData (.apply 0)
   { scriptContextTxInfo :=
@@ -61,7 +62,7 @@ def context (policy : ScriptHash) (deadline lowerBound : Int) (pending promoted 
         txInfoMint := []
         txInfoTxCerts := []
         txInfoWdrl := []
-        txInfoValidRange := IsData.toData (after lowerBound)
+        txInfoValidRange := validRange
         txInfoSignatories := [applier]
         txInfoRedeemers := [(.Spending ownRef, redeemer)]
         txInfoData := []
@@ -73,6 +74,10 @@ def context (policy : ScriptHash) (deadline lowerBound : Int) (pending promoted 
     scriptContextRedeemer := redeemer
     scriptContextScriptInfo := .SpendingScript ownRef (some inputDatum) }
 
+def context (policy : ScriptHash) (deadline lowerBound : Int) (pending promoted : Data) : ScriptContext :=
+  contextWithState policy (some pending) (some deadline) (IsData.toData (after lowerBound))
+    (datumData ⟨promoted, none, none⟩)
+
 private def require (ok : Bool) (message : String) : IO Unit :=
   unless ok do throw (IO.userError message)
 
@@ -81,8 +86,8 @@ private def fromHex (hex : String) : IO ByteString := do
     | throw (IO.userError "Invalid fixture hex")
   pure ⟨String.mk bytes⟩
 
-private def loadScript : IO Program := do
-  let metadata ← IO.ofExcept (Json.parse (← IO.FS.readFile "Formal/Settings/validator-metadata.json"))
+private def decodeScript (source : String) : IO Program := do
+  let metadata ← IO.ofExcept (Json.parse source)
   for (key, expected) in [
       ("validator_name", "settings"),
       ("source_commit", "edf462893d0b766640fe80b8e1ca6726b3dd1708"),
@@ -99,6 +104,14 @@ private def loadScript : IO Program := do
   require (blake2b_224 (ByteString.cons 3 bytes) == expectedHash) "Unexpected Settings script bytes"
   IO.ofExcept (singleCborEncodedScriptFromHex? hex)
 
+/-- Unapplied program decoded from the hash-checked Settings metadata. -/
+def referenceScript : Program := by_elab
+  return Lean.toExpr (← decodeScript (include_str "validator-metadata.json"))
+
+/-- Payment script hash and NFT policy for the five fixture parameters. -/
+def policy : ScriptHash := by_elab
+  return Lean.toExpr (← fromHex policyHex)
+
 /-- Exhaustion leaves the evaluator without a terminal result. -/
 private def runFor : State → Nat → Option State
   | .Halt value, _ => some (.Halt value)
@@ -106,9 +119,14 @@ private def runFor : State → Nat → Option State
   | _, 0 => none
   | state, steps + 1 => runFor (step default state) steps
 
+/-- Run the five-parameter Settings program on the encoded context, up to `fuel` CEK steps. -/
+def evaluate (program : Program) (ctx : ScriptContext) : Option State :=
+  let .Program _ body := program
+  let applied := applyParams body ((paramsData parameters).map toTerm)
+  runFor (initialState (applyParams applied [toTerm ctx])) fuel
+
 def check : IO Unit := do
-  let .Program _ body ← loadScript
-  let policy ← fromHex policyHex
+  let program ← decodeScript (← IO.FS.readFile "Formal/Settings/validator-metadata.json")
   let paramData := paramsData parameters
   let expectedParams : List Data :=
     [ .Constr 0 [.B (repeatedByte 32 0x11), .I 0]
@@ -117,7 +135,6 @@ def check : IO Unit := do
     , .I 60000
     , .B "SET" ]
   require (paramData == expectedParams) "Fixture parameter encoding changed"
-  let script := applyParams body (paramData.map toTerm)
   let deadline := 1700000000000
   let pending : Data := .Constr 7 [.I 42, .List [.B "settings"]]
   let cases :=
@@ -125,8 +142,7 @@ def check : IO Unit := do
     , ("Apply one second early", context policy deadline (deadline - 1000) pending pending, false)
     , ("Apply with the wrong continuation datum", context policy deadline deadline pending (.I 0), false) ]
   for (label, ctx, expected) in cases do
-    let state := initialState (applyParams script [toTerm ctx])
-    let accepted ← match runFor state fuel with
+    let accepted ← match evaluate program ctx with
       | some (.Halt (.VCon .Unit)) => pure true
       | some .Error => pure false
       | some _ => throw (IO.userError s!"{label}: unexpected evaluator result")

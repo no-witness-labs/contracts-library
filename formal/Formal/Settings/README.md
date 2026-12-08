@@ -50,18 +50,41 @@ The decisions above record catalogue acceptance. For a completed proof, record t
 
 ## How do we run the compiled fixture?
 
-From `formal/`:
+From `formal/`, use Lean 4.24.0 and Z3 4.15.2.
 
 ```sh
-lake build +Formal.Settings.Spec
+lake build +Formal.Settings.Apply
 lake env lean --run Formal/Settings/ApplyFixture.lean
 ```
 
-The fixture applies the five values in `ApplyFixture.parameters` to the pinned
-reference script. A synthetic Plutus V3 context uses a Settings input, a fee
-input authorized by the applier key, a continuation at `out_ix = 0`, and change.
+The fixture applies five parameters to the pinned `edf4628` bytecode, in order.
+
+| Parameter | Fixture value |
+| --- | --- |
+| Seed UTxO | Transaction ID of 32 `0x11` bytes, output 0 |
+| Proposer | Key hash of 28 `0x22` bytes |
+| Applier | Key hash of 28 `0x33` bytes |
+| Apply delay | 60,000 ms |
+| NFT name | UTF-8 `SET` |
+
+The applier signs and supplies a 5 ADA fee input. The Settings input holds 4 ADA
+and one Settings NFT. Output 0 keeps the address and value and carries an inline
+datum. The applier receives 4.8 ADA in change, leaving a 0.2 ADA fee.
 [Fixture](ApplyFixture.lean) · [Validator metadata](validator-metadata.json)
 
-The model and compiled script must agree on acceptance at the deadline and
-rejection of the early and wrong-datum cases. Each case has a 100,000 CEK-step
-bound. A rejection control requires a script error within that bound.
+At the deadline the model and compiled script accept. One second early, or with
+the wrong promoted value, both reject. Each compiled rejection reaches a script
+error within 100,000 CEK steps.
+
+## What does the shared lemma prove?
+
+On this transaction shape, compiled acceptance requires a complete pending pair,
+a finite lower bound at or after its deadline, and the exact promoted datum with
+both pending fields cleared. Those conditions also suffice. The pending value,
+deadline, typed validity interval and raw inline output datum vary independently.
+The bound is 100,000 CEK steps. Ledger admission and execution-unit costs are
+outside the claim. [Settings spec §6.c](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L366-L379) · [Shared lemma and model agreement](Apply.lean)
+
+The catalogue links `requires_deadline` for SET-001 and `promotes_pending` for
+SET-002. Both follow from `acceptance_iff`. The axiom reports include
+`Blaster.Tactic.blasterProven` alongside Lean’s standard axioms.
