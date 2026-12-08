@@ -3,3 +3,4 @@ import Formal.Settings.Common
 import Formal.Settings.Burn
 import Formal.Settings.Close
 import Formal.Settings.Mint
+import Formal.Settings.Apply
