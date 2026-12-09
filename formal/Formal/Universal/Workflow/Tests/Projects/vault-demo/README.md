@@ -1,18 +1,16 @@
 # Vault demo
 
 A small Aiken project for inspecting Plutus UPV's generated Lean files and
-execution evidence. All three validators have no script parameters and declare a
+execution evidence. Both validators have no script parameters and declare a
 spending handler.
 
 | Validator | Behavior | UP-001 result when the five obligations complete |
 | --- | --- | --- |
 | `vault.vault` | Requires the datum's owner to sign spending; rejects other purposes | Five PASS |
-| `vault_buggy.vault_buggy` | Deliberately accepts spending and other purposes | Five FAIL |
 | `linear_vesting.linear_vesting` | Linear vesting with Claim and Cancel actions | Five PASS |
 
-UP-001 checks undeclared purposes. These checks do not establish the spending
-handler's authorization correctness. The buggy validator is a negative control
-for the workflow.
+UP-001 checks undeclared purposes. The [UP-001 fixture](../../UP001/README.md)
+contains the deliberately permissive vault used as the negative control.
 
 ## Build and run
 
@@ -30,8 +28,8 @@ The demo's blueprint, build cache, and optional generated artifacts stay ignored
 by Git. No automatic Aiken build is added to the app or aggregate workflow tests.
 
 The default command plans 24 property/model combinations for each validator,
-72 in total. The terminal shows what completed for this build. For UP-000 and
-UP-004, inspect the results for the two spending models on each vault. TxM-010
+48 in total. The terminal shows what completed for this build. For UP-000 and
+UP-004, inspect the results for the two spending models on the vault. TxM-010
 requires one input. TxM-011 also permits a key input. Each model binds the
 script input to the supplied validator's hash. The linear-vesting datum falls
 outside their supported schema. See the [property bank](../../../../Properties/README.md)
@@ -64,7 +62,7 @@ the individual results and logs.
 
 ## Provenance and regression fixtures
 
-The two vault validator sources are copied unchanged from the pinned
+The vault validator source comes from the pinned
 [UP-001 fixture project](../../UP001/Inputs), originally attributed to
 [PR #47's demo](https://github.com/no-witness-labs/contracts-library/tree/0dde8ae76e3f8a239bf06685f72327aed4a7c3ef/formal/Universal/Demo/aiken).
 The source snapshot records Apache-2.0 licensing. This editable project has its
