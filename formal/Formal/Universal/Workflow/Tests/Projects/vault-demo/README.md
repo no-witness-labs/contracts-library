@@ -56,9 +56,8 @@ For an executed check, `Generated/Types.lean` contains the program and evaluator
 contains the submitted obligation. `sources/index.json` at the run root identifies
 the captured imports. A skipped pairing records its reason in the run evidence.
 
-The app's exit code describes completion and retention. A deliberately failing
-vault check can therefore appear in a completed run with exit code 0; inspect
-the individual results and logs.
+The app's exit code describes completion and retention. Inspect the individual
+results and logs to see which checks passed.
 
 ## Provenance and regression fixtures
 

@@ -3,7 +3,7 @@ version = "0.0.0"
 compiler = "v1.1.21"
 plutus = "v3"
 license = "Apache-2.0"
-description = "Payment ordering and quorum checks for transaction-model compatibility"
+description = "Two spending validators for distribution receipts and committee rotation"
 
 [[dependencies]]
 name = "aiken-lang/stdlib"
