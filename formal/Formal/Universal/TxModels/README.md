@@ -6,8 +6,6 @@ The public command discovers each selected model's `runnable` export directly.
 The runtime interface uses the pure purpose type in `Formal.Universal.Workflow.Types.Target`;
 native context constructors keep their ledger input types.
 
-The [phase 3 experiment guide](PHASE3.md) records the compatibility baseline and candidate approaches.
-
 ```text
 TxModels/
   README.md
