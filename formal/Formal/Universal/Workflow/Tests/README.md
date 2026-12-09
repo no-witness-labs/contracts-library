@@ -28,7 +28,7 @@ change and the limits of the updated command examples.
 
 [Aiken test projects](Projects/README.md) provide editable examples for manual
 inspection. Start with [vault-demo](Projects/vault-demo/README.md) to see generated
-UP-001 Lean files for the vault and vesting validators.
+UP-001 Lean files for passing and deliberately failing validators.
 
 From `formal/`, run all workflow tests with verbose logs:
 
@@ -152,7 +152,7 @@ where supporting definitions live.
 coverage. The runtime scenarios in UP012 use [preparation-demo](UP012/preparation-demo/README.md); earlier full
 UP-012 and public CLI validation produced
 the expected positive, negative, and failed-applicability outcomes. The [vault-demo guide](Projects/vault-demo/README.md#build-and-run)
-records the current selection for the two validators.
+records the current selection for the demo.
 
 ## Transaction-model admission probe
 
