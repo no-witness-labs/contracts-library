@@ -98,6 +98,8 @@ lake exe workflow_sources_tests
 lake exe workflow_review_tests
 ```
 
+## Workflow scenarios
+
 | Scenario | Coverage | Definition/model source |
 | --- | --- | --- |
 | [UP000](UP000/README.md) | Native app/engine Claim/Cancel acceptance, retained output, two skip paths, and synthetic always-error controls | Native UP-000, TxM-007/008, and the original UP012 fixture |
@@ -151,8 +153,5 @@ where supporting definitions live.
 `workflow_preparation_tests` adds pure compatibility and compiled-program admission
 coverage. The runtime scenarios in UP012 use `preparation-demo`; earlier full
 UP-012 and public CLI validation produced
-the expected positive, negative, and failed-applicability outcomes. The historical
-vault-demo pilot expectations covered 30 combinations and 45 generated Lean files.
-With UP-000, UP-004, UP-007, UP-008, UP-011, UP-013, and UP-014 registered, its default selection has 60 combinations;
-the thirty added pairs are skipped and generate no Lean files. These expectations do not claim a
-new run of that demo.
+the expected positive, negative, and failed-applicability outcomes. See the [vault-demo guide](Projects/vault-demo/README.md#build-and-run) for the
+current default selection and the models supported by each validator.

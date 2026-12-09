@@ -10,24 +10,26 @@ From `formal/`:
 lake exe workflow_up001_tests
 ```
 
-The suite invokes the public CLI for a passing vault, deliberately failing
-vault, invalid compiled code, and a tiny execution deadline. Expected outcomes
-are PASS/0, FAIL/1, and INCONCLUSIVE/2, with reports under `formal/output/`.
+The suite runs `workflow_legacy_fixture` and checks the driver’s verdict and exit
+code. The passing vault yields PASS/0, the deliberately failing vault yields
+FAIL/1, and invalid code or an expired deadline yields INCONCLUSIVE/2. Reports
+are saved under `formal/output/`. See the [public CLI exit codes](../../Docs/USER-GUIDE.md#time-limits-and-exit-codes)
+for the `plutus-upv run` contract.
 
 ## Inputs and source attribution
 
 `Inputs/plutus.json`, `Inputs/aiken.toml`, `Inputs/aiken.lock`, and the two Aiken
 source files preserve the exact contents of [PR #47's demo project](https://github.com/no-witness-labs/contracts-library/tree/0dde8ae76e3f8a239bf06685f72327aed4a7c3ef/formal/Universal/Demo/aiken).
 The snapshot records Aiken `v1.1.19+e525483` and Apache-2.0 licensing. It does not
-require an Aiken rebuild to run the CLI checks.
+require an Aiken rebuild to run the scenario checks.
 
 Blueprint SHA-256:
 `afd375487a56be74f83f60e7c94fc2008f6e79b418a7bde3f1575bb4c6c9b426`.
 
 `Inputs/invalid-code.json` deliberately supplies non-hexadecimal code for an
-input-error test. `Expected/declarations.lean.txt` preserves the reviewed five
-propositions from candidate PR #49 at `b44b6b0757a75d79b79a4de4712523ee3978760e`,
-with only the separately approved bound change to literal `5000000`.
+input-error test. `Expected/declarations.lean.txt` fixes the five generated declarations for the
+shared UP-001 statement at `5000000` CEK steps. [DefinitionEquivalence.lean](DefinitionEquivalence.lean)
+checks the shared statement against its expanded form for all six purposes.
 
 The native declaration checks compare against this fixed oracle. They do not
 regenerate expected output from the candidate implementation. The complete
