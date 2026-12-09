@@ -2,7 +2,7 @@
 
 Phase 3 broadens the range of validators and actions that can use the M1.1 transaction models. The starting point is the [Phase 2 merge](https://github.com/no-witness-labs/contracts-library/pull/159) at `5fa4a85`. The [Phase 2 coverage table](../Properties/PHASE2.md) identifies the existing models, test domains and execution bounds.
 
-## Existing admission covered five of the 15 fixture entries
+## Production admission covers five of the 19 fixture entries
 
 TxM-009, TxM-010 and TxM-011 use the same spending-schema requirements. The [probe](Tests/ProbeCompatibility.lean) passes each logical validator in the selected blueprints through the existing input parser and compatibility checker. The panel counts a validator once per blueprint, including the two vesting entries.
 
@@ -14,6 +14,8 @@ TxM-009, TxM-010 and TxM-011 use the same spending-schema requirements. The [pro
 | Original vesting, in the workflow fixture and on-chain blueprint | 2 | 0 | Datum constructor field count differs |
 | Missing-datum control | 1 | 0 | The spending datum schema is absent |
 | DAO and Settings entries in the on-chain blueprint | 6 | 0 | The programs have unapplied parameters |
+| Output-count and fee-limit controls | 2 | 0 | Multi-branch redeemers |
+| Distribution receipt and quorum certificate | 2 | 0 | Datums contain two or three keys |
 
 Using Lean 4.24.0 and the pinned packages, the existing [two-action precheck](../Properties/Tests/TwoActions/Prepare.lean) separately selected tags 0 and 1 on the frozen compiled fixture. It built a model-valid context at the computed validator hash for each tag and refused an undeclared action. That result identifies a useful path around the single-alternative restriction. It measures context construction and model validity. Validator acceptance and rejection require separately scoped execution evidence.
 
@@ -29,9 +31,9 @@ Field-bearing actions have a distinct unsupported result.
 
 | Fixture and action | Declared tag | One concrete sample |
 | --- | ---: | --- |
-| [output_count](Tests/FieldlessActions/Fixture/validators/output_count.ak), Single | 0 | Returned unit with one output |
+| [output_count](../Workflow/Tests/Projects/action-compatibility/validators/output_count.ak), Single | 0 | Returned unit with one output |
 | output_count, Split | 1 | Reached an explicit CEK error with one output |
-| [fee_limit](Tests/FieldlessActions/Fixture/validators/fee_limit.ak), AtMost(Int) | 0 | Skipped because the encoder supplies no integer argument |
+| [fee_limit](../Workflow/Tests/Projects/action-compatibility/validators/fee_limit.ak), AtMost(Int) | 0 | Skipped because the encoder supplies no integer argument |
 | fee_limit, Pay | 1 | Returned unit with a positive fee |
 
 The [fixture check](Tests/FieldlessActions/Check.lean) uses 3,000,000 lovelace
@@ -55,12 +57,15 @@ lake env lean Formal/Universal/TxModels/Tests/FieldlessActions/Check.lean
 A successful run prints the six outcomes, the field-bearing skip and
 `Fieldless-action controls passed.` The controls cover missing actions and
 datums, unapplied parameters, duplicate constructor tags and unsupported
-schema constraints. To extend the baseline command below, append
-`Formal/Universal/TxModels/Tests/FieldlessActions/blueprint.json`.
+schema constraints.
 
-The [Aiken project](Tests/FieldlessActions/Fixture/aiken.toml) pins compiler
-v1.1.21 and stdlib v3.0.0. Run `aiken build -D` in `Fixture/` and compare its
-`plutus.json` byte-for-byte with the adjacent frozen `blueprint.json`.
+The [Aiken project](../Workflow/Tests/Projects/action-compatibility/aiken.toml) pins compiler
+v1.1.21 and stdlib v3.0.0. From `formal/`, rebuild and compare the frozen input:
+
+```sh
+aiken build -D Formal/Universal/Workflow/Tests/Projects/action-compatibility
+cmp Formal/Universal/Workflow/Tests/Projects/action-compatibility/plutus.json Formal/Universal/TxModels/Tests/FieldlessActions/blueprint.json
+```
 
 ## Two validators exercise the property mutations
 
@@ -69,13 +74,13 @@ tests UP-015 output reversal and UP-012 signer removal on four actions. The rece
 has two distinct recipients. The certificate has three distinct committee keys.
 The original one-key datum requirement refuses both validators. The experimental
 selector admits their fieldless actions with a two-key or three-key datum requirement.
-The unchanged production probe admitted five of 19 fixture entries after adding them.
+The tests require two distinct payout outputs or multiple distinct committee signers.
 
 ## Compare action-specific encoding and composable transaction shapes
 
-1. Specialize the redeemer encoder to one declared constructor at a time. Start with fieldless actions and retain the one-input, one-output ADA transaction. Check both redeemer positions and the spent input's script hash. Use the single-action fixtures and both tags of the two-action fixture as controls. Include an undeclared tag and a missing datum as admission controls.
-2. Compare that schema-driven approach with transaction profiles assembled from the existing builders. Use a continuation with an inline datum and a separate payout as the first structural extension. Hold the action encoding fixed. The blueprint describes data encodings, and the profile supplies transaction shape. Add fields, assets and parameter application one at a time to measure their effect on coverage.
-3. For each validator and action, record the first failed premise or a concrete witness for the proposed family. Count schema admission, existence of a model-valid context and validator outcomes separately. Compare both approaches on the same fixture panel before proposing a new model ID or applying a property to it.
+1. Extend the fieldless encoder to one declared integer field. Use the currently skipped AtMost(Int) action with the existing one-input, one-output transaction, and retain Pay as a fieldless control.
+2. Hold the action encoding fixed and vary the transaction structure. Try a continuation with an inline datum and a separate payout. Record the required inputs, assets and output relationships.
+3. Compare the approaches on the same panel using schema admission, model-valid witnesses and concrete execution outcomes. Record the failed premise for each unsupported pairing before proposing a new model ID.
 
 A compatibility claim should name the validator artifact, action encoding and transaction family. The original vesting snapshot remains a regression reference. An admitted raw redeemer schema still needs an explicit choice of which values the family represents.
 
@@ -88,7 +93,7 @@ lake build +Formal.Universal.TxModels.Definitions.TxM009 +Formal.Universal.Workf
   +Formal.Universal.Workflow.Preparation.Compatibility +Formal.Universal.Properties.Tests.TwoActions.Prepare
 ```
 
-Run the admission probe. It prints one result per logical validator discovered in each file.
+Run the admission probe on the full 19-entry panel. It prints one result per logical validator in each file. The first six paths reproduce the 15-entry baseline.
 
 ```sh
 lake env lean --run Formal/Universal/TxModels/Tests/ProbeCompatibility.lean \
@@ -96,7 +101,9 @@ lake env lean --run Formal/Universal/TxModels/Tests/ProbeCompatibility.lean \
   Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json \
   Formal/Universal/Properties/Tests/TwoActions/blueprint.json \
   Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json \
-  Formal/Universal/Workflow/Tests/UP012/Inputs/unsupported.json ../onchain/plutus.json
+  Formal/Universal/Workflow/Tests/UP012/Inputs/unsupported.json ../onchain/plutus.json \
+  Formal/Universal/TxModels/Tests/FieldlessActions/blueprint.json \
+  Formal/Universal/TxModels/Tests/PropertyChallenges/blueprint.json
 ```
 
 Run the precheck. It prints `Allow=0, Deny=1` and retains the generated action contexts in the temporary directory.
