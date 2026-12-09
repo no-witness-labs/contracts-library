@@ -50,7 +50,7 @@ private def checkTarget (path selector pinnedHash : String) (baseline : Bool)
   return target
 
 private def checkPanel : IO Unit := do
-  let fixture := "Formal/Universal/TxModels/Tests/FieldlessActions/blueprint.json"
+  let fixture := "Formal/Universal/Workflow/Tests/Projects/action-compatibility/blueprint.json"
   let outputs ← checkTarget fixture "output_count" "9af0c78324f87f4d1582fb16d6b2332511fb7c886dd29067af0ef75c"
     false [("Single", 0, .unit), ("Split", 1, .error)]
   let _ ← checkTarget fixture "fee_limit" "e706cbcd31a1e53c3f18bc8e59ad2a56eac06e14549f1729efa4dc04"

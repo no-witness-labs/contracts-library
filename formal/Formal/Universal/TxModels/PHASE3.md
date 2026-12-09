@@ -65,7 +65,7 @@ v1.1.21 and stdlib v3.0.0. From `formal/`, rebuild and compare the frozen input:
 
 ```sh
 aiken build -D Formal/Universal/Workflow/Tests/Projects/action-compatibility
-cmp Formal/Universal/Workflow/Tests/Projects/action-compatibility/plutus.json Formal/Universal/TxModels/Tests/FieldlessActions/blueprint.json
+cmp Formal/Universal/Workflow/Tests/Projects/action-compatibility/plutus.json Formal/Universal/Workflow/Tests/Projects/action-compatibility/blueprint.json
 ```
 
 ## Two validators exercise the property mutations
@@ -103,8 +103,8 @@ lake env lean --run Formal/Universal/TxModels/Tests/ProbeCompatibility.lean \
   Formal/Universal/Properties/Tests/TwoActions/blueprint.json \
   Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json \
   Formal/Universal/Workflow/Tests/UP012/Inputs/unsupported.json ../onchain/plutus.json \
-  Formal/Universal/TxModels/Tests/FieldlessActions/blueprint.json \
-  Formal/Universal/TxModels/Tests/PropertyChallenges/blueprint.json
+  Formal/Universal/Workflow/Tests/Projects/action-compatibility/blueprint.json \
+  Formal/Universal/Workflow/Tests/Projects/property-compatibility/blueprint.json
 ```
 
 Run the precheck. It prints `Allow=0, Deny=1` and retains the generated action contexts in the temporary directory.

@@ -60,9 +60,9 @@ fuel exhaustion fails the check. These outcomes apply to the concrete samples.
 
 From `formal/`, rebuild the [Aiken project](../../../Workflow/Tests/Projects/property-compatibility)
 with Aiken v1.1.21+42babe5 and the locked stdlib v3.0.0. The comparison exits
-successfully when the compiled bytes match the [frozen blueprint](blueprint.json).
+successfully when the compiled bytes match the [frozen blueprint](../../../Workflow/Tests/Projects/property-compatibility/blueprint.json).
 
 ```sh
 aiken build -D Formal/Universal/Workflow/Tests/Projects/property-compatibility
-cmp Formal/Universal/Workflow/Tests/Projects/property-compatibility/plutus.json Formal/Universal/TxModels/Tests/PropertyChallenges/blueprint.json
+cmp Formal/Universal/Workflow/Tests/Projects/property-compatibility/plutus.json Formal/Universal/Workflow/Tests/Projects/property-compatibility/blueprint.json
 ```

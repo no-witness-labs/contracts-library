@@ -1,8 +1,9 @@
 # Aiken test projects
 
 Runnable Aiken projects for manual workflow and generated-output inspection.
-These projects can support several property scenarios. Check-specific harnesses
-and pinned regression inputs remain in their existing scenario folders.
+These projects can support several property scenarios. The two compatibility projects
+keep a frozen `blueprint.json` alongside their Aiken sources for the Lean harnesses
+to read. Rebuilding a project produces a local `plutus.json`.
 
 | Aiken project | What it tests |
 | --- | --- |

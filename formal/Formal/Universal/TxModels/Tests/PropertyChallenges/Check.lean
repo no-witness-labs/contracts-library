@@ -20,7 +20,7 @@ private structure Target where
   secondTag : Nat
 
 private def load (selector pinnedHash action0 action1 : String) (datumShape : DataShape) : IO Target := do
-  let path := "Formal/Universal/TxModels/Tests/PropertyChallenges/blueprint.json"
+  let path := "Formal/Universal/Workflow/Tests/Projects/property-compatibility/blueprint.json"
   let fixture ← CompiledFixture.load path selector pinnedHash
   let t := fixture.target
   match FieldlessActions.select t action0 with
