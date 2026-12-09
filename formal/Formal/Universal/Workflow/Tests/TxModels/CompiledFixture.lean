@@ -2,7 +2,7 @@ import Formal.Universal.Workflow.Input
 import Formal.Universal.Workflow.Preparation.Program
 import Formal.Universal.Support.Execution
 
-namespace Formal.Universal.TxModels.Tests.CompiledFixture
+namespace Formal.Universal.Workflow.Tests.TxModels.CompiledFixture
 
 open Lean CardanoLedgerApi.V3 Formal.Universal.Workflow
 open CardanoLedgerApi.IsData.Class (toTerm)
@@ -42,4 +42,4 @@ def checkExecution (label : String) (program : Program) (ctx : ScriptContext) (e
     | _ => throw (IO.userError s!"{label}: unexpected CEK state or return value")
   unless outcome == expectUnit do throw (IO.userError s!"{label}: unexpected compiled outcome")
 
-end Formal.Universal.TxModels.Tests.CompiledFixture
+end Formal.Universal.Workflow.Tests.TxModels.CompiledFixture

@@ -20,7 +20,7 @@ On both actions, swapping the amounts or paying the secondary amount to an
 unrelated key produced an explicit error. All four controls kept the total at
 5 ADA. The Indexed pair supplies a concrete counterexample to UP-015 reversal
 preservation in a family containing that spend. Both actions check recipients
-and amounts even though they disagree on ordering. [Validator source](../../../Workflow/Tests/Projects/property-compatibility/validators/distribution_receipt.ak)
+and amounts even though they disagree on ordering. [Validator source](validators/distribution_receipt.ak)
 
 ## The quorum certificate counts distinct committee members
 
@@ -40,7 +40,7 @@ As negative controls, Update rejected an outsider plus A, and Ratify rejected
 an outsider plus AB. Holding the membership rule fixed distinguishes a necessary
 signature from a surplus one. The three accepted mutations are concrete
 counterexamples to required rejection after every first-signer removal in
-families containing those spends. [Validator source](../../../Workflow/Tests/Projects/property-compatibility/validators/quorum_certificate.ak)
+families containing those spends. [Validator source](validators/quorum_certificate.ak)
 
 ## Reproduce the concrete executions
 
@@ -48,19 +48,19 @@ From `formal/`, build the experiment imports and run the checks.
 
 ```sh
 lake build +Formal.Universal.Properties.UP012.SignerPosition +Formal.Universal.Properties.UP015.Definition \
-  +Formal.Universal.TxModels.Tests.FieldlessActions.Select +Formal.Universal.TxModels.Tests.CompiledFixture
-lake env lean Formal/Universal/TxModels/Tests/PropertyChallenges/Check.lean
+  +Formal.Universal.Workflow.Tests.TxModels.FieldlessActions.Select +Formal.Universal.Workflow.Tests.TxModels.CompiledFixture
+lake env lean Formal/Universal/Workflow/Tests/TxModels/PropertyChallenges/Check.lean
 ```
 
-The [harness](Check.lean) verifies each fixture hash, selected action tag, own
+The [harness](../../TxModels/PropertyChallenges/Check.lean) verifies each fixture hash, selected action tag, own
 input, inline datum, both redeemer positions and model validity. Each execution
 uses a 1,000,000-step CEK ceiling. The nine mutation pairs and six additional
 controls produced 13 unit halts and 11 explicit errors. An unexpected result or
 fuel exhaustion fails the check. These outcomes apply to the concrete samples.
 
-From `formal/`, rebuild the [Aiken project](../../../Workflow/Tests/Projects/property-compatibility)
+From `formal/`, rebuild the [Aiken project](aiken.toml)
 with Aiken v1.1.21+42babe5 and the locked stdlib v3.0.0. The comparison exits
-successfully when the compiled bytes match the [frozen blueprint](../../../Workflow/Tests/Projects/property-compatibility/blueprint.json).
+successfully when the compiled bytes match the [frozen blueprint](blueprint.json).
 
 ```sh
 aiken build -D Formal/Universal/Workflow/Tests/Projects/property-compatibility

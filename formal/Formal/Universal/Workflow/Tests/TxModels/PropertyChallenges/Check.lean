@@ -1,9 +1,11 @@
 import Formal.Universal.Properties.UP012.SignerPosition
 import Formal.Universal.Properties.UP015.Definition
-import Formal.Universal.TxModels.Tests.FieldlessActions.Select
-import Formal.Universal.TxModels.Tests.CompiledFixture
+import Formal.Universal.Workflow.Tests.TxModels.FieldlessActions.Select
+import Formal.Universal.Workflow.Tests.TxModels.CompiledFixture
 
-namespace Formal.Universal.TxModels.Tests.PropertyChallenges
+namespace Formal.Universal.Workflow.Tests.TxModels.PropertyChallenges
+
+open Formal.Universal.TxModels (DataShape)
 
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
@@ -102,4 +104,4 @@ private def checkQuorum : IO Unit := do
 #eval checkDistribution
 #eval checkQuorum
 
-end Formal.Universal.TxModels.Tests.PropertyChallenges
+end Formal.Universal.Workflow.Tests.TxModels.PropertyChallenges

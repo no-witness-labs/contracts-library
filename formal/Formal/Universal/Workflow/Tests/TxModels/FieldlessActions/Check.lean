@@ -1,8 +1,10 @@
-import Formal.Universal.TxModels.Tests.FieldlessActions.Select
+import Formal.Universal.Workflow.Tests.TxModels.FieldlessActions.Select
 import Formal.Universal.Properties.Tests.TwoActions.Prepare
-import Formal.Universal.TxModels.Tests.CompiledFixture
+import Formal.Universal.Workflow.Tests.TxModels.CompiledFixture
 
-namespace Formal.Universal.TxModels.Tests.FieldlessActions
+namespace Formal.Universal.Workflow.Tests.TxModels.FieldlessActions
+
+open Formal.Universal.TxModels
 
 open Lean CardanoLedgerApi.V3 Formal.Universal.Workflow
 open CompiledFixture (bytes)
@@ -74,4 +76,4 @@ private def checkPanel : IO Unit := do
 
 #eval checkPanel
 
-end Formal.Universal.TxModels.Tests.FieldlessActions
+end Formal.Universal.Workflow.Tests.TxModels.FieldlessActions

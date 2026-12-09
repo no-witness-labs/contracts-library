@@ -1,7 +1,9 @@
 import Formal.Universal.Workflow.Preparation.Compatibility
 import Formal.Universal.TxModels.Definitions.TxM009
 
-namespace Formal.Universal.TxModels.Tests.FieldlessActions
+namespace Formal.Universal.Workflow.Tests.TxModels.FieldlessActions
+
+open Formal.Universal.TxModels
 
 open Lean Formal.Universal.Workflow
 open Formal.Universal.Workflow.Preparation
@@ -62,4 +64,4 @@ def select (target : TargetDescription) (name : String) (datum : DataShape := Tx
   Compatibility.check { target with handlers } { datum, redeemer := .constr action.tag [] }
   return action.tag
 
-end Formal.Universal.TxModels.Tests.FieldlessActions
+end Formal.Universal.Workflow.Tests.TxModels.FieldlessActions
