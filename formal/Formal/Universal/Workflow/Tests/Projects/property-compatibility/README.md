@@ -1,66 +1,71 @@
-# Two spending validators exercise output reversal and signer removal
+# Distribution receipts and committee certificates
 
-These synthetic V3 validators use two transaction families outside the original
-one-key datum model. Each test begins with an accepted action, applies the
-property's mutation and executes the same compiled validator again. A separate
-set of controls checks the payout and membership rules.
+These two synthetic spending validators extend the vault and linear-vesting test
+projects. Each experiment starts with an accepted spend, changes one relevant
+part of the transaction and evaluates the compiled program again.
 
-## The distribution receipt fixes who gets paid
+## A distribution receipt binds two payments to their recipients
 
-The datum names two distinct payment keys. The action requires exactly two
-outputs, with 3 ADA for the primary recipient and 2 ADA for the secondary.
-Both action samples start with the primary output first.
+The datum names two distinct payment keys. The validator requires exactly two
+outputs, paying 3 ADA to the primary recipient and 2 ADA to the secondary.
+Both actions accept the baseline with the primary output first. UP-015 reverses
+the same two outputs:
 
-| Action | Result after reversing the outputs |
-| --- | --- |
-| Indexed | Explicit error. The primary recipient must occupy the first position. |
-| Unordered | Unit. Each recipient still receives the specified amount. |
-
-On both actions, swapping the amounts or paying the secondary amount to an
-unrelated key produced an explicit error. All four controls kept the total at
-5 ADA. The Indexed pair supplies a concrete counterexample to UP-015 reversal
-preservation in a family containing that spend. Both actions check recipients
-and amounts even though they disagree on ordering. [Validator source](validators/distribution_receipt.ak)
-
-## The quorum certificate counts distinct committee members
-
-The datum identifies three distinct members, A, B and C. Update requires any
-two members. Ratify requires all three. Each row starts from a model-valid,
-accepted spend and removes the first signer (position zero in UP-012).
-
-| Action | Original signer list | Result after removal |
+| Action | Reversed outputs | Reason |
 | --- | --- | --- |
-| Update | AB, AC or BC | Explicit error for each pair |
-| Update | ABC | Unit with BC |
-| Update | Outsider, A, B | Unit with AB |
-| Ratify | ABC | Explicit error with BC |
-| Ratify | Outsider, A, B, C | Unit with ABC |
+| Indexed | Error | The primary payment must occupy the first position. |
+| Unordered | Unit | Both recipients still receive the specified amounts. |
 
-As negative controls, Update rejected an outsider plus A, and Ratify rejected
-an outsider plus AB. Holding the membership rule fixed distinguishes a necessary
-signature from a surplus one. The three accepted mutations are concrete
-counterexamples to required rejection after every first-signer removal in
-families containing those spends. [Validator source](validators/quorum_certificate.ak)
+Both actions reject a wrong amount or recipient even when the total stays at
+5 ADA. The Indexed sample is a counterexample to output-reversal preservation
+for a family containing this spend. [Validator source](validators/distribution_receipt.ak)
 
-## Reproduce the concrete executions
+## A quorum certificate authorizes a committee change
 
-From `formal/`, build the experiment imports and run the checks.
+The inline datum names three distinct members, A, B and C. Update requires any
+two current members to sign. Ratify requires all three. Applying UP-012's
+first-signer removal to accepted baselines gives different outcomes:
+
+| Action and original signers | Changed execution |
+| --- | --- |
+| Update with AB, AC or BC | Error after removing a necessary member |
+| Update with ABC | Unit with BC |
+| Update with an outsider followed by AB | Unit with AB |
+| Ratify with ABC | Error with BC |
+| Ratify with an outsider followed by ABC | Unit with ABC |
+
+Rotate adds two key hashes to its redeemer: the outgoing member and the incoming
+key. It requires unanimous approval from the current committee, a current outgoing
+member, and a fresh incoming key. The validator resolves its own input and requires
+exactly one output at that full address. The output's inline datum must replace
+the outgoing member in the same slot and preserve the other two slots.
+
+For `Rotate(B, D)` on `[A, B, C]`, the authorized successor is `[A, D, C]`.
+The signer-removal experiment checks the approval of the old committee. The
+datum-replacement experiment keeps the action and signatures fixed and tests
+a different, well-typed successor. Rotations in all three slots returned unit.
+A successor committee signing in place of the old one, a change in a second
+slot and a missing or duplicate continuation each produced an explicit error. [Validator source](validators/quorum_certificate.ak)
+
+## Reproduce the checks
+
+From `formal/`, build the imports and run the [Lean harness](../../TxModels/PropertyChallenges/Check.lean):
 
 ```sh
-lake build +Formal.Universal.Properties.UP012.SignerPosition +Formal.Universal.Properties.UP015.Definition \
-  +Formal.Universal.Workflow.Tests.TxModels.FieldlessActions.Select +Formal.Universal.Workflow.Tests.TxModels.CompiledFixture
+lake build +Formal.Universal.Properties.UP012.SignerPosition +Formal.Universal.Properties.UP014.Definition \
+  +Formal.Universal.Properties.UP015.Definition +Formal.Universal.Workflow.Tests.TxModels.ActionSelection \
+  +Formal.Universal.Workflow.Tests.TxModels.CompiledFixture
 lake env lean Formal/Universal/Workflow/Tests/TxModels/PropertyChallenges/Check.lean
 ```
 
-The [harness](../../TxModels/PropertyChallenges/Check.lean) verifies each fixture hash, selected action tag, own
-input, inline datum, both redeemer positions and model validity. Each execution
-uses a 1,000,000-step CEK ceiling. The nine mutation pairs and six additional
-controls produced 13 unit halts and 11 explicit errors. An unexpected result or
-fuel exhaustion fails the check. These outcomes apply to the concrete samples.
+Each observed context must pass the ledger model's validity predicate with the
+expected compiled script hash, own input, inline datum and redeemer in both
+positions. The harness checks unit halt or explicit error within 1,000,000
+CEK steps. Across the two validators, 16 samples returned unit and 21 reached
+an explicit error. Fuel exhaustion fails the check. These are concrete executions.
 
-From `formal/`, rebuild the [Aiken project](aiken.toml)
-with Aiken v1.1.21+42babe5 and the locked stdlib v3.0.0. The comparison exits
-successfully when the compiled bytes match the [frozen blueprint](blueprint.json).
+Rebuild with Aiken v1.1.21+42babe5 and the locked stdlib v3.0.0. Both commands
+below run from `formal/`. The comparison checks the complete frozen blueprint.
 
 ```sh
 aiken build -D Formal/Universal/Workflow/Tests/Projects/property-compatibility

@@ -8,7 +8,7 @@ local `plutus.json`.
 | Aiken project | What it tests |
 | --- | --- |
 | [vault-demo](vault-demo/README.md) | Owner-signed vault and linear vesting for UP-001, UP-012 and UP-015. |
-| [property-compatibility](property-compatibility) | `distribution_receipt` and `quorum_certificate` exercise output reversal and signer removal. [Experiment](property-compatibility/README.md) |
+| [property-compatibility](property-compatibility) | `distribution_receipt` and `quorum_certificate` exercise output reversal, signer thresholds and committee rotation. [Experiment](property-compatibility/README.md) |
 
 Build a project's blueprint before invoking `plutus-upv run`. Generated
 blueprints/build caches are local; workflow run files stay under `formal/output/`.

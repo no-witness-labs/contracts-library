@@ -1,18 +1,16 @@
 import Formal.Universal.Workflow.Preparation.Compatibility
-import Formal.Universal.TxModels.Definitions.TxM009
 
-namespace Formal.Universal.Workflow.Tests.TxModels.FieldlessActions
+namespace Formal.Universal.Workflow.Tests.TxModels.ActionSelection
 
 open Formal.Universal.TxModels
 
 open Lean Formal.Universal.Workflow
 open Formal.Universal.Workflow.Preparation
 
-/-- Only an explicitly declared fieldless constructor can supply an action in this experiment. -/
+/-- An explicitly declared constructor from the spending redeemer schema. -/
 structure Action where
   name : String
   tag : Nat
-  fields : Nat
   schema : Json
 
 private def checkKeys (schema : Json) (allowed : List String) : Except String Unit := do
@@ -45,23 +43,23 @@ def declaredActions (defs : Option Json) (root : Json) : Except String (Array Ac
       throw "expected declared constructor actions"
     let name ← schema.getObjValAs? String "title"
     let tag ← schema.getObjValAs? Nat "index"
-    let fields ← (← schema.getObjVal? "fields").getArr?
+    let _ ← (← schema.getObjVal? "fields").getArr?
     if name.isEmpty || actions.any (fun a => a.name == name || a.tag == tag) then
       throw "empty action name or ambiguous action declaration"
-    actions := actions.push ⟨name, tag, fields.size, schema⟩
+    actions := actions.push ⟨name, tag, schema⟩
   return actions
 
-def select (target : TargetDescription) (name : String) (datum : DataShape := TxM009.inputs.datum) :
+def select (target : TargetDescription) (name : String) (datum : DataShape)
+    (fields : List DataShape := []) :
     Except String Nat := do
   let [spend] := (target.handlers.filter (·.purpose == some .spend)).toList
     | throw "expected one spending handler"
   let some red := spend.redeemer | throw "missing spending redeemer"
   let actions ← declaredActions target.definitions red.schema
   let some action := actions.find? (·.name == name) | throw s!"undeclared action '{name}'"
-  if action.fields != 0 then throw s!"action '{name}' requires {action.fields} field(s)"
   let handlers := target.handlers.map fun h =>
     if h.purpose == some .spend then { h with redeemer := some { red with schema := action.schema } } else h
-  Compatibility.check { target with handlers } { datum, redeemer := .constr action.tag [] }
+  Compatibility.check { target with handlers } { datum, redeemer := .constr action.tag fields }
   return action.tag
 
-end Formal.Universal.Workflow.Tests.TxModels.FieldlessActions
+end Formal.Universal.Workflow.Tests.TxModels.ActionSelection
