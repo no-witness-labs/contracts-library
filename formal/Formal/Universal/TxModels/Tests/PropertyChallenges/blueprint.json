@@ -1,0 +1,149 @@
+{
+  "preamble": {
+    "title": "no-witness-labs/property-compatibility",
+    "description": "Payment ordering and quorum checks for transaction-model compatibility",
+    "version": "0.0.0",
+    "plutusVersion": "v3",
+    "compiler": {
+      "name": "Aiken",
+      "version": "v1.1.21+42babe5"
+    },
+    "license": "Apache-2.0"
+  },
+  "validators": [
+    {
+      "title": "distribution_receipt.distribution_receipt.spend",
+      "datum": {
+        "title": "datum",
+        "schema": {
+          "$ref": "#/definitions/distribution_receipt~1Recipients"
+        }
+      },
+      "redeemer": {
+        "title": "action",
+        "schema": {
+          "$ref": "#/definitions/distribution_receipt~1Action"
+        }
+      },
+      "compiledCode": "59021f01010029800aba2aba1aba0aab9faab9eaab9dab9a488888896600264653001300800198041804800cc0200092225980099b8748008c01cdd500144c8cc8a60022b30013001300a3754005132332259800cc004cdc7801000d28528a018899192cc004c0500063300130130029809800c8896600266ebcc058c04cdd5180b18099baa0033374a90001980a9ba90024bd7044cdc399199119801001000912cc00400600713233225980099b914881000028acc004cdc7a441000028800c01901744cc014014c0740110171bae3016001375a602e002603200280b8c8c8cc004004dd5980c980d180b1baa0062259800800c00e2646644b3001337229101000028acc004cdc7a441000028800c01901844cc014014c0780110181bae301700137566030002603400280c052f5bded8c029000000c52820224888c966002601460266ea803e2003159800800c528c5660033001004803d208092f401400919800801c02290404df70120048a50404880910122cc0066002007007a410137dc04800a330010028035208092f401400514a0808916404460260026eb0c044c048c048c038dd5003c5900c1bae300f001375c601e602000260166ea8c038c02cdd50014590094c028dd50034c03800d2225980098020014566002601c6ea802600716403d15980099b874800800a2b3001300e37540130038b201e8b20184030300c300d001370e900018041baa0028b200c180400098019baa0088a4d1365640041",
+      "hash": "49b1db9baa9f895aea2a9a8b1a7bf4cfc2babef3b4a2e99ca62b35c8"
+    },
+    {
+      "title": "distribution_receipt.distribution_receipt.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "compiledCode": "59021f01010029800aba2aba1aba0aab9faab9eaab9dab9a488888896600264653001300800198041804800cc0200092225980099b8748008c01cdd500144c8cc8a60022b30013001300a3754005132332259800cc004cdc7801000d28528a018899192cc004c0500063300130130029809800c8896600266ebcc058c04cdd5180b18099baa0033374a90001980a9ba90024bd7044cdc399199119801001000912cc00400600713233225980099b914881000028acc004cdc7a441000028800c01901744cc014014c0740110171bae3016001375a602e002603200280b8c8c8cc004004dd5980c980d180b1baa0062259800800c00e2646644b3001337229101000028acc004cdc7a441000028800c01901844cc014014c0780110181bae301700137566030002603400280c052f5bded8c029000000c52820224888c966002601460266ea803e2003159800800c528c5660033001004803d208092f401400919800801c02290404df70120048a50404880910122cc0066002007007a410137dc04800a330010028035208092f401400514a0808916404460260026eb0c044c048c048c038dd5003c5900c1bae300f001375c601e602000260166ea8c038c02cdd50014590094c028dd50034c03800d2225980098020014566002601c6ea802600716403d15980099b874800800a2b3001300e37540130038b201e8b20184030300c300d001370e900018041baa0028b200c180400098019baa0088a4d1365640041",
+      "hash": "49b1db9baa9f895aea2a9a8b1a7bf4cfc2babef3b4a2e99ca62b35c8"
+    },
+    {
+      "title": "quorum_certificate.quorum_certificate.spend",
+      "datum": {
+        "title": "datum",
+        "schema": {
+          "$ref": "#/definitions/quorum_certificate~1Committee"
+        }
+      },
+      "redeemer": {
+        "title": "action",
+        "schema": {
+          "$ref": "#/definitions/quorum_certificate~1Action"
+        }
+      },
+      "compiledCode": "5901a501010029800aba2aba1aba0aab9faab9eaab9dab9a488888896600264653001300800198041804800cc0200092225980099b8748008c01cdd500144c8cc8a60022b30013001300a37540051323298009bae30100019bae301030110019bae3010002488966002b3001980099b8f001003a50a514039159800cc004cdc7801801528528a01c8cc004cdc7800801528528a01c8a50403914a08072264b30013007301037540191337129002000c4cdc3800a400c8078c8cc004004cc04cdd4801198099ba900433013375200697ae02259800800c52000899912cc004c8cc004004dd6180c180c980c980c980c980c980c980c980c980a9baa00e2259800800c528456600266e3cdd7180c8008024528c4cc008008c068005014202e899b800014800a20028090dd7180a80099801001180b000a0268b201c180800098059baa300e300b3754005164025300a375400d300e003488966002600800515980098071baa009801c5900f456600266e1d20020028acc004c038dd5004c00e2c807a2c806100c0c030c034004dc3a400060106ea800a2c8030601000260066ea802229344d9590011",
+      "hash": "b9e2026d1387199c43fa1bf266df9a5c04ab06a00d57f6466ce44271"
+    },
+    {
+      "title": "quorum_certificate.quorum_certificate.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "compiledCode": "5901a501010029800aba2aba1aba0aab9faab9eaab9dab9a488888896600264653001300800198041804800cc0200092225980099b8748008c01cdd500144c8cc8a60022b30013001300a37540051323298009bae30100019bae301030110019bae3010002488966002b3001980099b8f001003a50a514039159800cc004cdc7801801528528a01c8cc004cdc7800801528528a01c8a50403914a08072264b30013007301037540191337129002000c4cdc3800a400c8078c8cc004004cc04cdd4801198099ba900433013375200697ae02259800800c52000899912cc004c8cc004004dd6180c180c980c980c980c980c980c980c980c980a9baa00e2259800800c528456600266e3cdd7180c8008024528c4cc008008c068005014202e899b800014800a20028090dd7180a80099801001180b000a0268b201c180800098059baa300e300b3754005164025300a375400d300e003488966002600800515980098071baa009801c5900f456600266e1d20020028acc004c038dd5004c00e2c807a2c806100c0c030c034004dc3a400060106ea800a2c8030601000260066ea802229344d9590011",
+      "hash": "b9e2026d1387199c43fa1bf266df9a5c04ab06a00d57f6466ce44271"
+    }
+  ],
+  "definitions": {
+    "aiken/crypto/VerificationKeyHash": {
+      "title": "VerificationKeyHash",
+      "dataType": "bytes"
+    },
+    "distribution_receipt/Action": {
+      "title": "Action",
+      "anyOf": [
+        {
+          "title": "Indexed",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": []
+        },
+        {
+          "title": "Unordered",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    },
+    "distribution_receipt/Recipients": {
+      "title": "Recipients",
+      "anyOf": [
+        {
+          "title": "Recipients",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "primary",
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            },
+            {
+              "title": "secondary",
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            }
+          ]
+        }
+      ]
+    },
+    "quorum_certificate/Action": {
+      "title": "Action",
+      "anyOf": [
+        {
+          "title": "Update",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": []
+        },
+        {
+          "title": "Ratify",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    },
+    "quorum_certificate/Committee": {
+      "title": "Committee",
+      "anyOf": [
+        {
+          "title": "Committee",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "first",
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            },
+            {
+              "title": "second",
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            },
+            {
+              "title": "third",
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

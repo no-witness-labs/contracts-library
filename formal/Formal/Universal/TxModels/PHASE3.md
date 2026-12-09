@@ -62,6 +62,15 @@ The [Aiken project](Tests/FieldlessActions/Fixture/aiken.toml) pins compiler
 v1.1.21 and stdlib v3.0.0. Run `aiken build -D` in `Fixture/` and compare its
 `plutus.json` byte-for-byte with the adjacent frozen `blueprint.json`.
 
+## Two validators exercise the property mutations
+
+The [distribution receipt and quorum certificate experiment](Tests/PropertyChallenges/README.md)
+tests UP-015 output reversal and UP-012 signer removal on four actions. The receipt
+has two distinct recipients. The certificate has three distinct committee keys.
+The original one-key datum requirement refuses both validators. The experimental
+selector admits their fieldless actions with a two-key or three-key datum requirement.
+The unchanged production probe admitted five of 19 fixture entries after adding them.
+
 ## Compare action-specific encoding and composable transaction shapes
 
 1. Specialize the redeemer encoder to one declared constructor at a time. Start with fieldless actions and retain the one-input, one-output ADA transaction. Check both redeemer positions and the spent input's script hash. Use the single-action fixtures and both tags of the two-action fixture as controls. Include an undeclared tag and a missing datum as admission controls.

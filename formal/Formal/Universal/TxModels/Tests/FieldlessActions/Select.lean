@@ -49,7 +49,8 @@ def declaredActions (defs : Option Json) (root : Json) : Except String (Array Ac
     actions := actions.push ⟨name, tag, fields.size, schema⟩
   return actions
 
-def select (target : TargetDescription) (name : String) : Except String Nat := do
+def select (target : TargetDescription) (name : String) (datum : DataShape := TxM009.inputs.datum) :
+    Except String Nat := do
   let [spend] := (target.handlers.filter (·.purpose == some .spend)).toList
     | throw "expected one spending handler"
   let some red := spend.redeemer | throw "missing spending redeemer"
@@ -58,7 +59,7 @@ def select (target : TargetDescription) (name : String) : Except String Nat := d
   if action.fields != 0 then throw s!"action '{name}' requires {action.fields} field(s)"
   let handlers := target.handlers.map fun h =>
     if h.purpose == some .spend then { h with redeemer := some { red with schema := action.schema } } else h
-  Compatibility.check { target with handlers } { TxM009.inputs with redeemer := .constr action.tag [] }
+  Compatibility.check { target with handlers } { datum, redeemer := .constr action.tag [] }
   return action.tag
 
 end Formal.Universal.TxModels.Tests.FieldlessActions
