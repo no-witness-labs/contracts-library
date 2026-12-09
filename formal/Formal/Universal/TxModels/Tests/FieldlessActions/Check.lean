@@ -1,17 +1,11 @@
 import Formal.Universal.TxModels.Tests.FieldlessActions.Select
 import Formal.Universal.Properties.Tests.TwoActions.Prepare
-import Formal.Universal.Support.Execution
+import Formal.Universal.TxModels.Tests.CompiledFixture
 
 namespace Formal.Universal.TxModels.Tests.FieldlessActions
 
 open Lean CardanoLedgerApi.V3 Formal.Universal.Workflow
-open CardanoLedgerApi.IsData.Class (toTerm)
-open PlutusCore.ByteString (ByteString)
-open PlutusCore.UPLC.CekMachine (initialState applyParams)
-open PlutusCore.UPLC.ScriptEncoding.Internal (singleCborEncodedScriptFromHex? hexStringToString)
-open Formal.Universal.Support (runFor)
-
-private def bytes (size value : Nat) : ByteString := ⟨String.mk (List.replicate size (Char.ofNat value))⟩
+open CompiledFixture (bytes)
 
 private def sample : TxM010.Leaves := {
   owner := bytes 28 1, signer := bytes 28 1, recipient := bytes 28 3
@@ -30,17 +24,11 @@ private inductive Expected where
 
 private def checkTarget (path selector pinnedHash : String) (baseline : Bool)
     (cases : List (String × Nat × Expected)) : IO TargetDescription := do
-  let target := (← IO.ofExcept ((← Input.read path selector).mapError toString)).target
+  let fixture ← CompiledFixture.load path selector pinnedHash
+  let target := fixture.target
   unless (Preparation.Compatibility.check target TxM009.inputs).isOk == baseline do
     throw (IO.userError s!"unexpected baseline on {selector}")
-  let hex ← IO.ofExcept (Preparation.Program.scriptHashHex target.compiledCode)
-  let some raw := hexStringToString hex.data [] | throw (IO.userError "invalid script hash")
-  let hash : ByteString := ⟨String.mk raw⟩
-  let some spend := target.handlers.find? (·.purpose == some .spend) | throw (IO.userError "missing spend")
-  unless hex == pinnedHash && spend.declaredHash == some hex do throw (IO.userError "fixture hash mismatch")
-  let .Program _ body ← IO.ofExcept (singleCborEncodedScriptFromHex? target.compiledCode)
-  let some red := spend.redeemer | throw (IO.userError "missing spending redeemer")
-  let actions ← IO.ofExcept (declaredActions target.definitions red.schema)
+  let actions ← IO.ofExcept (declaredActions target.definitions fixture.redeemerSchema)
   unless actions.size == cases.length && actions.all (fun a => cases.any (fun (name, tag, _) =>
       name == a.name && tag == a.tag)) do throw (IO.userError s!"unexpected action inventory on {selector}")
   for (name, expectedTag, expected) in cases do
@@ -50,18 +38,15 @@ private def checkTarget (path selector pinnedHash : String) (baseline : Bool)
       continue
     let tag ← IO.ofExcept (select target name)
     unless tag == expectedTag do throw (IO.userError s!"wrong tag for {name}")
-    let ctx := Formal.Universal.Properties.Tests.TwoActions.context hash tag sample
+    let ctx := Formal.Universal.Properties.Tests.TwoActions.context fixture.hash tag sample
     let some own := findOwnInput ctx | throw (IO.userError "own input missing")
     let red := PlutusCore.Data.Data.Constr tag []
-    unless validScriptContext ctx && own.txInInfoResolved.txOutAddress.addressCredential == .ScriptCredential hash &&
+    unless validScriptContext ctx && own.txInInfoResolved.txOutAddress.addressCredential == .ScriptCredential fixture.hash &&
         ctx.scriptContextRedeemer == red && ctx.scriptContextTxInfo.txInfoRedeemers ==
           [(.Spending own.txInInfoOutRef, red)] do throw (IO.userError s!"invalid witness for {name}")
-    let observed ← match runFor (initialState (applyParams body [toTerm ctx])) 1000000 with
-      | some (.Halt (.VCon .Unit)) => pure Expected.unit
-      | some .Error => pure Expected.error
-      | _ => throw (IO.userError s!"{name} exhausted fuel or returned an unexpected value")
-    unless observed == expected do throw (IO.userError s!"unexpected execution for {name}")
-    IO.println s!"{selector}.{name} (tag {tag}): model-valid; {if observed == .unit then "unit" else "error"}"
+    let expectUnit := expected == .unit
+    CompiledFixture.checkExecution name fixture.program ctx expectUnit
+    IO.println s!"{selector}.{name} (tag {tag}): model-valid; {if expectUnit then "unit" else "error"}"
   return target
 
 private def checkPanel : IO Unit := do

@@ -48,8 +48,7 @@ From `formal/`, build the experiment imports and run the checks.
 
 ```sh
 lake build +Formal.Universal.Properties.UP012.SignerPosition +Formal.Universal.Properties.UP015.Definition \
-  +Formal.Universal.TxModels.Tests.FieldlessActions.Select +Formal.Universal.Workflow.Input \
-  +Formal.Universal.Workflow.Preparation.Program
+  +Formal.Universal.TxModels.Tests.FieldlessActions.Select +Formal.Universal.TxModels.Tests.CompiledFixture
 lake env lean Formal/Universal/TxModels/Tests/PropertyChallenges/Check.lean
 ```
 

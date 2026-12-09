@@ -50,7 +50,8 @@ payloads remain open.
 From `formal/`, reproduce the experiment with the pinned Lean toolchain:
 
 ```sh
-lake build +Formal.Universal.TxModels.Tests.FieldlessActions.Select +Formal.Universal.Properties.Tests.TwoActions.Prepare +Formal.Universal.Support.Execution
+lake build +Formal.Universal.TxModels.Tests.FieldlessActions.Select +Formal.Universal.Properties.Tests.TwoActions.Prepare \
+  +Formal.Universal.TxModels.Tests.CompiledFixture
 lake env lean Formal/Universal/TxModels/Tests/FieldlessActions/Check.lean
 ```
 

@@ -1,21 +1,17 @@
 import Formal.Universal.Properties.UP012.SignerPosition
 import Formal.Universal.Properties.UP015.Definition
 import Formal.Universal.TxModels.Tests.FieldlessActions.Select
-import Formal.Universal.Workflow.Input
-import Formal.Universal.Workflow.Preparation.Program
+import Formal.Universal.TxModels.Tests.CompiledFixture
 
 namespace Formal.Universal.TxModels.Tests.PropertyChallenges
 
 open CardanoLedgerApi.V3
-open CardanoLedgerApi.IsData.Class (toTerm)
 open PlutusCore.Data (Data)
 open PlutusCore.ByteString (ByteString)
 open PlutusCore.UPLC.Term (Program)
-open PlutusCore.UPLC.CekMachine (initialState applyParams)
-open PlutusCore.UPLC.ScriptEncoding.Internal (singleCborEncodedScriptFromHex? hexStringToString)
 open Formal.Universal.Workflow Formal.Universal.Properties Formal.Universal.TxModels.TxBuilder
 
-private def bytes (length byte : Nat) : ByteString := ⟨String.mk (List.replicate length (Char.ofNat byte))⟩
+open CompiledFixture (bytes)
 
 private structure Target where
   hash : ByteString
@@ -25,21 +21,17 @@ private structure Target where
 
 private def load (selector pinnedHash action0 action1 : String) (datumShape : DataShape) : IO Target := do
   let path := "Formal/Universal/TxModels/Tests/PropertyChallenges/blueprint.json"
-  let t := (← IO.ofExcept ((← Input.read path selector).mapError toString)).target
-  let hex ← IO.ofExcept (Preparation.Program.scriptHashHex t.compiledCode)
-  let some key := hexStringToString hex.data [] | throw (IO.userError "invalid hash bytes")
-  let some spend := t.handlers.find? (·.purpose == some .spend) | throw (IO.userError "missing spend")
-  unless hex == pinnedHash && spend.declaredHash == some hex do throw (IO.userError s!"{selector}: hash mismatch")
+  let fixture ← CompiledFixture.load path selector pinnedHash
+  let t := fixture.target
   match FieldlessActions.select t action0 with
   | .error "constructor field count mismatch" => pure ()
   | _ => throw (IO.userError s!"{selector}: expected the one-key model to refuse the datum")
-  let some red := spend.redeemer | throw (IO.userError "missing redeemer schema")
-  let actions ← IO.ofExcept (FieldlessActions.declaredActions t.definitions red.schema)
+  let actions ← IO.ofExcept (FieldlessActions.declaredActions t.definitions fixture.redeemerSchema)
   unless actions.size == 2 do throw (IO.userError s!"{selector}: unexpected action inventory")
   let tag0 ← IO.ofExcept (FieldlessActions.select t action0 datumShape)
   let tag1 ← IO.ofExcept (FieldlessActions.select t action1 datumShape)
   unless tag0 == 0 && tag1 == 1 do throw (IO.userError s!"{selector}: unexpected action tags")
-  return ⟨⟨String.mk key⟩, ← IO.ofExcept (singleCborEncodedScriptFromHex? t.compiledCode), tag0, tag1⟩
+  return ⟨fixture.hash, fixture.program, tag0, tag1⟩
 
 private def context (t : Target) (tag : Nat) (datum : Data)
     (outputs : List TxOut) (signers : List PubKeyHash) : ScriptContext :=
@@ -60,14 +52,8 @@ private def observe (label : String) (t : Target) (tag : Nat) (datum : Data)
       ctx.scriptContextScriptInfo == .SpendingScript ref (some datum) &&
       ctx.scriptContextRedeemer == red && ctx.scriptContextTxInfo.txInfoRedeemers == [(.Spending ref, red)] do
     throw (IO.userError s!"{label}: invalid or incoherent model witness")
-  let .Program _ body := t.program
-  let outcome ← match Formal.Universal.Support.runFor (initialState (applyParams body [toTerm ctx])) 1000000 with
-    | some (.Halt (.VCon .Unit)) => pure true
-    | some .Error => pure false
-    | none => throw (IO.userError s!"{label}: CEK step limit reached")
-    | _ => throw (IO.userError s!"{label}: unexpected CEK state or return value")
-  unless outcome == expectUnit do throw (IO.userError s!"{label}: unexpected compiled outcome")
-  IO.println s!"{label}: {if outcome then "unit" else "error"}"
+  CompiledFixture.checkExecution label t.program ctx expectUnit
+  IO.println s!"{label}: {if expectUnit then "unit" else "error"}"
 
 private def checkDistribution : IO Unit := do
   let t ← load "distribution_receipt" "49b1db9baa9f895aea2a9a8b1a7bf4cfc2babef3b4a2e99ca62b35c8" "Indexed" "Unordered" (.constr 0 [.bytes, .bytes])
