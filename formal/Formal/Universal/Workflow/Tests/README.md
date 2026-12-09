@@ -156,3 +156,21 @@ vault-demo pilot expectations covered 30 combinations and 45 generated Lean file
 With UP-000, UP-004, UP-007, UP-008, UP-011, UP-013, and UP-014 registered, its default selection has 60 combinations;
 the thirty added pairs are skipped and generate no Lean files. These expectations do not claim a
 new run of that demo.
+
+## Transaction-model admission probe
+
+From `formal/`, run the [probe](TxModels/ProbeCompatibility.lean) with one or more
+blueprint paths. It reports the first admission result for each logical validator
+using the spending requirements shared by TxM-009, TxM-010 and TxM-011.
+
+```sh
+lake build +Formal.Universal.Workflow.Tests.TxModels.ProbeCompatibility
+lake env lean --run Formal/Universal/Workflow/Tests/TxModels/ProbeCompatibility.lean \
+  Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json \
+  Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json \
+  Formal/Universal/Properties/Tests/TwoActions/blueprint.json \
+  Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json \
+  Formal/Universal/Workflow/Tests/UP012/Inputs/unsupported.json ../onchain/plutus.json
+```
+
+These six blueprints contain 15 fixture entries. Five pass schema admission.

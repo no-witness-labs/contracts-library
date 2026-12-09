@@ -4,8 +4,13 @@ Runnable Aiken projects for manual workflow and generated-output inspection.
 These projects can support several property scenarios. Check-specific harnesses
 and pinned regression inputs remain in their existing scenario folders.
 
-- [vault-demo](vault-demo/README.md): normal and deliberately faulty vaults plus
-  linear vesting for inspecting UP-001, UP-012, and UP-015 sources and results.
+Two projects provide the four primary validators.
+
+- [vault-demo](vault-demo/README.md) contains `vault` and `linear_vesting` for
+  inspecting UP-001, UP-012, and UP-015. It also includes `vault_buggy` as a
+  negative control.
+- [property-compatibility](property-compatibility/README.md) contains
+  `distribution_receipt` and `quorum_certificate`.
 
 Build a project's blueprint before invoking `plutus-upv run`. Generated
 blueprints/build caches are local; workflow run files stay under `formal/output/`.
