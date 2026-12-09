@@ -17,6 +17,51 @@ TxM-009, TxM-010 and TxM-011 use the same spending-schema requirements. The [pro
 
 Using Lean 4.24.0 and the pinned packages, the existing [two-action precheck](../Properties/Tests/TwoActions/Prepare.lean) separately selected tags 0 and 1 on the frozen compiled fixture. It built a model-valid context at the computed validator hash for each tag and refused an undeclared action. That result identifies a useful path around the single-alternative restriction. It measures context construction and model validity. Validator acceptance and rejection require separately scoped execution evidence.
 
+## Fieldless action selection admitted three of four new actions
+
+Two additional test validators share the one-key datum and the original TxM-010
+one-input, one-key-output ADA shape. The production admission check refused both
+multi-branch schemas. Across the expanded baseline it still admitted five of 17
+fixture entries. The [experimental selector](Tests/FieldlessActions/Select.lean)
+resolves local references, requires unique constructor names and tags, then
+checks the selected fieldless branch and the original datum against the model.
+Field-bearing actions have a distinct unsupported result.
+
+| Fixture and action | Declared tag | One concrete sample |
+| --- | ---: | --- |
+| [output_count](Tests/FieldlessActions/Fixture/validators/output_count.ak), Single | 0 | Returned unit with one output |
+| output_count, Split | 1 | Reached an explicit CEK error with one output |
+| [fee_limit](Tests/FieldlessActions/Fixture/validators/fee_limit.ak), AtMost(Int) | 0 | Skipped because the encoder supplies no integer argument |
+| fee_limit, Pay | 1 | Returned unit with a positive fee |
+
+The [fixture check](Tests/FieldlessActions/Check.lean) uses 3,000,000 lovelace
+in, a 200,000-lovelace fee and a single 2,800,000-lovelace output. It verifies
+the computed script hash against each pinned fixture, model validity, the own
+input's payment credential and both redeemer positions. Pay retains tag 1 even
+though its preceding action requires a field. The same selector also exercised
+Withdraw on the original controller and Allow/Deny on the original action gate.
+The six executed samples yielded four unit halts and two explicit errors within
+1,000,000 CEK steps. Fuel exhaustion fails the experiment. These observations
+apply to the six concrete contexts. Wider transaction families and actions with
+payloads remain open.
+
+From `formal/`, reproduce the experiment with the pinned Lean toolchain:
+
+```sh
+lake build +Formal.Universal.TxModels.Tests.FieldlessActions.Select +Formal.Universal.Properties.Tests.TwoActions.Prepare +Formal.Universal.Support.Execution
+lake env lean Formal/Universal/TxModels/Tests/FieldlessActions/Check.lean
+```
+
+A successful run prints the six outcomes, the field-bearing skip and
+`Fieldless-action controls passed.` The controls cover missing actions and
+datums, unapplied parameters, duplicate constructor tags and unsupported
+schema constraints. To extend the baseline command below, append
+`Formal/Universal/TxModels/Tests/FieldlessActions/blueprint.json`.
+
+The [Aiken project](Tests/FieldlessActions/Fixture/aiken.toml) pins compiler
+v1.1.21 and stdlib v3.0.0. Run `aiken build -D` in `Fixture/` and compare its
+`plutus.json` byte-for-byte with the adjacent frozen `blueprint.json`.
+
 ## Compare action-specific encoding and composable transaction shapes
 
 1. Specialize the redeemer encoder to one declared constructor at a time. Start with fieldless actions and retain the one-input, one-output ADA transaction. Check both redeemer positions and the spent input's script hash. Use the single-action fixtures and both tags of the two-action fixture as controls. Include an undeclared tag and a missing datum as admission controls.

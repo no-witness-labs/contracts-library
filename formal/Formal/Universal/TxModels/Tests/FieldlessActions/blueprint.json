@@ -1,0 +1,127 @@
+{
+  "preamble": {
+    "title": "no-witness-labs/action-compatibility",
+    "description": "Transaction shape and fee checks for action-model compatibility",
+    "version": "0.0.0",
+    "plutusVersion": "v3",
+    "compiler": {
+      "name": "Aiken",
+      "version": "v1.1.21+42babe5"
+    },
+    "license": "Apache-2.0"
+  },
+  "validators": [
+    {
+      "title": "fee_limit.fee_limit.spend",
+      "datum": {
+        "title": "datum",
+        "schema": {
+          "$ref": "#/definitions/fixture~1KeyDatum"
+        }
+      },
+      "redeemer": {
+        "title": "action",
+        "schema": {
+          "$ref": "#/definitions/fee_limit~1Action"
+        }
+      },
+      "compiledCode": "58f601010029800aba2aba1aab9faab9eaab9dab9a48888896600264653001300700198039804000cc01c0092225980099b8748008c01cdd500144c8cc8a60022b30013001300a37540051332259800980198061baa008899b89375a6002601a6ea8018dd6980798069baa008899b8848000dd6980098069baa006402c601a60166ea80088c038c03cc03cc03c0062c804a60146ea801a601a0069112cc004c01000a26464b30013013002802c590111bad3011001300e375401315980099b874800800a2b3001300e37540130038b201e8b20184030300b300c001370e900018041baa0028b200c180380098019baa0078a4d1365640041",
+      "hash": "e706cbcd31a1e53c3f18bc8e59ad2a56eac06e14549f1729efa4dc04"
+    },
+    {
+      "title": "fee_limit.fee_limit.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "compiledCode": "58f601010029800aba2aba1aab9faab9eaab9dab9a48888896600264653001300700198039804000cc01c0092225980099b8748008c01cdd500144c8cc8a60022b30013001300a37540051332259800980198061baa008899b89375a6002601a6ea8018dd6980798069baa008899b8848000dd6980098069baa006402c601a60166ea80088c038c03cc03cc03c0062c804a60146ea801a601a0069112cc004c01000a26464b30013013002802c590111bad3011001300e375401315980099b874800800a2b3001300e37540130038b201e8b20184030300b300c001370e900018041baa0028b200c180380098019baa0078a4d1365640041",
+      "hash": "e706cbcd31a1e53c3f18bc8e59ad2a56eac06e14549f1729efa4dc04"
+    },
+    {
+      "title": "output_count.output_count.spend",
+      "datum": {
+        "title": "datum",
+        "schema": {
+          "$ref": "#/definitions/fixture~1KeyDatum"
+        }
+      },
+      "redeemer": {
+        "title": "action",
+        "schema": {
+          "$ref": "#/definitions/output_count~1Action"
+        }
+      },
+      "compiledCode": "58f001010029800aba2aba1aab9faab9eaab9dab9a48888896600264653001300700198039804000cdc3a400530070024888966002600460106ea800e26466453001159800980098059baa002899912cc004c00cc034dd5004c4c01c006266e1c00520044030601c60186ea8008c8cc004004dd618079808180818069baa0052259800800c52000899b8048008cc008008c04400500f45900a4c02cdd5003cc03800d2225980098020014566002601e6ea802a00716404115980098040014566002601e6ea802a00716404116403480686018601a0026e1d20003009375400716401c30070013003375400f149a26cac8009",
+      "hash": "9af0c78324f87f4d1582fb16d6b2332511fb7c886dd29067af0ef75c"
+    },
+    {
+      "title": "output_count.output_count.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "compiledCode": "58f001010029800aba2aba1aab9faab9eaab9dab9a48888896600264653001300700198039804000cdc3a400530070024888966002600460106ea800e26466453001159800980098059baa002899912cc004c00cc034dd5004c4c01c006266e1c00520044030601c60186ea8008c8cc004004dd618079808180818069baa0052259800800c52000899b8048008cc008008c04400500f45900a4c02cdd5003cc03800d2225980098020014566002601e6ea802a00716404115980098040014566002601e6ea802a00716404116403480686018601a0026e1d20003009375400716401c30070013003375400f149a26cac8009",
+      "hash": "9af0c78324f87f4d1582fb16d6b2332511fb7c886dd29067af0ef75c"
+    }
+  ],
+  "definitions": {
+    "ByteArray": {
+      "dataType": "bytes"
+    },
+    "Int": {
+      "dataType": "integer"
+    },
+    "fee_limit/Action": {
+      "title": "Action",
+      "anyOf": [
+        {
+          "title": "AtMost",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        },
+        {
+          "title": "Pay",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    },
+    "fixture/KeyDatum": {
+      "title": "KeyDatum",
+      "anyOf": [
+        {
+          "title": "KeyDatum",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "key",
+              "$ref": "#/definitions/ByteArray"
+            }
+          ]
+        }
+      ]
+    },
+    "output_count/Action": {
+      "title": "Action",
+      "anyOf": [
+        {
+          "title": "Single",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": []
+        },
+        {
+          "title": "Split",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    }
+  }
+}

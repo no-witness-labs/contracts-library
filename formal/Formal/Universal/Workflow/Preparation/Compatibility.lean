@@ -27,7 +27,8 @@ private def decodeToken : List Char → Except String (List Char)
   | '~' :: _ => .error "invalid JSON pointer escape"
   | c :: rest => (c :: ·) <$> decodeToken rest
 
-private def resolve (definitions : Option Json) (ref : String) : Except String Json := do
+/-- Resolve a local blueprint definition using the supported JSON pointer syntax. -/
+def resolveLocalRef (definitions : Option Json) (ref : String) : Except String Json := do
   if ref.contains '%' then
     throw "percent-encoded URI fragments are unsupported"
   let tokens := ref.splitOn "/"
@@ -49,7 +50,7 @@ private def matchShape : Nat → Option Json → List String → Json → DataSh
       only names ["$ref"]
       let ref ← (← schema.getObjVal? "$ref").getStr?
       if seen.contains ref then throw "cyclic schema reference"
-      matchShape fuel definitions (ref :: seen) (← resolve definitions ref) shape
+      matchShape fuel definitions (ref :: seen) (← resolveLocalRef definitions ref) shape
     else if names.contains "anyOf" then
       only names ["anyOf"]
       let branches ← (← schema.getObjVal? "anyOf").getArr?
