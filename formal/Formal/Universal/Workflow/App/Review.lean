@@ -65,8 +65,9 @@ def write (run : RunRecord) : IO Unit := do
       let directory := checkDirectory validator.name check.id
       let checkFiles := retained.filter (under directory)
       let generated := checkFiles.filter (fun path => path.toString.endsWith ".lean")
+      let title := (check.modelTitle?.map (fun t => " / " ++ markdown t)).getD ""
       lines := lines ++ #[
-        s!"### {markdown check.id.propertyId} v{check.id.definitionVersion} / {markdown check.id.modelId}", ""]
+        s!"### {markdown check.id.propertyId} v{check.id.definitionVersion} / {markdown check.id.modelId}{title}", ""]
       if !generated.isEmpty then
         lines := lines ++ #["Generated Lean:", ""] ++ fileLines generated ++ #[""]
       else

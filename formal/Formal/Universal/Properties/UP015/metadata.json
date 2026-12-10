@@ -3,18 +3,18 @@
   "identity": {
     "id": "UP-015",
     "definition_version": 1,
-    "title": "Experimental Claim output-reversal acceptance",
+    "title": "Bounded output-reversal acceptance",
     "category": "universal"
   },
   "explanation": {
-    "summary": "Check bounded acceptance after swapping the two outputs in the fixed vesting Claim integration scenario.",
-    "claim": "For each modeled Claim transaction, if the original context satisfies validScriptContext and is accepted within 1,000,000 CEK steps, and reversing its outputs preserves that validity predicate, the changed context is accepted within the same bound. A separate applicability obligation requires a valid accepted original with a valid reversal whose output list actually differs.",
-    "purpose": "Exercise output reversal and its nontrivial applicability qualification in the pinned vesting integration example."
+    "summary": "Check whether reversing both outputs preserves bounded acceptance for the selected action and transaction model.",
+    "claim": "For each transaction in the selected action model, if the original context satisfies validScriptContext and is accepted within 1,000,000 CEK steps, and reversing its outputs preserves that validity predicate, the changed context is accepted within the same bound. A separate applicability obligation requires a valid accepted original with a valid reversal whose output list actually differs.",
+    "purpose": "Assess output-order dependence in vesting Claim and the Indexed and Unordered distribution receipt actions."
   },
   "scope": {
     "relevance_conditions": [
-      "Relevant to output-order independence in the pinned linear-vesting Claim transaction shape.",
-      "The current workflow binding is an experimental integration test."
+      "The selected model supplies either a pinned linear-vesting Claim or a pinned distribution receipt action.",
+      "Reversal preserves the spending input, datum, redeemer and values while changing the output order."
     ],
     "preconditions": [
       "The original modeled context satisfies validScriptContext and is accepted within the 1,000,000-step allowance.",
@@ -22,12 +22,9 @@
       "The separate applicability witness must have an output list that differs after reversal."
     ],
     "limitations": [
-      "The current adapter shares UP-012's two exact unparameterized Plutus V3 linear-vesting artifacts: the original PR #55 fixture and the reviewed vault-demo build using Aiken 1.1.21 with stdlib 3.0.0. Unknown compiled artifacts remain unsupported; this is not a generic validator adapter.",
-      "TxM-007 has two outputs, one signer, and one vested asset. Reversal swaps those two outputs; wider permutations and arbitrary transaction shapes are outside this check.",
-      "The 1,000,000 CEK-step allowance is not a ledger CPU or memory budget.",
-      "Applicability strengthens the original PR #62 support goal by requiring the output list to change. The primary acceptance proposition is unchanged.",
-      "The binding excludes the singleton Cancel reversal and the duplicate two-output rotation scenario.",
-      "These modeled obligations do not establish deployed-ledger reachability, behavior of index-sensitive validators, or general audit readiness."
+      "TxM-007 shares the two pinned unparameterized V3 linear-vesting programs used by UP-012. Its two outputs, one signer and one vested asset describe the Claim scenario.",
+      "TxM-012 and TxM-013 admit the pinned distribution receipt program and select Indexed (tag 0) or Unordered (tag 1). One script input funds two key outputs of 3 ADA and 2 ADA plus a 0.2 ADA fee. The named recipients, payees, payment order and signers vary independently.",
+      "The 1,000,000 CEK-step limit bounds script evaluation. The result covers a reversal in the selected two-output family. General permutations and deployed-ledger reachability require separate evidence."
     ]
   },
   "formalization": {
@@ -46,6 +43,10 @@
     {
       "label": "Fixed vesting Claim transaction model",
       "target": "formal/Formal/Universal/TxModels/Definitions/TxM007.lean"
+    },
+    {
+      "label": "Pinned distribution receipt program and two-payment action model",
+      "target": "formal/Formal/Universal/TxModels/Receipt.lean"
     },
     {
       "label": "Pinned shared vesting artifact guard and support preparation",

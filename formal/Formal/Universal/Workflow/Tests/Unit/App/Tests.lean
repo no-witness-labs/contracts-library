@@ -30,6 +30,7 @@ private def context (id : CheckId) : IO CheckContext := do
       ("definition_version", toJson id.definitionVersion)])]))
   let txModel ← IO.ofExcept (TransactionModel.parse (Json.mkObj [
     ("id", .str id.modelId), ("plutus_version", .str "v3"),
+    ("title", .str s!"Model {id.modelId}"),
     ("description", .str "Controlled app test model")]))
   let combinedCheck ← IO.ofExcept (CombinedCheck.parse (Json.mkObj [
     ("property", Json.mkObj [("id", .str id.propertyId),
@@ -190,6 +191,15 @@ private def countsAndContinuation (temporary path : System.FilePath) : IO Unit :
   ensure "terminal has a count table and output reference without overall verdict"
     (contains run.text "Validator" && contains run.text "TIMEOUT" &&
      contains run.text "Output: " && !contains run.text "Overall:")
+  ensure "mixed model verdicts identify the executed pairings"
+    (contains run.text "Mixed verdicts by model" && contains run.text "samples.alpha / fixture v1" &&
+     contains run.text "TxM-support  Model TxM-support  PASS" &&
+     contains run.text "TxM-fail  Model TxM-fail  FAIL" &&
+     !contains run.text "Model TxM-other" && !contains run.text "Model TxM-unsupported")
+  let passingOnly := run.validators.map fun v =>
+    { v with checks := v.checks.filter (fun c => c.displayStatus == "PASS") }
+  ensure "uniform verdicts keep the aggregate display"
+    (!contains ({ run with validators := passingOnly } : RunRecord).text "Mixed verdicts by model")
   let lines := run.text.splitOn "\n"
   ensure "table separator matches the displayed header width"
     ((lines[2]?.getD "").length == (lines[3]?.getD "").length)

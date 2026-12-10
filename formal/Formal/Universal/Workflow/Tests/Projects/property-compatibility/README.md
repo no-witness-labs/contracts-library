@@ -25,3 +25,19 @@ aiken fmt --check
 aiken check -D
 aiken build -D
 ```
+
+## Check receipt output reversal
+
+With Plutus UPV installed from a checkout that includes the receipt models, run
+the workflow from this project directory.
+
+```sh
+aiken build -D
+plutus-upv run
+```
+
+Under `distribution_receipt`, UP-015 checks both actions at 1,000,000 CEK steps.
+`Indexed` (TxM-012) yields **FAIL** because reversing an accepted payment pair
+moves the primary payment to the second slot. `Unordered` (TxM-013) yields
+**PASS** because both orders preserve the required payments. Each result has an
+applicability witness whose two valid transactions differ in output order.
