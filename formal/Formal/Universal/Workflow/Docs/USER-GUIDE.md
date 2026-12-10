@@ -82,8 +82,8 @@ be combined. An empty enabled set is a valid no-op that establishes no property.
 ## Read the terminal and run files
 
 Counts represent property/version/model combinations, not individual supporting
-obligations. The app supplies a key below its table and no overall verification
-verdict.
+obligations. The app supplies a key below its table. When a property has both PASS and FAIL
+for the same validator, the terminal also lists each executed model and its verdict.
 
 | Terminal category | Meaning |
 | --- | --- |

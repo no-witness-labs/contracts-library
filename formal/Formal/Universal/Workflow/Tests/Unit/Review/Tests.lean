@@ -25,7 +25,7 @@ private def assessment (model := "TxM-one") : IO Assessor.CheckResult := do
   let propertyDefinition ← IO.ofExcept (PropertyDefinition.parse (Json.mkObj [
     ("identity", Json.mkObj [("id", .str "UP-fixture"), ("definition_version", toJson (1 : Nat))])]))
   let txModel ← IO.ofExcept (TransactionModel.parse (Json.mkObj [
-    ("id", .str model), ("plutus_version", .str "v3")]))
+    ("id", .str model), ("title", .str "A [model]"), ("plutus_version", .str "v3")]))
   let combinedCheck ← IO.ofExcept (CombinedCheck.parse (Json.mkObj [
     ("property", Json.mkObj [("id", .str "UP-fixture"), ("definition_version", toJson (1 : Nat))]),
     ("tx_model", .str model)]))
@@ -108,6 +108,9 @@ def run : IO Unit := do
     ensure "recorded verdict and reasons survive without a new overall verdict"
       (contains page "**INCONCLUSIVE**" && contains page "Controlled \\[reason\\]" &&
         !contains page "Overall")
+    ensure "review headings include the escaped title retained with a result"
+      (contains page "### UP-fixture v1 / TxM-one / A \\[model\\]" &&
+       contains page "### UP-fixture v1 / TxM-pending\n")
     ensure "labels escape Markdown and links escape literal percent and UTF-8 bytes"
       (contains page "name \\[a\\]\\(b\\)%" && contains page "%25" &&
         contains page "%25C3%25A9")
