@@ -29,6 +29,11 @@ structure Asset where
 inductive Destination where
   | key (recipient : PubKeyHash)
   | continuation (inlineDatum : Data)
+  | stakedContinuation (inlineDatum : Data) (stakeKey : PubKeyHash)
+
+def Destination.continuationAt (datum : Data) : Option PubKeyHash → Destination
+  | none => .continuation datum
+  | some stakeKey => .stakedContinuation datum stakeKey
 
 inductive Outputs where
   | one (recipient : Destination)
@@ -57,6 +62,9 @@ private def makeOutput (s : Shape) (dest : Destination) (lovelace quantity : Int
   match dest with
   | .key key => toKey key value
   | .continuation datum => toScript s.script value datum
+  | .stakedContinuation datum key =>
+      ⟨⟨.ScriptCredential s.script, some (.StakingHash (.PubKeyCredential key))⟩,
+       value, .OutputDatum datum, none⟩
 
 /-- The final output receives the remaining ADA and asset quantity. The caller supplies
     signers independently and uses the property's validity predicate for eligible contexts. -/
@@ -116,6 +124,22 @@ theorem oneContinuation (s : Shape) (next : Data) (keys : List PubKeyHash) :
     let rotation := { s with asset := none, feeInput := none, outputs := .one (.continuation next) }
     (context rotation keys).scriptContextTxInfo.txInfoOutputs =
       [toScript s.script (ada (s.ownAda - s.fee)) next] := rfl
+
+/-- Both outputs keep the input's payment credential. Each chooses its own stake
+    and inline datum, and the second receives the residual ADA and asset quantity. -/
+theorem twoContinuations (s : Shape) (d₁ d₂ : Data) (k₁ k₂ : Option PubKeyHash)
+    (a q : Int) (keys : List PubKeyHash) :
+    let shape := {s with outputs := .two (.continuationAt d₁ k₁) a q (.continuationAt d₂ k₂)}
+    let out (d : Data) (k : Option PubKeyHash) (v : Value) : TxOut :=
+      ⟨⟨.ScriptCredential s.script, k.map (fun h => .StakingHash (.PubKeyCredential h))⟩,
+       v, .OutputDatum d, none⟩
+    let available := match s.feeInput with | none => s.ownAda | some (_, f) => s.ownAda + f
+    (context shape keys).scriptContextTxInfo.txInfoOutputs =
+      [out d₁ k₁ (outputValue s.asset a q),
+       out d₂ k₂ (outputValue s.asset (available - a - s.fee) ((s.asset.map Asset.quantity).getD 0 - q))] := by
+  cases s with
+  | mk _ _ _ _ _ _ _ _ _ feeInput _ =>
+    cases feeInput <;> cases k₁ <;> cases k₂ <;> rfl
 
 /-- Removing the first signer through the UP-012 mutation retains the other transaction fields. -/
 theorem dropFirstSigner (s : Shape) (first : PubKeyHash) (rest : List PubKeyHash) :
