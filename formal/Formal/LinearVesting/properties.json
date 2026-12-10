@@ -336,5 +336,18 @@
       "Formal.LinearVesting.Tests.validator_reject_own_input_missing",
       "Formal.LinearVesting.Tests.spec_reject_own_input_missing"
     ]
+  },
+  {
+    "id": "LV-025",
+    "title": "Aggregate unvested value stays locked",
+    "category": "vesting-escrow",
+    "summary": "Before vesting ends, the matching continuations of a claim the model accepts retain at least the scheduled remainder of each asset times the number of spent inputs sharing the full address and inline datum. The model rejects repeated asset keys regardless of their positions or quantities. Two concrete compiled-validator checks reach an evaluation error for a repeated key before and at full vesting.",
+    "theorems": [
+      "Formal.LinearVesting.Robustness.claim_preserves_unvested_value",
+      "Formal.LinearVesting.Robustness.claim_requires_unique_asset_keys",
+      "Formal.LinearVesting.Robustness.reject_claim_duplicate_asset_keys",
+      "Formal.LinearVesting.Tests.validator_reject_claim_duplicate_asset_keys_partial",
+      "Formal.LinearVesting.Tests.validator_reject_claim_duplicate_asset_keys_full"
+    ]
   }
 ]

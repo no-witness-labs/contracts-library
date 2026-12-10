@@ -137,10 +137,11 @@ Scripts cannot read a clock; they read the transaction's validity range. The con
 
 ## 6. Invariants
 
-These hold for every valid action (`I1`–`I6`, including `I3a`) and describe a well-formed instance (`I7`):
+These hold for every valid action (`I1`–`I6`, including `I2a` and `I3a`) and describe a well-formed instance (`I7`):
 
 - **I1 — Claim authorization.** A `Claim` is valid only if the `beneficiary` credential is satisfied (key signature present, or script invoked).
 - **I2 — No over-release.** After a `Claim` at reference time `now`, for every asset `(p, n, T)` in the datum, there are at least `k` continuations carrying that datum and **each** holds at least `T - vested(T, start, end, now)`, where `k` is the number of contract inputs sharing that datum. Preserving the count (not just the aggregate) stops `k` instances from being merged into fewer UTxOs, so no instance's cumulative removed amount can exceed `vested(...)`, even across transactions.
+- **I2a (aggregate unvested value).** Before vesting ends, the matching continuations of an accepted `Claim` retain at least `k` times the unvested remainder of each scheduled asset. Use the input grouping in §5.1 for `k` and the claim time in §5.2 to compute the remainder.
 - **I3 — Schedule integrity.** A continuation reproduces the datum exactly (same beneficiary, locker, `vesting` list, `start`/`end`/`recovery`) and sits at the spent input's full address (same stake credential). Neither the schedule nor the delegation can be edited mid-flight.
 - **I3a — Clean continuation.** A continuation holds only ada and assets listed in `vesting`, and no reference script. Nothing else can be pushed onto an instance by a `Claim`.
 - **I4 — Full vesting ⇒ free.** When `now >= end_time`, the required remainder is zero, so the bundle may be fully withdrawn with no continuing output.
