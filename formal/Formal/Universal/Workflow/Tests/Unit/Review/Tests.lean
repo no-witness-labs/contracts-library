@@ -62,6 +62,44 @@ private def linksResolve (directory : System.FilePath) : IO Unit := do
     ensure "review links stay in the copied bundle"
       (resolved.toString.startsWith (root.toString ++ "/"))
 
+private def componentRow (name : String) (status : Assessor.Status) (inapplicable := false) :
+    Assessor.Row := {
+  job := {
+    propertyId := "UP-fixture", name, moduleName := "Review", statement := "True"
+    expected := .valid, scope := "1,000,000 CEK steps", component := some name }
+  observed := none, status, issues := #[], inapplicable }
+
+private def checkComponents (directory : System.FilePath) : IO Unit := do
+  let baseline := componentRow "baseline" .pass
+  let permitted := componentRow "permitted" .inconclusive true
+  let support := { permitted with job := { permitted.job with role := .applicability } }
+  let forbidden := componentRow "forbidden|reorder" .pass
+  let result := { (← assessment) with
+    status := .pass, obligations := #[baseline, permitted, support, forbidden]
+    reasons := #["1,000,000 CEK steps"] }
+  let check : CheckRun := { id := {id "TxM-one" with definitionVersion := 2}, result := some result }
+  let validator : ValidatorRun := { name := "receipt", checks := #[check] }
+  let run : RunRecord := { directory, validators := #[validator], finished := true }
+  let terminal := run.text
+  ensure "a uniform model verdict still shows each named component exactly once"
+    (contains terminal "Verdicts by component" && contains terminal "receipt / UP-fixture v2" &&
+     contains terminal "TxM-one  A [model]  PASS" && contains terminal "baseline  PASS" &&
+     (terminal.splitOn "permitted  NOT APPLICABLE").length == 2 &&
+     contains terminal "forbidden|reorder  PASS")
+  Review.write run
+  let page ← IO.FS.readFile (directory / "README.md")
+  ensure "the component table escapes names and includes the unreachable branch and bound"
+    (contains page "| baseline | PASS |" && (page.splitOn "| permitted | NOT APPLICABLE |").length == 2 &&
+     contains page "| forbidden\\|reorder | PASS |" && contains page "1,000,000 CEK steps")
+  let failed := { (← assessment "TxM-two") with
+    status := .fail
+    obligations := #[{baseline with status := .fail}, {permitted with inapplicable := false}] }
+  let failedCheck : CheckRun := { id := {check.id with modelId := "TxM-two"}, result := some failed }
+  let mixed := { run with validators := #[{ validator with checks := #[check, failedCheck] }] }
+  ensure "distinct failed and unresolved components stay visible without duplicating a mixed model group"
+    (contains mixed.text "baseline  FAIL" && contains mixed.text "permitted  UNRESOLVED" &&
+     (mixed.text.splitOn "receipt / UP-fixture v2").length == 2 && !contains mixed.text "Mixed verdicts by model")
+
 def run : IO Unit := do
   IO.FS.withTempDir fun temporary => do
     let directory := temporary / "original"
@@ -93,6 +131,7 @@ def run : IO Unit := do
           { id := id "TxM-pending" }] },
         { name := "broken", preparationError := some "invalid blueprint",
           checks := #[{ id := id "TxM-missing" }] }] }
+    checkComponents directory
     Review.write run
     let page ← IO.FS.readFile (directory / "README.md")
     ensure "every selected check appears, including preparation failures"

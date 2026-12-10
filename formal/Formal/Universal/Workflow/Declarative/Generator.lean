@@ -64,20 +64,33 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
   let name := s!"{run.theoremPrefix}_{suffix}"
   let moduleName := s!"{modulePrefix}.Checks"
   let scope := run.scope ++ " Model: " ++ model.runnable.metadata.description
-  let main : CheckJob := {
-    propertyId
-    name, moduleName, statement := renderGoal run.statement run context
-    expected := .valid, scope, role := .property, txModelId := some modelId
-    applicability := run.applicability.map fun _ => { moduleName, name := name ++ "_applies" } }
-  let jobs := match run.applicability with
-    | none => #[main]
-    | some goal => #[main, {
-      propertyId, name := name ++ "_applies", moduleName
-      statement := renderGoal goal run context
-      expected := .valid, scope, role := .applicability, txModelId := some modelId }]
-  let declarations := jobs.map fun job =>
-    let definition := if job.role == .property then run.statement.definition
-      else (run.applicability.getD run.statement).definition
+  let pair (name : String) (component : Option String) (optionalBranch : Bool)
+      (statement : Goal) (support : Option Goal) : Array (CheckJob × Lean.Name) := Id.run do
+    let main : CheckJob := {
+      propertyId, name, moduleName, statement := renderGoal statement run context
+      expected := .valid, scope, txModelId := some modelId, component, optionalBranch
+      applicability := support.map fun _ => { moduleName, name := name ++ "_applies" } }
+    let jobs := #[(main, statement.definition)]
+    let some goal := support | return jobs
+    let witness : CheckJob := {
+      propertyId, name := name ++ "_applies", moduleName, statement := renderGoal goal run context
+      expected := .valid, scope, role := .applicability, txModelId := some modelId, component }
+    return jobs.push (witness, goal.definition)
+  let components := run.components model
+  let goals ← if components.isEmpty then
+      pure (pair name none false run.statement run.applicability)
+    else do
+      let mut goals := #[]
+      for part in components do
+        unless identifier part.name do throw ⟨.invalidPlan, "invalid property component name"⟩
+        goals := goals ++ pair (name ++ "_" ++ part.name) (some part.name) part.optionalBranch
+          part.statement (some part.applicability)
+      let names := goals.toList.map (fun (job, _) => job.name)
+      unless names.eraseDups.length == names.length do
+        throw ⟨.invalidPlan, "duplicate generated component theorem name"⟩
+      pure goals
+  let jobs := goals.map Prod.fst
+  let declarations := goals.map fun (job, definition) =>
     s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  blaster\n"
   let checks := String.intercalate "\n" [
     "-- Generated from property-owned Run.lean and the selected native model.",

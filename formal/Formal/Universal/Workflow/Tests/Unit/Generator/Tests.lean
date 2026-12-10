@@ -1,4 +1,6 @@
 import Formal.Universal.Workflow.Generator
+import Formal.Universal.Workflow.Declarative.Generator
+import Formal.Universal.TxModels.Definitions.TxM001
 
 open Lean Formal.Universal.Workflow
 open Formal.Universal.Workflow.Generator
@@ -15,7 +17,25 @@ private def target (purposes : Array Purpose := #[.spend]) : TargetDescription :
         datum := none, redeemer := none, declaredHash := none }
     parameters := none, definitions := none, compiler := none }
 
+private def componentNames : IO Unit := do
+  let goal : Declarative.Goal := { definition := `Fixture.statement, arguments := #[] }
+  let model : Declarative.Model := ⟨"Fixture.Model", Formal.Universal.TxModels.TxM001.runnable⟩
+  let badName := "invalid property component name"
+  let collision := "duplicate generated component theorem name"
+  for (names, reason) in [(#[""], badName), (#["disallowed name"], badName),
+      (#["part", "part"], collision), (#["part", "part_applies"], collision)] do
+    let property : Declarative.Property := {
+      runModule := "Fixture.Run", definitionModule := "Fixture.Definition", metadataPath := "fixture.json"
+      run := { models := #[{ id := "TxM-001" }], theoremPrefix := "rule", statement := goal,
+               fuel := 1, scope := "component name validation",
+               components := fun _ => names.map fun name =>
+                 { name, statement := goal, applicability := goal } } }
+    match Declarative.generate "fixture" property model target "Generated" with
+    | .error e => check s!"bad component names {names} rejected" (e.kind == .invalidPlan && e.message == reason)
+    | .ok _ => throw (IO.userError s!"bad component names accepted: {names}")
+
 def run : IO Unit := do
+  componentNames
   let sampleProvider : Provider := {
     id := "fixture-witness"
     generate := fun input modulePrefix => .ok {

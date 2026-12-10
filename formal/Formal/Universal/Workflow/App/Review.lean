@@ -74,6 +74,12 @@ def write (run : RunRecord) : IO Unit := do
         lines := lines ++ #["No generated Lean is retained for this attempt.", ""]
       if let some result := check.result then
         lines := lines ++ #[s!"Recorded verdict: **{result.status.label}**.", ""]
+        let components := check.componentVerdicts
+        if !components.isEmpty then
+          lines := lines ++ #["| Component | Verdict |", "| --- | --- |"]
+          for (name, verdict) in components do
+            lines := lines.push s!"| {markdown name} | {verdict} |"
+          lines := lines.push ""
         for reason in result.reasons do
           lines := lines.push ("- " ++ markdown reason)
         if !result.reasons.isEmpty then lines := lines.push ""

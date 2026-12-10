@@ -52,6 +52,10 @@ structure CheckJob where
   /-- Model selected by registered construction code, independently of descriptions. -/
   txModelId : Option String := none
   binding : Option CheckBinding := none
+  /-- A named part of a multi-part claim, shared with its applicability job. -/
+  component : Option String := none
+  /-- A proved empty guard can make this property branch inapplicable. -/
+  optionalBranch : Bool := false
 
 inductive GenerationStatus where
   | ready | noObligations
@@ -69,6 +73,21 @@ structure GenerationPlan where
 /-- Validate retained identities without using descriptions to choose executable code. -/
 def GenerationPlan.validateBindings (plan : GenerationPlan) : Except String Unit := do
   for job in plan.jobs do
+    if job.optionalBranch && (job.role != .property || job.component.isNone ||
+        job.applicability.isNone || job.expected != .valid) then
+      throw s!"invalid optional branch metadata for {job.name}"
+    if let some component := job.component then
+      let siblings := plan.jobs.filter fun other =>
+        other.propertyId == job.propertyId && other.txModelId == job.txModelId &&
+        other.binding == job.binding && other.component == some component
+      let properties := siblings.filter (·.role == .property)
+      let supports := siblings.filter (·.role == .applicability)
+      let ([main], [support]) := (properties.toList, supports.toList)
+        | throw s!"component {component} requires one property and one applicability obligation"
+      unless !component.trim.isEmpty &&
+          main.applicability == some { moduleName := support.moduleName, name := support.name } &&
+          support.expected == .valid && support.applicability.isNone do
+        throw s!"invalid component or applicability link for {job.name}"
     match job.binding with
     | none =>
       if plan.bindingsRequired then throw s!"missing model binding for {job.name}"

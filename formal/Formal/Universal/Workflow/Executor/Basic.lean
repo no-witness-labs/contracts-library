@@ -57,7 +57,7 @@ private def manifest (plan : GenerationPlan) (options : Options) (result : Resul
       ("file", .str diagnostic.fileName), ("line", toJson diagnostic.line),
       ("column", toJson diagnostic.column), ("severity", .str diagnostic.severity),
       ("message", .str diagnostic.message)]
-    Json.mkObj [
+    let row := Json.mkObj [
       ("property", .str item.job.propertyId), ("name", .str item.job.name),
       ("module", .str item.job.moduleName), ("scope", .str item.job.scope),
       ("statement", .str item.job.statement),
@@ -70,6 +70,10 @@ private def manifest (plan : GenerationPlan) (options : Options) (result : Resul
       ("observed", .str (observedText item.observed)), ("evidenceComplete", .bool item.evidenceComplete),
       ("issues", toJson item.issues),
       ("diagnostics", .arr diagnostics)]
+    match item.job.component with
+    | some component => (row.setObjVal! "component" (.str component)).setObjVal!
+        "optionalBranch" (.bool item.job.optionalBranch)
+    | none => row
   Json.mkObj [
     ("target", .str plan.targetName), ("state", .str (runStateText result.state)),
     ("propertyDefinition", result.propertyDefinition.map (·.toJson) |>.getD .null),
