@@ -12,20 +12,25 @@ context field. The statement takes a context family and validity/acceptance
 predicates. A valid accepted original must remain accepted when its reversal is
 also valid.
 
-The workflow binds this property only to TxM-007 and two exact unparameterized
-linear-vesting artifacts shared with UP-012. These are the original PR #55 fixture
-and the reviewed vault-demo build using Aiken 1.1.21 with stdlib 3.0.0. Unknown compiled
-artifacts remain unsupported. The Claim model contains two outputs,
-one signer, and one vested asset. Reversal therefore swaps the continuation and
-payout outputs. Acceptance uses the existing 1,000,000 CEK-step allowance; this is
-not a ledger CPU or memory budget.
-The original input remains `Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json`; the second
-snapshot is `Formal/Universal/Workflow/Tests/Profiles/Inputs/linear-vesting-aiken-1.1.21.json`.
-The native model reads its artifact allowlist from
-[Artifacts/LinearVesting.lean](../../TxModels/Artifacts/LinearVesting.lean).
-Shared program preparation supplies the executed artifact. The test profile
-retains the earlier comparison path. The property definition, native model,
-and evaluation bound remain unchanged.
+The workflow checks the same statement and linked applicability obligation at
+1,000,000 CEK steps for three action models.
+
+| Model | Target and action | Outputs reversed |
+| --- | --- | --- |
+| TxM-007 | Linear vesting, `Claim` | The continuation and the payout |
+| TxM-012 | Distribution receipt, `Indexed` (tag 0) | Key payments of 3 ADA and 2 ADA |
+| TxM-013 | Distribution receipt, `Unordered` (tag 1) | The same two key payments |
+
+TxM-007 admits the original PR #55 vesting fixture and the reviewed Aiken 1.1.21
+vault-demo build. Both are unparameterized Plutus V3 artifacts. Its model uses
+one signer and one vested asset. [Original blueprint](../../Workflow/Tests/UP012/Inputs/plutus.json) · [Vault-demo snapshot](../../Workflow/Tests/Profiles/Inputs/linear-vesting-aiken-1.1.21.json) · [Vesting artifact allowlist](../../TxModels/Artifacts/LinearVesting.lean)
+
+The receipt models admit the pinned Aiken 1.1.21 receipt program. Its script
+hash binds the own input. Keys named in the datum, paid keys, output order and
+signers vary independently. The reversal preserves the action and amounts.
+`Indexed` yields FAIL when reversing an accepted pair moves the primary payment
+out of the first slot. `Unordered` yields PASS within this two-payment family.
+[Receipt model](../../TxModels/Receipt.lean) · [Run the receipt project](../../Workflow/Tests/Projects/property-compatibility/README.md#check-receipt-output-reversal)
 
 The applicability obligation requires a valid accepted original, a valid reversed
 context, and an output list that differs after reversal. This last
@@ -34,18 +39,16 @@ The primary acceptance proposition and evaluation bound remain unchanged. An
 identity transformation cannot supply this applicability witness.
 
 [metadata.json](metadata.json) records the property's identity and scope.
-[Run.lean](Run.lean) instructs the shared generator to emit `reverseOutputs_claim`
-and its linked `reverseOutputs_claim_applies` obligation. The generator unfolds
-the native definition before invoking Blaster.
+[Run.lean](Run.lean) generates a reversal obligation and a linked applicability
+obligation for each selected model. The generator unfolds the native definition
+before invoking Blaster.
 [Formal.Universal.Workflow.Tests.Legacy.Candidates.UP015](../../Workflow/Tests/Legacy/Candidates/UP015.lean) remains a legacy comparison
 adapter. The source candidate is PR #62 at
 `7c5dce717ca1d2b1d975c1c1b044bc48c07e0687`.
 
-This integration excludes the singleton Cancel reversal and the duplicate
-two-output rotation. It does not cover wider output permutations, arbitrary
-transaction models, or other validators whose behavior depends on output
-indices. These modeled checks do not establish deployed-ledger reachability or
-general audit readiness.
+These results describe reversal of the two modeled outputs at the declared
+CEK bound. Arbitrary output permutations and deployed-ledger reachability
+require separate evidence.
 General definition, model-authoring, and integration work remains open in issues
 #23, #33, #36, #89, and #96.
 
@@ -53,8 +56,7 @@ The [output-order rule](OutputOrder.lean) takes a reordering with a proof that i
 
 ## Property-owned execution
 
-[Run.lean](Run.lean) selects TxM-007 and declares the goals for the shared
-Lean generator. Its `ModelUse` entry owns the model `id` and reviewed pairing
+[Run.lean](Run.lean) selects TxM-007, TxM-012 and TxM-013 for the shared Lean generator. Each `ModelUse` entry owns the model `id` and reviewed pairing
 `limitations`. [Tests.lean](Tests.lean) checks goal parity with the legacy adapter
 and exact retention of the reviewed combination record. It also provides a
 labeled counterfactual rejection control.

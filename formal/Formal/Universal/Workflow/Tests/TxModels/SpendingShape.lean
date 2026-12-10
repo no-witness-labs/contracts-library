@@ -1,3 +1,4 @@
+import Formal.Universal.TxModels.SpendingShape
 import Formal.Universal.Properties.UP012.SignerPosition
 import Formal.Universal.TxModels.Definitions.TxM007
 import Formal.Universal.TxModels.Definitions.TxM008
@@ -21,67 +22,24 @@ open Formal.Universal.TxModels
 open Formal.Universal.TxModels.TxBuilder
 open Formal.Universal.TxModels.Vesting
 
-structure Asset where
-  policy : ByteString
-  name : ByteString
-  quantity : Int
+export Formal.Universal.TxModels.SpendingShape (Asset Destination Outputs Shape context outputValue)
 
-inductive Destination where
-  | key (recipient : PubKeyHash)
-  | continuation (inlineDatum : Data)
-  | stakedContinuation (inlineDatum : Data) (stakeKey : PubKeyHash)
+namespace Asset
+export Formal.Universal.TxModels.SpendingShape.Asset (mk policy name quantity)
+end Asset
 
-def Destination.continuationAt (datum : Data) : Option PubKeyHash → Destination
-  | none => .continuation datum
-  | some stakeKey => .stakedContinuation datum stakeKey
+namespace Destination
+export Formal.Universal.TxModels.SpendingShape.Destination (key continuation stakedContinuation continuationAt)
+end Destination
 
-inductive Outputs where
-  | one (recipient : Destination)
-  | two (first : Destination) (firstAda firstQuantity : Int) (last : Destination)
+namespace Outputs
+export Formal.Universal.TxModels.SpendingShape.Outputs (one two)
+end Outputs
 
-structure Shape where
-  script : ByteString
-  prevTx : ByteString
-  txId : ByteString
-  datum : Data
-  redeemer : Data
-  validFrom : Int
-  ownAda : Int
-  fee : Int
-  asset : Option Asset := none
-  feeInput : Option (PubKeyHash × Int) := none
-  outputs : Outputs
-
-private def outputValue (asset : Option Asset) (lovelace quantity : Int) : Value :=
-  match asset with
-  | none => ada lovelace
-  | some token => adaAnd lovelace token.policy token.name quantity
-
-private def makeOutput (s : Shape) (dest : Destination) (lovelace quantity : Int) : TxOut :=
-  let value := outputValue s.asset lovelace quantity
-  match dest with
-  | .key key => toKey key value
-  | .continuation datum => toScript s.script value datum
-  | .stakedContinuation datum key =>
-      ⟨⟨.ScriptCredential s.script, some (.StakingHash (.PubKeyCredential key))⟩,
-       value, .OutputDatum datum, none⟩
-
-/-- The final output receives the remaining ADA and asset quantity. The caller supplies
-    signers independently and uses the property's validity predicate for eligible contexts. -/
-def context (s : Shape) (signers : List PubKeyHash) : ScriptContext :=
-  let total := (s.asset.map Asset.quantity).getD 0
-  let own := input s.prevTx 0 (toScript s.script (outputValue s.asset s.ownAda total) s.datum)
-  let (others, availableAda) := match s.feeInput with
-    | none => ([], s.ownAda)
-    | some (key, amount) => ([input s.prevTx 1 (toKey key (ada amount))], s.ownAda + amount)
-  let outputs := match s.outputs with
-    | .one dest => [makeOutput s dest (availableAda - s.fee) total]
-    | .two first amount quantity last =>
-        [makeOutput s first amount quantity,
-         makeOutput s last (availableAda - amount - s.fee) (total - quantity)]
-  Spend.context {
-    own, others, outputs, signatories := signers, validFrom := s.validFrom
-    fee := s.fee, txId := s.txId, redeemer := s.redeemer }
+namespace Shape
+export Formal.Universal.TxModels.SpendingShape.Shape
+  (mk script prevTx txId datum redeemer validFrom ownAda fee asset feeInput outputs)
+end Shape
 
 def singlePayout (p : TxM009.SpendLeaves) : Shape := {
   script := p.script, prevTx := p.prevTx, txId := p.txId, validFrom := p.validFrom

@@ -18,13 +18,15 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM011.lean
+    TxM013.lean
 ```
 
 | File | Contents |
 | --- | --- |
 | [Index.lean](Index.lean) | Legacy metadata index and `Index.toJson` export |
 | [Common.lean](Common.lean) | Metadata fields, context assembly, and transaction builders |
+| [SpendingShape.lean](SpendingShape.lean) | Shared spending context with one script input, an optional fee input, and one or two outputs |
+| [Receipt.lean](Receipt.lean) | Two-payment receipt context and its pinned compiled program |
 | [VestingTypes.lean](VestingTypes.lean) | Types, encodings, and datum helpers for the experimental vesting models |
 | [Runnable.lean](Runnable.lean) | Native builder, admission policy, and optional fixed script purpose |
 | [Artifacts/LinearVesting.lean](Artifacts/LinearVesting.lean) | Retained compiled-artifact allowlist shared by the vesting model exports |
@@ -45,6 +47,8 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-009 | `TxM009.spend` | [TxM009.lean](Definitions/TxM009.lean) |
 | TxM-010 | `TxM010.boundSpend` | [TxM010.lean](Definitions/TxM010.lean) |
 | TxM-011 | `TxM011.widerSpend` | [TxM011.lean](Definitions/TxM011.lean) |
+| TxM-012 | `TxM012.indexed` | [TxM012.lean](Definitions/TxM012.lean) |
+| TxM-013 | `TxM013.unordered` | [TxM013.lean](Definitions/TxM013.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.
