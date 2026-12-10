@@ -82,9 +82,11 @@ private def emptyAndCaller (root evidence : FilePath) : IO Unit := do
     #["run", "--checks-file", "my checks.json"] 0 (some caller)
   let (saved, index, selected) ← outputRun invoked
   let checks ← array (← array index "validators")[0]! "checks"
-  check "caller selection retains only the enabled property"
-    (selected.size == 3 && checks.all fun row =>
-      (row.getObjVal? "property" >>= (·.getObjValAs? String "id")).toOption == some "UP-015")
+  let ids ← checks.mapM fun row => IO.ofExcept (row.getObjVal? "property")
+  check "caller selection retains only the three current UP-015 v2 pairings"
+    (selected.size == 3 && ids.size == 3 && ids.all fun id =>
+      (id.getObjValAs? String "id").toOption == some "UP-015" &&
+      (id.getObjValAs? Nat "definition_version").toOption == some 2)
   check "CRLF switch bytes survive planning and execution"
     ((← IO.FS.readBinFile (saved / "checks.json")) == source.toUTF8)
   let options ← IO.ofExcept (index.getObjVal? "options")

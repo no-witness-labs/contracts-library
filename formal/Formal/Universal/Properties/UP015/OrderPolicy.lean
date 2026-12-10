@@ -19,6 +19,46 @@ def statement {A : Type} (order : OutputOrder) (allowed : A → List TxOut → B
       else
         rejects (order.apply (context p)))
 
+/-- Every accepted model-valid original must obey the independently declared order policy. -/
+def baseline {A : Type} (allowed : A → List TxOut → Bool) (valid : ScriptContext → Bool)
+    (accepts : ScriptContext → Prop) (context : A → ScriptContext) : Prop :=
+  ∀ p, valid (context p) = true → accepts (context p) →
+    allowed p (context p).scriptContextTxInfo.txInfoOutputs = true
+
+/-- An accepted valid original can witness baseline reachability even if it violates the policy. -/
+def baselineWitness {A : Type} (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
+    (context : A → ScriptContext) : Prop :=
+  ∃ p, valid (context p) = true ∧ accepts (context p)
+
+def reorderBranch {A : Type} (order : OutputOrder) (allowed : A → List TxOut → Bool)
+    (permitted : Bool) (valid : ScriptContext → Bool) (accepts rejects : ScriptContext → Prop)
+    (context : A → ScriptContext) : Prop :=
+  ∀ p, valid (context p) = true → accepts (context p) →
+    allowed p (context p).scriptContextTxInfo.txInfoOutputs = true →
+    valid (order.apply (context p)) = true →
+    allowed p (order.apply (context p)).scriptContextTxInfo.txInfoOutputs = permitted →
+    if permitted then accepts (order.apply (context p)) else rejects (order.apply (context p))
+
+/-- The three reported components cover the full policy statement. -/
+theorem splitEquivalent {A : Type} (order : OutputOrder) (allowed : A → List TxOut → Bool)
+    (valid : ScriptContext → Bool) (accepts rejects : ScriptContext → Prop) (context : A → ScriptContext) :
+    statement order allowed valid accepts rejects context ↔
+      baseline allowed valid accepts context ∧
+      reorderBranch order allowed true valid accepts rejects context ∧
+      reorderBranch order allowed false valid accepts rejects context := by
+  constructor
+  · intro h
+    refine ⟨fun p hv ha => (h p hv ha).1, ?_, ?_⟩
+    all_goals
+      intro p hv ha _ hc hb
+      simpa [hb] using (h p hv ha).2 hc
+  · rintro ⟨base, yes, no⟩ p hv ha
+    have hb := base p hv ha
+    refine ⟨hb, fun hc => ?_⟩
+    cases h : allowed p (order.apply (context p)).scriptContextTxInfo.txInfoOutputs with
+    | false => exact no p hv ha hb hc h
+    | true => exact yes p hv ha hb hc h
+
 /-- Demand a nonidentity witness for the particular branch being reported. -/
 def applicability {A : Type} (order : OutputOrder) (allowed : A → List TxOut → Bool)
     (permitted : Bool) (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)

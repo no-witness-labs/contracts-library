@@ -37,10 +37,10 @@ shape, compiled datum-ignoring control, and limits on datum-integrity coverage.
 
 UP-012's test profile applies one shared definition and its applicability predicate to the
 Claim/Cancel models, producing four obligations. Native statements and metadata
-live in the [property bank](../../Properties/README.md). UP-015 applies
-output-reversal acceptance and nonidentity applicability to the same native Claim
-model, producing two obligations. Both vesting scenarios share the pinned artifact
-and [test-only preparation](../Tests/Profiles/LinearVesting.lean). Model construction
+live in the [property bank](../../Properties/README.md). The legacy UP-015 v1 Claim scenario
+shares its pinned artifact and [test-only preparation](../Tests/Profiles/LinearVesting.lean).
+The active [UP-015 v2](../../Properties/UP015/README.md) checks baseline compliance
+and the permitted and forbidden reorder branches for each selected model. Model construction
 lives in Formal/Universal/TxModels. Blueprint metadata alone does not supply those transaction
 shapes; the current profile supplies them explicitly.
 

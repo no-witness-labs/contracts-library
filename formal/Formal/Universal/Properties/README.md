@@ -21,7 +21,7 @@ without a manual central registration entry.
 | UP-012 | Experimental signer-removal rejection with explicit premises | [UP012](UP012/README.md) |
 | UP-013 | Experimental fully unbounded-range rejection with linked applicability | [UP013](UP013/README.md) |
 | UP-014 | Guarded rejection of an empty-list continuation datum, with linked applicability | [UP014](UP014/README.md) |
-| UP-015 | Bounded output-reversal acceptance for vesting Claim and both receipt actions, with nonidentity applicability | [UP015](UP015/README.md) |
+| UP-015 | Bounded output-order policy compliance for vesting Claim and both receipt actions, with separate baseline and reorder verdicts | [UP015](UP015/README.md) |
 
 ```text
 Properties/
