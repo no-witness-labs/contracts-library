@@ -73,3 +73,30 @@ through shared Lean discovery. Model coverage, applicability, and proof bounds
 remain as described above. The [validation record](VALIDATION.md) preserves
 historical goal-parity and proof/control evidence at its recorded revisions;
 it does not establish fresh validation of the current Lean-only implementation.
+
+## Pilot: the transaction model declares the ordering rule
+
+[OrderPolicy.lean](OrderPolicy.lean) checks a candidate extension of UP-015.
+For every model-valid accepted baseline, its output order must satisfy the
+model's policy. If a permutation yields another model-valid context, the
+compiled validator must accept an allowed order and explicitly reject a
+forbidden one. Each branch has its own applicability witness with a genuine
+order change. An accepted baseline that violates the policy falsifies the claim.
+
+The model supplies the rule from the [action specification](../../Workflow/Tests/Projects/property-compatibility/README.md), independently of
+evaluator outcomes. In the [receipt models](../../TxModels/ReceiptOrderPolicy.lean),
+Indexed requires the first output to pay the named primary key. Unordered
+permits either order. The named keys and actual payees vary independently.
+With all orders permitted, the new statement and its permitted-branch
+applicability specialise to the corresponding UP-015 order-preservation claims.
+
+From `formal/`, check the [frozen receipt proofs and crossed-policy controls](Tests/ReceiptOrderPolicy.lean):
+
+```sh
+lake build +Formal.Universal.Properties.UP015.Tests.ReceiptOrderPolicy
+```
+
+The pilot holds the action, redeemer and output contents fixed during reversal.
+It covers output ordering in this two-payment family. General payment correctness
+and permutations requiring a redeemer update need separate specifications.
+The registered version 1 workflow continues to report raw reversal preservation.
