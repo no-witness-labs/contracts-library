@@ -18,7 +18,7 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM014.lean
+    TxM015.lean
 ```
 
 | File | Contents |
@@ -50,6 +50,7 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-012 | `TxM012.indexed` | [TxM012.lean](Definitions/TxM012.lean) |
 | TxM-013 | `TxM013.unordered` | [TxM013.lean](Definitions/TxM013.lean) |
 | TxM-014 | `TxM014.rotate` | [TxM014.lean](Definitions/TxM014.lean) |
+| TxM-015 | `TxM015.spend` | [TxM015.lean](Definitions/TxM015.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.

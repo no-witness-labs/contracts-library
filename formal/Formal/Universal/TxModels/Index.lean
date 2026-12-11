@@ -12,13 +12,14 @@ import Formal.Universal.TxModels.Definitions.TxM011
 import Formal.Universal.TxModels.Definitions.TxM012
 import Formal.Universal.TxModels.Definitions.TxM013
 import Formal.Universal.TxModels.Definitions.TxM014
+import Formal.Universal.TxModels.Definitions.TxM015
 
 namespace Formal.Universal.TxModels.Index
 
 /-- Maintained model catalogue. Implementations and metadata live in the imported modules. -/
 def metadata : Array Metadata := #[
   TxM001.metadata, TxM002.metadata, TxM003.metadata, TxM004.metadata, TxM005.metadata, TxM006.metadata, TxM007.metadata, TxM008.metadata, TxM009.metadata,
-  TxM010.metadata, TxM011.metadata, TxM012.metadata, TxM013.metadata, TxM014.metadata]
+  TxM010.metadata, TxM011.metadata, TxM012.metadata, TxM013.metadata, TxM014.metadata, TxM015.metadata]
 
 /-- Export the catalogue for consumers of the transaction-model JSON schema. -/
 def toJson : Lean.Json := .arr (metadata.map Metadata.toJson)

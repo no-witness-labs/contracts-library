@@ -7,6 +7,7 @@ import Formal.Universal.TxModels.Definitions.TxM007
 import Formal.Universal.TxModels.Definitions.TxM012
 import Formal.Universal.TxModels.Definitions.TxM013
 import Formal.Universal.TxModels.Definitions.TxM014
+import Formal.Universal.TxModels.Definitions.TxM015
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Executor
 import Formal.Universal.Workflow.Input
@@ -25,7 +26,8 @@ private def model : Model := {
 private def models : Array Model := #[model,
   ⟨"Formal.Universal.TxModels.Definitions.TxM012", TxModels.TxM012.runnable⟩,
   ⟨"Formal.Universal.TxModels.Definitions.TxM013", TxModels.TxM013.runnable⟩,
-  ⟨"Formal.Universal.TxModels.Definitions.TxM014", TxModels.TxM014.runnable⟩]
+  ⟨"Formal.Universal.TxModels.Definitions.TxM014", TxModels.TxM014.runnable⟩,
+  ⟨"Formal.Universal.TxModels.Definitions.TxM015", TxModels.TxM015.runnable⟩]
 
 private def property : Property := {
   run := UP015.run
@@ -47,6 +49,17 @@ example {A : Type} (accepts : Nat → CardanoLedgerApi.V3.ScriptContext → Prop
     applicability CardanoLedgerApi.V3.validScriptContext (accepts 1000000) context ↔
       applicability CardanoLedgerApi.V3.validScriptContext
         (accepts Formal.Universal.Support.ledgerFuel) context := Iff.rfl
+
+-- The empty output list fails the nonempty-output predicate. Another list witnesses it.
+example (hash : PlutusCore.ByteString.ByteString) :
+    OrderPolicy.baselineWitnessWithCandidate [] (fun _ => true)
+      (fun ctx => ctx.scriptContextTxInfo.txInfoOutputs ≠ []) (TxModels.TxM015.spend hash) :=
+  Or.inr ⟨TxModels.TxM015.orderWitness, rfl, by intro empty; cases empty⟩
+
+example (hash : PlutusCore.ByteString.ByteString) :
+    ¬ OrderPolicy.baselineWitnessWithCandidate TxModels.TxM015.orderWitness
+      (fun _ => true) (fun _ => False) (TxModels.TxM015.spend hash) := by
+  simp [OrderPolicy.baselineWitnessWithCandidate, OrderPolicy.baselineWitness]
 
 private def rawHash (hex : String) : IO PlutusCore.ByteString.ByteString := do
   let some hashBytes := PlutusCore.UPLC.ScriptEncoding.Internal.hexStringToString hex.data []
@@ -97,14 +110,18 @@ private def componentPairs (plan : GenerationPlan) (action : String) (policy : L
        main.optionalBranch == (component != "baseline") &&
        main.applicability == some ⟨support.moduleName, support.name⟩ &&
        main.binding == some binding && support.binding == main.binding)
+    let candidate := (``TxModels.TxM015.orderWitness).toString
     let (expectedMain, expectedSupport) := if component == "baseline" then
-      (s!"{``OrderPolicy.baseline} {policy} {conditions} {action}",
-       s!"{``OrderPolicy.baselineWitness} {conditions} {action}")
+      let witness := if action == "spend" then s!"{``OrderPolicy.baselineWitnessWithCandidate} {candidate}"
+        else (``OrderPolicy.baselineWitness).toString
+      (s!"{``OrderPolicy.baseline} {policy} {conditions} {action}", s!"{witness} {conditions} {action}")
     else
       let flag := if component == "permitted" then "true" else "false"
       let args := s!"{``reversal} {policy} {flag} {conditions}"
-      (s!"{``OrderPolicy.reorderBranch} {args} (rejects 1000000) {action}",
-       s!"{``OrderPolicy.applicability} {args} {action}")
+      let witness := if action == "spend" && component == "permitted" then
+        s!"{``OrderPolicy.applicabilityWithCandidate} {candidate}"
+      else (``OrderPolicy.applicability).toString
+      (s!"{``OrderPolicy.reorderBranch} {args} (rejects 1000000) {action}", s!"{witness} {args} {action}")
     check s!"{action} {component}: generate the exact policy and support formulas"
       (main.statement == expectedMain && support.statement == expectedSupport)
 
@@ -124,7 +141,11 @@ private def pinnedPlan (catalogue : Catalogue) (target : TargetDescription) (oth
   check s!"{action}: generated context binds the selected target hash"
     (plan.modules.any fun m => m.name == "Generated.Pinned.Tx" &&
       (m.source.splitOn s!".{action} targetScriptHash").length == 2)
-  match Generator.generateOne configured { target with compiledCode := otherProgram } "Generated.Other" with
+  let otherHash ← IO.ofExcept (Preparation.Program.scriptHashHex otherProgram)
+  let other := { target with
+    compiledCode := otherProgram
+    handlers := target.handlers.map fun handler => { handler with declaredHash := some otherHash } }
+  match Generator.generateOne configured other "Generated.Other" with
   | .error e =>
     check s!"{action}: reject different code with the same target name"
       (e.kind == .unsupported && e.message.endsWith "requires an admitted pinned V3 spending program")
@@ -186,7 +207,7 @@ def unit : IO Unit := do
   let catalogue ← IO.ofExcept (← Catalogue.load #[property] models)
   check "UP-015 registers using only its property-owned declaration"
     (catalogue.checks == #[id, {id with modelId := "TxM-012"}, {id with modelId := "TxM-013"},
-      {id with modelId := "TxM-014"}])
+      {id with modelId := "TxM-014"}, {id with modelId := "TxM-015"}])
   let configured ← IO.ofExcept (catalogue.loadCheck id)
   let previous ← IO.ofExcept (← Formal.Universal.Workflow.Tests.Legacy.Candidates.Catalogue.loadCheck "UP-015" 1 "TxM-007")
   let input ← IO.ofExcept ((← Input.read fixture "linear_vesting.linear_vesting").mapError toString)
@@ -200,7 +221,10 @@ def unit : IO Unit := do
   check "the model's existing context builder is imported automatically"
     (generated.modules.any fun source => source.name.endsWith ".Tx" &&
       (source.source.splitOn "abbrev claim := Formal.Universal.TxModels.TxM007.claim").length == 2)
-  let vault ← IO.ofExcept ((← Input.read "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json" "vault.vault").mapError toString)
+  let vaultFixture := "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json"
+  let vault ← IO.ofExcept ((← Input.read vaultFixture "vault.vault").mapError toString)
+  let buggy ← IO.ofExcept ((← Input.read vaultFixture "vault_buggy.vault_buggy").mapError toString)
+  pinnedPlan catalogue vault.target buggy.target.compiledCode "TxM-015" "spend" ``TxModels.TxM015.outputOrderAllowed
   receiptPlans catalogue vault.target.compiledCode
   rotateChecks catalogue
   match Generator.generateOne configured vault.target "Generated.Unsupported" with
@@ -217,7 +241,7 @@ def unit : IO Unit := do
   let source ← IO.FS.readFile "Formal/Universal/Properties/UP015/Run.lean"
   check "the property run file needs no direct model imports"
     (!(source.splitOn "\n").any (·.startsWith "import Formal.Universal.TxModels.Definitions."))
-  IO.println "Declarative UP-015 unit checks passed: versioned registration, component bindings, resolved targets and compiled receipt and rotation controls."
+  IO.println "Declarative UP-015 unit checks passed: versioned registration, component bindings, resolved targets and frozen validator controls."
 
 def negativeControl : IO Unit := do
   let input ← IO.ofExcept ((← Input.read fixture "linear_vesting.linear_vesting").mapError toString)

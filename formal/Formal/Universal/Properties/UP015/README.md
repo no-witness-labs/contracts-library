@@ -1,7 +1,7 @@
 # UP-015 v2 checks the action’s output-order policy
 
 UP-015 v2 asks whether a compiled validator enforces the output order its action
-model declares. The registered check reverses two outputs and keeps their contents,
+model declares. The registered check reverses the output list and keeps their contents,
 the redeemer and every other context field fixed. It uses model-valid spending
 contexts and a bound of 1,000,000 CEK steps. [Statement](OrderPolicy.lean) ·
 [Registration](Run.lean) · [Scope](metadata.json)
@@ -12,6 +12,7 @@ contexts and a bound of 1,000,000 CEK steps. [Statement](OrderPolicy.lean) ·
 | TxM-012 | Distribution receipt, Indexed (tag 0) | The first output must pay the primary key named in the datum. |
 | TxM-013 | Distribution receipt, Unordered (tag 1) | Allows either order of the two payments. |
 | TxM-014 | Quorum certificate, Rotate (tag 2) | Allows either order of the successor output at the spent address and the key payout. |
+| TxM-015 | Vault Spend | Allows any output order on a fixed owner-signed spend. |
 
 The receipt models use two key payments of 3 ADA and 2 ADA. The named recipients,
 actual payees, output order and signers vary independently. The compiled receipt
@@ -26,6 +27,13 @@ in the successor datum vary independently of the input committee and redeemer.
 The payout key, ADA split and output order also vary. The validator identifies
 its successor by full address, so the model permits both positions.
 [Rotate context](../../TxModels/Definitions/TxM014.lean) · [Validator](../../Workflow/Tests/Projects/property-compatibility/validators/quorum_certificate.ak)
+
+The vault model fixes the owner datum and signature, one 5.2 ADA script input,
+a 0.2 ADA fee and the redeemer. The entire output list varies. The vault checks
+the owner signature. For reachability the model supplies a candidate paying distinct
+keys 2 ADA and 3 ADA. The solver checks the candidate and retains the full
+existential over output lists. An unsuitable candidate cannot disprove reachability.
+[Vault context](../../TxModels/Definitions/TxM015.lean) · [Validator](../../Workflow/Tests/Projects/vault-demo/validators/vault.ak)
 
 ## Each component has its own applicability evidence
 
@@ -43,17 +51,15 @@ and evidence proves the other branch unreachable. The accepted baseline alone ca
 establish a positive reorder verdict. [Equivalent decomposition](OrderPolicy.lean)
 
 The vesting Claim model admits two pinned, unparameterized Plutus V3 programs
-and covers one signer and one vested asset. The receipt and Rotate models admit their respective pinned
-Aiken 1.1.21 programs. These checks cover the selected action, output
+and covers one signer and one vested asset. The receipt, quorum and vault models each admit their pinned Aiken 1.1.21 program. These checks cover the selected action, output
 family and bound. General payment correctness, wider transaction shapes and
 permutations that require redeemer updates need separate evidence.
 [Vesting artifacts](../../TxModels/Artifacts/LinearVesting.lean) ·
 [Frozen receipt proofs and crossed-policy controls](Tests/ReceiptOrderPolicy.lean)
 
-## Run the receipt and rotation checks
+## Run the checks
 
-In the [built Aiken project](../../Workflow/Tests/Projects/property-compatibility/README.md#check-output-order),
-run `plutus-upv run`. Inspect UP-015 v2 under **Verdicts by component** and in the
+Run `plutus-upv run` from the built [receipt and quorum project](../../Workflow/Tests/Projects/property-compatibility/README.md#check-output-order) or [vault and vesting project](../../Workflow/Tests/Projects/vault-demo/README.md#build-and-run). Inspect UP-015 v2 under **Verdicts by component** and in the
 printed review. The applicability witnesses for Indexed and Unordered reach opposite
 reorder branches.
 

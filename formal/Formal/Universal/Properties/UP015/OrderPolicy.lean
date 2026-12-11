@@ -70,6 +70,30 @@ def applicability {A : Type} (order : OutputOrder) (allowed : A → List TxOut �
       (context p).scriptContextTxInfo.txInfoOutputs ∧
     allowed p (order.apply (context p)).scriptContextTxInfo.txInfoOutputs = permitted
 
+/-- Try the supplied baseline first, with the original existence claim as a fallback. -/
+def baselineWitnessWithCandidate {A : Type} (candidate : A) (valid : ScriptContext → Bool)
+    (accepts : ScriptContext → Prop) (context : A → ScriptContext) : Prop :=
+  baselineWitness valid accepts (fun _ : Unit => context candidate) ∨ baselineWitness valid accepts context
+
+theorem baselineWitnessWithCandidate_iff {A : Type} (candidate : A) (valid : ScriptContext → Bool)
+    (accepts : ScriptContext → Prop) (context : A → ScriptContext) :
+    baselineWitnessWithCandidate candidate valid accepts context ↔ baselineWitness valid accepts context :=
+  ⟨fun h => h.elim (fun ⟨_, hw⟩ => ⟨candidate, hw⟩) id, Or.inr⟩
+
+/-- Evaluate all applicability guards on a concrete candidate before searching the full family. -/
+def applicabilityWithCandidate {A : Type} (candidate : A) (order : OutputOrder)
+    (allowed : A → List TxOut → Bool) (permitted : Bool) (valid : ScriptContext → Bool)
+    (accepts : ScriptContext → Prop) (context : A → ScriptContext) : Prop :=
+  applicability order (fun _ : Unit => allowed candidate) permitted valid accepts
+    (fun _ => context candidate) ∨ applicability order allowed permitted valid accepts context
+
+theorem applicabilityWithCandidate_iff {A : Type} (candidate : A) (order : OutputOrder)
+    (allowed : A → List TxOut → Bool) (permitted : Bool) (valid : ScriptContext → Bool)
+    (accepts : ScriptContext → Prop) (context : A → ScriptContext) :
+    applicabilityWithCandidate candidate order allowed permitted valid accepts context ↔
+      applicability order allowed permitted valid accepts context :=
+  ⟨fun h => h.elim (fun ⟨_, hw⟩ => ⟨candidate, hw⟩) id, Or.inr⟩
+
 theorem allOrdersAllowed {A : Type} (order : OutputOrder) (valid : ScriptContext → Bool)
     (accepts rejects : ScriptContext → Prop) (context : A → ScriptContext) :
     statement order (fun _ _ => true) valid accepts rejects context ↔
