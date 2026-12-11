@@ -24,6 +24,10 @@ private def admit (target : TargetDescription) (model : Model) : Except Error Un
   | .unparameterizedV3 =>
     unless target.plutusVersion == "v3" && (target.parameters.getD #[]).isEmpty do
       throw ⟨.unsupported, "the model requires an unparameterized Plutus V3 program"⟩
+  | .unparameterizedSpendingV3 =>
+    unless target.plutusVersion == "v3" && (target.parameters.getD #[]).isEmpty &&
+        target.declaredPurposes.contains .spend do
+      throw ⟨.unsupported, s!"{model.runnable.metadata.id}: requires an unparameterized V3 program with a spending handler"⟩
   | .spending inputs =>
     Preparation.Compatibility.check target inputs
       |>.mapError fun message => ⟨.unsupported, s!"{model.runnable.metadata.id}: {message}"⟩
@@ -40,7 +44,7 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
   unless run.modelIds.contains modelId do
     throw ⟨.unsupported, s!"model {modelId} is not enabled by this property"⟩
   let context := contextAlias model
-  unless identifier context && identifier run.theoremPrefix &&
+  unless identifier context && identifier run.theoremPrefix && identifier run.proofTactic &&
       validModuleName model.moduleName && validModuleName property.definitionModule &&
       validModuleName property.runModule do
     throw ⟨.invalidPlan, "invalid model, property, or theorem declaration name"⟩
@@ -91,7 +95,7 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
       pure goals
   let jobs := goals.map Prod.fst
   let declarations := goals.map fun (job, definition) =>
-    s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  blaster\n"
+    s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {run.proofTactic}\n"
   let checks := String.intercalate "\n" [
     "-- Generated from property-owned Run.lean and the selected native model.",
     "import Blaster", "import Formal.Universal.Support.Execution",

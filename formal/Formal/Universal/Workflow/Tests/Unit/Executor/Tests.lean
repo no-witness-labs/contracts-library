@@ -210,7 +210,34 @@ private def commandEvidenceChecks (options : Formal.Universal.Workflow.Executor.
      unavailable.invocation.any (fun call => call.command == "/missing/timeout" &&
        call.args.toList.drop 3 == ["argument with spaces"]))
 
+private def nativeWitnessChecks : IO Unit := do
+  let #[source] := (plan "native").modules | throw (IO.userError "invalid fixture modules")
+  let #[baseJob] := (plan "native").jobs | throw (IO.userError "invalid fixture jobs")
+  let job := { baseJob with txModelId := some "TxM-test" }
+  let path := "Fixture/Checks.lean"
+  let output := fun (file message severity : String) (line : Nat) => (Json.mkObj [
+    ("fileName", toJson file), ("data", toJson message), ("severity", toJson severity),
+    ("pos", Json.mkObj [("line", toJson line), ("column", toJson 0)])]).compress
+  let observed := fun (job : CheckJob) (log : String) (exitCode : UInt32) =>
+    let (jobs, _) := Diagnostics.observe source path #[job] {
+      state := .finished, exitCode := some exitCode, stdout := log }
+    jobs[0]?.map (·.observed)
+  let message := "fixture TxM-test verified native witness 5"
+  let good := output path message "information" 3
+  check "closed native witness for this property and model" (observed job good 0 == some .valid)
+  for bad in #[output "Other.lean" message "information" 3, output path message "information" 1,
+      output path message "warning" 3, output path (message ++ "x") "information" 3,
+      output path "other TxM-test verified native witness 5" "information" 3,
+      output path "fixture TxM-other verified native witness 5" "information" 3] do
+    check "unattributed witness is inconclusive" (observed job bad 0 == some .inconclusive)
+  check "native marker cannot discharge a support job"
+    (observed { job with role := .applicability } good 0 == some .inconclusive)
+  for problem in #["unexpected error", "❌ Falsified"] do
+    check "an error or conflict prevents a native PASS"
+      (observed job (good ++ "\n" ++ output path problem "error" 3) 1 == some .inconclusive)
+
 def run : IO Unit := do
+  nativeWitnessChecks
   let options : Formal.Universal.Workflow.Executor.Options := { leanPath := ".", leanCommand := (← IO.appPath).toString, budgetMs := 5000 }
   modelBindingChecks options
   commandEvidenceChecks options

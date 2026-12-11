@@ -32,6 +32,8 @@ structure PropertyRun where
   applicability : Option Goal := none
   /-- A nonempty array replaces the single job pair with the property's model-specific decomposition. -/
   components : Model → Array Component := fun _ => #[]
+  /-- Tactic used after unfolding the property definition in a generated job. -/
+  proofTactic : String := "blaster"
   theoremPrefix : String
   fuel : Nat
   scope : String
