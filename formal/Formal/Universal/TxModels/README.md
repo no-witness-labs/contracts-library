@@ -18,7 +18,7 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM016.lean
+    TxM017.lean
 ```
 
 | File | Contents |
@@ -52,6 +52,7 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-014 | `TxM014.rotate` | [TxM014.lean](Definitions/TxM014.lean) |
 | TxM-015 | `TxM015.spend` | [TxM015.lean](Definitions/TxM015.lean) |
 | TxM-016 | `TxM016.spend` | [TxM016.lean](Definitions/TxM016.lean) |
+| TxM-017 | `TxM017.ctx` | [TxM017.lean](Definitions/TxM017.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.
@@ -60,8 +61,7 @@ Keep an existing ID's meaning stable; a changed model receives a new numbered ID
 `plutus_version` identifies the context format, not the full execution environment.
 
 Models describe families of script contexts. A description explains fixed features,
-variable values, and constructed relationships. The six open purpose models add
-no ledger-validity premise. Claim and Cancel remain experimental baseline vesting
+variable values, and constructed relationships. The open purpose families, including TxM-017, add no ledger-validity premise. Claim and Cancel remain experimental baseline vesting
 models; their constructor does not establish the property's validity premises.
 Property/model combinations own the resulting check's limitations.
 
@@ -73,8 +73,9 @@ Shared Lean discovery supplies the imports and binding from this one list.
 Update `Index.lean` when legacy metadata consumers also need the model.
 The index does not infer compatibility or select executable code.
 
-The six raw purpose models use `unparameterizedV3` admission and identify their
-fixed purpose. UP-001 uses that purpose to skip declared handlers. Spending
+TxM-017 admits unparameterized Plutus V3 programs and supplies six typed purpose cases.
+UP-001 checks the cases absent from each target’s declared handlers. The six earlier
+models retain their original fixed-purpose meanings for historical evidence. Spending
 schema requirements and pinned-artifact admission remain available for other models.
 
 Use `Formal.Universal.TxModels.Index.toJson` when a JSON consumer needs the catalogue.
