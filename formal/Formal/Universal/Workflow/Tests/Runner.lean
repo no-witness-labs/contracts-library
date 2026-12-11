@@ -41,7 +41,7 @@ def defaultSuites : Array Suite := #[
   ⟨"Executor solver integration", "workflow_executor_integration"⟩,
   ⟨"Legacy report fixture solver integration", "workflow_reporter_integration"⟩,
   ⟨"UP-001 whole-workflow scenario", "workflow_up001_tests"⟩,
-  ⟨"UP-000 scoped Claim/Cancel existence scenario", "workflow_up000_tests"⟩,
+  ⟨"UP-000 shared spending existence and rejection control", "workflow_up000_tests"⟩,
   ⟨"UP-004 scoped Claim/Cancel rejection scenario", "workflow_up004_tests"⟩,
   ⟨"UP-013 scoped Claim/Cancel range scenario", "workflow_up013_tests"⟩,
   ⟨"UP-011 scoped Claim continuation scenario", "workflow_up011_tests"⟩,

@@ -1,6 +1,9 @@
-import Formal.Universal.Properties.Tests.Existence
 import Formal.Universal.Properties.UP000.Run
+import Formal.Universal.Properties.UP000.Tests.ActionWitnesses
 import Formal.Universal.Properties.UP000.Tests.Parity
+import Formal.Universal.Properties.UP000.Tests.SharedFamily
+import Formal.Universal.Properties.UP000.Tests.WitnessSearch
+import Formal.Universal.TxModels.Definitions.TxM016
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
 import Formal.Universal.Workflow.Tests.Support
@@ -9,13 +12,17 @@ namespace Formal.Universal.Properties.UP000.Tests
 
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal.Universal.Workflow.Tests.Support
 
-open Formal.Universal.Properties.Tests.Existence (models ids checkBoundPlans)
-
 private def property (run : PropertyRun := UP000.run) : Property := {
   run
   runModule := "Formal.Universal.Properties.UP000.Run"
   definitionModule := "Formal.Universal.Properties.UP000.Definition"
   metadataPath := "Formal/Universal/Properties/UP000/metadata.json" }
+
+private def model : Model := {
+  moduleName := "Formal.Universal.TxModels.Definitions.TxM016"
+  runnable := TxModels.TxM016.runnable }
+
+private def id : CheckId := ⟨"UP-000", 1, "TxM-016"⟩
 
 private def contains (source fragment : String) : Bool := (source.splitOn fragment).length > 1
 
@@ -25,113 +32,89 @@ private def expectError (label : String) (kind : Generator.ErrorKind)
   | .error error => check label (error.kind == kind)
   | .ok _ => throw (IO.userError s!"FAIL: {label}: generated an unexpected plan")
 
+private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetDescription) : IO Unit := do
+  let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated.UP000").mapError toString)
+  let #[job] := plan.jobs | throw (IO.userError "expected one existential job")
+  check s!"{target.name}: one property job preserves the model, bound and candidate fallback"
+    (job.name == "someAccepted_spend" && job.propertyId == "UP-000" && job.txModelId == some "TxM-016" &&
+      job.role == .property && job.expected == .valid && job.applicability.isNone &&
+      job.statement == "Formal.Universal.Properties.UP000.statement validScriptContext (accepts 1000000) spend" &&
+      job.binding == some configured.context.binding && plan.propertyDefinition == some configured.context.propertyDefinition)
+  let some checks := plan.modules.find? (·.name == "Generated.UP000.Checks")
+    | throw (IO.userError "missing prepared checks")
+  check s!"{target.name}: the property tactic receives the original existential"
+    (contains checks.source "unfold Formal.Universal.Properties.UP000.statement\n  verifyUP000")
+  let some types := plan.modules.find? (·.name == "Generated.UP000.Types")
+    | throw (IO.userError "missing prepared validator")
+  let some tx := plan.modules.find? (·.name == "Generated.UP000.Tx")
+    | throw (IO.userError "missing prepared context")
+  let some handler := target.handlers.find? (·.purpose == some .spend)
+    | throw (IO.userError "fixture has no spending handler")
+  let some hash := handler.declaredHash
+    | throw (IO.userError "fixture has no declared script hash")
+  let some raw := PlutusCore.UPLC.ScriptEncoding.Internal.hexStringToString hash.data []
+    | throw (IO.userError "fixture has an invalid script hash")
+  check s!"{target.name}: the script and own input use the supplied compiled target"
+    (contains types.source s!"singleCborEncodedScriptFromHexM {reprStr target.compiledCode}" &&
+      contains types.source s!"def targetScriptHash : ByteString := ⟨{reprStr (String.mk raw)}⟩" &&
+      contains tx.source "abbrev spend := Formal.Universal.TxModels.TxM016.spend targetScriptHash" &&
+      contains types.source "def args (ctx : ScriptContext) : List Term := [toTerm ctx]" &&
+      contains types.source "cekExecuteProgram program (args ctx) fuel = .Halt (.VCon Const.Unit)")
+
 def unit : IO Unit := do
-  let catalogue ← IO.ofExcept (← Catalogue.load #[property] models)
-  let vestingIds := ids "UP-000" #["TxM-007", "TxM-008"]
-  let reusableIds := ids "UP-000" #["TxM-010", "TxM-011"]
-  check "UP-000 registers two vesting and two reusable families" (catalogue.checks == (vestingIds ++ reusableIds))
-  checkBoundPlans catalogue "UP-000" "accepts"
-  check "each existential uses the original bound and no applicability obligation"
-    (UP000.run.fuel == 1000000 && UP000.run.applicability.isNone)
+  let catalogue ← IO.ofExcept (← Catalogue.load #[property] #[model])
+  check "UP-000 has one model and retains its version and evaluator bound"
+    (catalogue.checks == #[id] && UP000.run.fuel == 1000000 && UP000.run.applicability.isNone)
+  let configured ← IO.ofExcept (catalogue.loadCheck id)
   let metadata ← IO.ofExcept (← PropertyDefinition.readRecord (property).metadataPath)
-  check "metadata identifies the native UP-000 definition"
-    (metadata.id? == some "UP-000" && metadata.version? == some 1 &&
-     metadata.primary? == some "Formal.Universal.Properties.UP000.statement")
-  let metadataScope ← IO.ofExcept do
-    let scope ← metadata.toJson.getObjVal? "scope"
-    scope.getObjVal? "limitations"
-  for fragment in #["reference artifact", "p.script", "1 ADA", "witness", "ledger reachability",
-      "CEK", "blasterProven", "#22", "#96"] do
-    check s!"metadata retains the {fragment} limitation" (contains metadataScope.compress fragment)
-  let input ← IO.ofExcept ((← Input.read "Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json"
+  let binding := configured.context.binding
+  check "the property, model and declared limitations agree with the configured binding"
+    (configured.context.propertyDefinition == metadata &&
+     metadata.primary? == some (``statement).toString &&
+     binding.combinedCheck.propertyId? == some id.propertyId &&
+     binding.combinedCheck.definitionVersion? == some id.definitionVersion &&
+     binding.combinedCheck.txModelId? == some id.modelId &&
+     binding.txModel.id? == some id.modelId && binding.txModel.plutusVersion? == some "v3" &&
+     !UP000.run.models[0]!.limitations.isEmpty &&
+     (binding.combinedCheck.toJson.getObjVal? "limitations").toOption == some (toJson UP000.run.models[0]!.limitations))
+  for old in #["TxM-007", "TxM-008", "TxM-010", "TxM-011"] do
+    check s!"{old}: retired UP-000 binding cannot silently select another model"
+      (catalogue.loadCheck { id with modelId := old }).toOption.isNone
+  let examples := "Formal/Universal/Workflow/Tests/Projects/"
+  let reference ← IO.ofExcept ((← Input.read "Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json"
     "linear_vesting.linear_vesting").mapError toString)
-  check "the supplied fixture is the reference artifact"
-    (input.target.compiledCode == TxModels.Artifacts.LinearVesting.referenceCompiledCode)
-  let legacyTypes ← IO.FS.readFile "Formal/Universal/Standalone/LinearVesting/Types.lean"
-  check "the frozen evaluator embeds the same reference bytes"
-    (contains legacyTypes s!"singleCborEncodedScriptFromHexM {reprStr input.target.compiledCode}")
-  let alternate ← IO.ofExcept ((← Input.read
-    "Formal/Universal/Workflow/Tests/Profiles/Inputs/linear-vesting-aiken-1.1.21.json"
-    "linear_vesting.linear_vesting").mapError toString)
-  check "the skip control uses the other artifact admitted by the shared models"
-    (alternate.target.compiledCode == TxModels.Artifacts.LinearVesting.aiken1121CompiledCode &&
-     alternate.target.compiledCode != input.target.compiledCode)
-  let vault ← IO.ofExcept ((← Input.read "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json"
-    "vault.vault").mapError toString)
+  checkPlan configured reference.target
+  for (folder, validator) in #[("vault", "vault.vault"), ("linear-vesting", "linear_vesting.linear_vesting"),
+      ("distribution-receipt", "distribution_receipt.distribution_receipt"),
+      ("quorum-certificate", "quorum_certificate.quorum_certificate")] do
+    let input ← IO.ofExcept ((← Input.read (examples ++ folder ++ "/plutus.json") validator).mapError toString)
+    checkPlan configured input.target
+  let target := reference.target
   let parameter : ArgumentDescription := {
     schema := Json.mkObj [("dataType", .str "integer")], title := none, description := none }
-  for (id, action) in vestingIds.zip #["claim", "cancel"] do
-    let configured ← IO.ofExcept (catalogue.loadCheck id)
-    let some selected := UP000.run.models.find? (·.id == id.modelId)
-      | throw (IO.userError "missing selected model")
-    let binding := configured.context.binding
-    check s!"{id.modelId}: property and model snapshots retain the selected identity"
-      (configured.context.propertyDefinition == metadata &&
-       binding.combinedCheck.propertyId? == some "UP-000" &&
-       binding.combinedCheck.definitionVersion? == some 1 &&
-       binding.combinedCheck.txModelId? == some id.modelId &&
-       binding.txModel.id? == some id.modelId && binding.txModel.plutusVersion? == some "v3")
-    check s!"{id.modelId}: every pairing limitation reaches the binding"
-      (!selected.limitations.isEmpty &&
-       (binding.combinedCheck.toJson.getObjVal? "limitations").toOption ==
-         some (toJson selected.limitations))
-    let plan ← IO.ofExcept ((Generator.generateOne configured input.target "Generated.UP000").mapError toString)
-    let [job] := plan.jobs.toList | throw (IO.userError "expected one existential job")
-    check s!"{id.modelId}: one expected-Valid existential retains its binding and scope"
-      (job.name == s!"someAccepted_{action}" && job.propertyId == "UP-000" &&
-       job.expected == .valid && job.role == .property && job.applicability.isNone &&
-       job.txModelId == some id.modelId && job.binding == some binding &&
-       contains job.scope "1,000,000 CEK steps" && plan.propertyDefinition == some metadata)
-    check s!"{id.modelId}: the generated formula preserves validity, acceptance, and fuel"
-      (job.statement == s!"Formal.Universal.Properties.UP000.statement validScriptContext (accepts 1000000) {action}")
-    let some types := plan.modules.find? (·.name == "Generated.UP000.Types")
-      | throw (IO.userError "missing evaluator module")
-    check s!"{id.modelId}: the prepared evaluator matches the kernel parity formula"
-      (contains types.source "def args (ctx : ScriptContext) : List Term := [toTerm ctx]" &&
-       contains types.source s!"def program : Program := singleCborEncodedScriptFromHexM {reprStr input.target.compiledCode}" &&
-       contains types.source "def accepts (fuel : Nat) (ctx : ScriptContext) : Prop :=\n  cekExecuteProgram program (args ctx) fuel = .Halt (.VCon Const.Unit)")
-    check s!"{id.modelId}: the prepared hash is computed from the reference bytes"
-      (contains types.source s!"def scriptHashHex : String := {reprStr Formal.Universal.Standalone.LinearVesting.scriptHashHex}")
-    let some model := models.find? (·.runnable.metadata.id == id.modelId)
-      | throw (IO.userError "missing native model")
-    check s!"{id.modelId}: generation uses the unchanged native context builder"
-      (plan.modules.any fun source => source.name == "Generated.UP000.Tx" &&
-        contains source.source s!"abbrev {action} := {model.runnable.context}")
-    let skipped ← IO.ofExcept ((Generator.generateOne configured alternate.target "Generated.Skipped").mapError toString)
-    check s!"{id.modelId}: the other admitted artifact produces no executable obligations"
-      (skipped.status == .noObligations && skipped.jobs.isEmpty && skipped.modules.isEmpty &&
-       skipped.propertyDefinition == some metadata &&
-       skipped.notes.contains s!"UP-000 with {id.modelId} requires the reference linear-vesting compiled artifact.")
-    for unsupported in #[vault.target,
-        { input.target with compiledCode := input.target.compiledCode ++ "00" },
-        { input.target with plutusVersion := "v2" },
-        { input.target with parameters := some #[parameter] },
-        { input.target with handlers := #[] }] do
-      expectError s!"{id.modelId}: incompatible targets stop before execution" .unsupported
-        (Generator.generateOne configured unsupported "Generated.Unsupported")
-    for (propertyId, version, modelId) in [
-        ("UP-012", (1 : Int), id.modelId), ("UP-000", 2, id.modelId),
-        ("UP-000", 1, "TxM-999")] do
-      let malformed ← IO.ofExcept (CombinedCheck.parse (Json.mkObj [
-        ("property", Json.mkObj [("id", .str propertyId), ("definition_version", toJson version)]),
-        ("tx_model", .str modelId)]))
-      let bad : Generator.ConfiguredCheck := { configured with
-        context := { configured.context with
-          binding := { binding with combinedCheck := malformed } } }
-      expectError s!"{id.modelId}: inconsistent binding identity stops before execution" .invalidPlan
-        (Generator.generateOne bad input.target "Generated.Malformed")
-  check "an unregistered model cannot be selected"
-    ((catalogue.loadCheck { propertyId := "UP-000", definitionVersion := 1, modelId := "TxM-009" }).toOption.isNone)
+  for unsupported in #[{ target with plutusVersion := "v2" },
+      { target with parameters := some #[parameter] },
+      { target with handlers := target.handlers.filter (·.purpose != some .spend) }] do
+    expectError "a non-V3, unapplied or non-spending target stops before execution" .unsupported
+      (Generator.generateOne configured unsupported "Generated.Unsupported")
+  for (propId, version, modelId) in [("UP-012", (1 : Int), id.modelId), ("UP-000", 2, id.modelId),
+      ("UP-000", 1, "TxM-999")] do
+    let malformed ← IO.ofExcept (CombinedCheck.parse (Json.mkObj [
+      ("property", Json.mkObj [("id", .str propId), ("definition_version", toJson version)]),
+      ("tx_model", .str modelId)]))
+    let bad : Generator.ConfiguredCheck := { configured with context := {
+      configured.context with binding := { binding with combinedCheck := malformed } } }
+    expectError "inconsistent binding identity stops before execution" .invalidPlan
+      (Generator.generateOne bad target "Generated.Malformed")
   for invalid in [
       { UP000.run with models := #[{ id := "TxM-999" }] },
-      { UP000.run with models := #[{ id := "TxM-007" }, { id := "TxM-007" }] },
+      { UP000.run with models := #[{ id := id.modelId }, { id := id.modelId }] },
       { UP000.run with statement := { UP000.run.statement with definition := ``Nat.add } }] do
     check "unknown models, duplicate selections, and mismatched definitions are rejected"
-      (← Catalogue.load #[property invalid] models).toOption.isNone
-  let some firstModel := models[0]? | throw (IO.userError "missing model fixture")
-  check "duplicate model exports are rejected"
-    (← Catalogue.load #[property] (models.push firstModel)).toOption.isNone
-  IO.println "Declarative UP-000 unit checks passed: registration, parity, bindings, scope, and admission controls."
+      (← Catalogue.load #[property invalid] #[model]).toOption.isNone
+  check "duplicate model exports are rejected" (← Catalogue.load #[property] #[model, model]).toOption.isNone
+  ActionWitnesses.run
+  IO.println "Declarative UP-000 unit checks passed: one hash-bound model, retained scope and action witnesses."
 
 end Formal.Universal.Properties.UP000.Tests
 

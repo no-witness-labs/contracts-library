@@ -49,6 +49,14 @@ private def valid (message : String) : Bool :=
   message == "✅ Valid" || message == "❌ Unexpected Valid" ||
     message.startsWith "declaration uses 'blasterProven'"
 
+/-- A property-owned tactic may report a checked concrete witness after closing its goal. -/
+private def nativeWitness (job : CheckJob) (d : Diagnostic) : Bool :=
+  match job.txModelId, d.message.splitOn " " with
+  | some model, [propertyId, modelId, "verified", "native", "witness", index] =>
+      d.severity == "information" && job.role == .property &&
+      propertyId == job.propertyId && modelId == model && index.toNat?.isSome
+  | _, _ => false
+
 private def falsified (message : String) : Bool :=
   message == "❌ Falsified" || message == "✅ Expected Falsified"
 
@@ -102,7 +110,7 @@ def observe (source : GeneratedModule) (path : System.FilePath) (jobs : Array Ch
           !valid diagnostic.message && !falsified diagnostic.message &&
           !counterexampleDetail diagnostic relevant) then
         issues := issues.push diagnostic.message
-    let sawValid := relevant.any (valid ∘ (·.message))
+    let sawValid := relevant.any fun d => valid d.message || nativeWitness job d
     let sawFalsified := relevant.any (falsified ∘ (·.message))
     if sawValid && sawFalsified then issues := issues.push "conflicting solver results"
     if !sawValid && !sawFalsified then issues := issues.push "no scoped solver result"
