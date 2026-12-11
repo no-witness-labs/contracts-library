@@ -68,7 +68,7 @@ Each executed check retains generated sources under its `Generated/` directory:
 | --- | --- |
 | `Types.lean` | Actual compiled program, computed script hash, context encoding, and bounded evaluator predicates |
 | `Tx.lean`, when emitted | Alias for the selected native context constructor |
-| `Checks.lean` | Concrete theorem expressions and Blaster calls |
+| `Checks.lean` or `Checks_<component>.lean` | Concrete obligations and proof tactics. Independent components such as UP-001 purposes each have their own module. |
 
 A generated module records what is submitted, while imported definitions give
 that expression its meaning. The app captures transitive project imports under
@@ -144,14 +144,14 @@ import Formal.Universal.Workflow.Declarative.Catalogue
 
 open Formal.Universal.Workflow
 
-def verifyMint (catalogue : Declarative.Catalogue) (leanPath : String) :
+def verifyUndeclaredPurposes (catalogue : Declarative.Catalogue) (leanPath : String) :
     IO Assessor.CheckResult := do
   let preparation ← Verification.prepare "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json" "vault.vault"
   let prepared ← IO.ofExcept (preparation.result.mapError toString)
   let check ← IO.ofExcept (catalogue.loadCheck {
-    propertyId := "UP-001", definitionVersion := 1, modelId := "TxM-001" })
+    propertyId := "UP-001", definitionVersion := 1, modelId := "TxM-017" })
   let engine : Verification.Engine := {
-    options := { leanPath, budgetMs := 120000, outputRoot := some "output" } }
+    options := { leanPath, budgetMs := 300000, outputRoot := some "output" } }
   engine.verifyOne prepared check
 ```
 

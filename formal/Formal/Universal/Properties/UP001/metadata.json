@@ -8,7 +8,7 @@
   },
   "explanation": {
     "summary": "Check that a validator does not accept on its undeclared purposes within 5,000,000 CEK steps.",
-    "claim": "For each undeclared Plutus V3 purpose, every raw redeemer and every context in the corresponding Every* domain fail to produce unit-valued acceptance with a 5,000,000-step CEK allowance.",
+    "claim": "For every purpose absent from the target’s declared handlers, every raw redeemer and every input in the corresponding TxM-017 purpose family fail to produce unit-valued acceptance within 5,000,000 CEK steps.",
     "purpose": "Detect acceptance on a purpose outside the blueprint's declared handlers when those declarations represent the intended allowed purposes."
   },
   "scope": {
@@ -20,7 +20,7 @@
     "limitations": [
       "Fuel exhaustion satisfies this nonacceptance claim; it does not establish explicit rejection or termination.",
       "No ledger-validity hypothesis is imposed. The quantified transaction contexts can include cases that the ledger would reject.",
-      "The current binding supports unparameterized Plutus V3 validators and the generic per-purpose Every* context domains.",
+      "TxM-017 covers unparameterized Plutus V3 validators and all six open script-purpose families. Each selected purpose retains its own observation within the shared model pairing.",
       "The claim does not establish behavior beyond the stated CEK allowance or compliance with ledger CPU and memory budgets.",
       "If every supported purpose has a declared handler, this binding generates no obligations and supplies no passing verdict."
     ]
@@ -39,8 +39,8 @@
       "target": "formal/Formal/Universal/Properties/UP001/Run.lean"
     },
     {
-      "label": "Per-purpose context domains and shared evaluation helpers",
-      "target": "formal/Formal/Universal/Support/Compatibility.lean"
+      "label": "Shared V3 purpose model",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM017.lean"
     },
     {
       "label": "Original candidate source before the reviewed workflow bound change",

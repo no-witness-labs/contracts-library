@@ -57,7 +57,8 @@ private def outputRun (result : IO.Process.Output) : IO (FilePath × Json × Arr
 private def counts (result : IO.Process.Output) (validator : String) (expected : List String) : IO Unit := do
   let lines := result.stdout.splitOn "\n"
   let matching := lines.filter fun line =>
-    ((line.splitOn " ").filter (!·.isEmpty)).head? == some validator
+    let fields := (line.splitOn " ").filter (!·.isEmpty)
+    fields.head? == some validator && fields.tail.all (fun field => field.toNat?.isSome)
   check "validator has one terminal summary row" (matching.length == 1)
   let fields := (matching[0]!.splitOn " ").filter (!·.isEmpty)
   check "terminal categories preserve expected counts" (fields.drop 1 == expected)
@@ -116,16 +117,20 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
     let #[entry] := matched | throw (IO.userError s!"expected one shared spending binding for {property}")
     check s!"default discovery selects TxM-016 for {property}"
       ((entry.getObjValAs? String "tx_model").toOption == some "TxM-016")
+  let purposeChecks := entries.filter fun row =>
+    (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-001"
+  check "default discovery selects only the merged purpose model for UP-001"
+    (purposeChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption) == #[some "TxM-017"])
   let signerChecks := entries.filter fun row =>
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-012"
   check "the shared signer check retains all three specialised models"
     (signerChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption.getD "") ==
       #["TxM-007", "TxM-008", "TxM-009", "TxM-016"])
   check "unapplied parameters skip every registered combination"
-    (results.size == 23 && results.all fun checkResult =>
+    (results.size == 18 && results.all fun checkResult =>
       (checkResult.getObjValAs? String "status").toOption == some "INCONCLUSIVE" &&
       (checkResult.getObjVal? "obligations" >>= Json.getArr?).toOption.any (·.isEmpty))
-  counts result "vault.vault" ["0", "0", "23", "0", "0"]
+  counts result "vault.vault" ["0", "0", "18", "0", "0"]
 
 private def declaredPurposes (root evidence : FilePath) : IO Unit := do
   let input ← json (root / "Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json")
@@ -140,18 +145,24 @@ private def declaredPurposes (root evidence : FilePath) : IO Unit := do
   IO.FS.writeFile path ((input.setObjVal! "validators" (.arr variants)).pretty ++ "\n")
   let result ← invoke root evidence "all-declared-purposes" #["run", path.toString, "--check", "UP-001"]
   let (directory, index, results) ← outputRun result
-  check "all declared purposes retain six skipped combinations without obligations"
-    (results.size == 6 && results.all fun item =>
-      (item.getObjVal? "obligations" >>= Json.getArr?).toOption.any (·.isEmpty))
+  let #[item] := results | throw (IO.userError "expected one UP-001 pairing")
+  check "all declared purposes skip the merged model without proof obligations"
+    ((item.getObjVal? "obligations" >>= Json.getArr?).toOption == some #[] &&
+     (item.getObjValAs? (Array String) "skipped_components").toOption == some purposes)
   let entries ← array (← array index "validators")[0]! "checks"
-  check "declared-purpose skips retain the not-applicable reason"
-    (entries.all fun entry => (entry.getObjValAs? String "not_run").toOption == some "not_applicable")
-  for entry in entries do
-    let resultPath := directory / (← stringField entry "result")
-    let some parent := resultPath.parent | throw (IO.userError "missing result directory")
-    check "declared-purpose skip does not execute the solver"
-      (!(← (parent / "execution.json").pathExists))
-  counts result "never_accept.never_accept" ["0", "0", "6", "0", "0"]
+  let #[entry] := entries | throw (IO.userError "expected one declared-purpose skip")
+  check "declared-purpose skip retains the model and not-applicable reason"
+    ((entry.getObjValAs? String "not_run").toOption == some "not_applicable" &&
+     (entry.getObjValAs? String "tx_model").toOption == some "TxM-017")
+  let review ← IO.FS.readFile (directory / "README.md")
+  for purpose in purposes do
+    check s!"{purpose}: the terminal and review retain the declared exclusion"
+      (has result.stdout s!"    {purpose}  SKIPPED" && has review s!"| {purpose} | SKIPPED |")
+  let resultPath := directory / (← stringField entry "result")
+  let some parent := resultPath.parent | throw (IO.userError "missing result directory")
+  check "declared-purpose skip does not execute the solver"
+    (!(← (parent / "execution.json").pathExists))
+  counts result "never_accept.never_accept" ["0", "0", "1", "0", "0"]
 
 def run : IO Unit := do
   let root ← IO.FS.realPath "."

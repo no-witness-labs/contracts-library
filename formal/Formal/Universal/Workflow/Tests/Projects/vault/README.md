@@ -8,7 +8,8 @@ the included [blueprint](plutus.json).
 plutus-upv run
 ```
 
-UP-001 checks that the validator rejects its five undeclared purposes.
+UP-001 reports one TxM-017 result for the five undeclared purposes. Spending is
+listed as skipped because the validator declares its spending handler.
 UP-004 checks for an explicitly rejected, model-valid spend using TxM-016. UP-015 checks whether reversing the outputs preserves
 acceptance for a fixed owner-signed spend. The terminal's `Review` path
 links to the results, generated Lean and solver logs for each model.
@@ -18,7 +19,7 @@ The [buggy variant](controls/vault_buggy.ak) sits outside `validators/` so the
 example builds only `vault.vault`. Both sources come from the Apache-2.0
 [UP-001 fixture](../../UP001/Inputs), originally from
 [PR #47](https://github.com/no-witness-labs/contracts-library/tree/0dde8ae76e3f8a239bf06685f72327aed4a7c3ef/formal/Universal/Demo/aiken).
-To see the five expected UP-001 failures, select the buggy validator in the
+To see the five purpose failures in one UP-001 model result, select the buggy validator in the
 fixture's blueprint from this directory.
 
 ```sh

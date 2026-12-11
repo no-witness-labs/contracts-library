@@ -119,7 +119,7 @@ output/run.<timestamp>.<unique-id>/
 └── validators/<validator>/<property>-v<version>-<model>/
     ├── check-result.json, input.json, execution.json
     └── Generated/
-        ├── Types.lean, Checks.lean
+        ├── Types.lean, Checks.lean or Checks_<component>.lean
         ├── Tx.lean                     # when the generator emits a model alias
         └── compiler outputs and logs
 ```
@@ -185,7 +185,7 @@ Repository examples from `formal/`:
 
 ```sh
 # Deliberately failing undeclared-purpose control
-./plutus-upv run Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json vault_buggy.vault_buggy --check UP-001 --timeout-ms 120000
+./plutus-upv run Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json vault_buggy.vault_buggy --check UP-001
 
 # Check acceptance and explicit rejection on the same spending model
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json --validator missing_signature --check UP-000 --check UP-004
