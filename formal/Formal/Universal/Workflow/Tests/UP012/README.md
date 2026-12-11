@@ -57,7 +57,7 @@ path; the original four-vesting-job `checks`/`jobs` API remains vesting scoped.
 
 [ReusableTests.lean](ReusableTests.lean) uses the fixed
 [reusable.json](Inputs/reusable.json) snapshot from the manually built
-[preparation-demo](../Projects/preparation-demo) project. Three programs share the
+[preparation-demo](preparation-demo/README.md) project. Three programs share the
 same input schema but have different logic. Expected outcomes are PASS for
 `controller_gate`, FAIL for `missing_signature`, and failed applicability with
 ERROR for `never_accept`. The last case must never become PASS. Runtime validation
@@ -88,8 +88,9 @@ DefinitionEquivalence.lean checks their equivalence to the expanded formulas.
 The independent second-artifact snapshot is
 [Profiles/Inputs/linear-vesting-aiken-1.1.21.json](../Profiles/Inputs/linear-vesting-aiken-1.1.21.json).
 The original inputs and frozen declarations remain unchanged. The editable
-[vault-demo project](../Projects/vault-demo/README.md) builds this second artifact
-manually; aggregate workflow tests do not invoke Aiken.
+[linear-vesting example](../Projects/linear-vesting/README.md) contains the source
+and compiled blueprint for this second artifact. The aggregate workflow tests
+use the pinned inputs without invoking Aiken.
 
 Generated headers identify the current Lean emitter and the original PR/SHA
 provenance. Runtime generation uses the profile and candidate module. Edit the

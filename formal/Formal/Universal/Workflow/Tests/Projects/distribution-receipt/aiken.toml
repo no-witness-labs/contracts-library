@@ -1,0 +1,11 @@
+name = "no-witness-labs/distribution-receipt"
+version = "0.0.0"
+compiler = "v1.1.21"
+plutus = "v3"
+license = "Apache-2.0"
+description = "Two ADA payments with indexed or unordered outputs"
+
+[[dependencies]]
+name = "aiken-lang/stdlib"
+version = "v3.0.0"
+source = "github"

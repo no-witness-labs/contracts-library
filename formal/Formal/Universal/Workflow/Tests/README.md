@@ -26,9 +26,9 @@ workflow scenarios remain M1.1 fixtures; they do not run M1.2's validator proofs
 The [milestone ownership guide](../README.md#milestone-ownership) records the layout
 change and the limits of the updated command examples.
 
-[Aiken test projects](Projects/README.md) provide editable examples for manual
-inspection. Start with [vault-demo](Projects/vault-demo/README.md) to see generated
-UP-001 Lean files for passing and deliberately failing validators.
+The [Aiken examples](Projects/README.md) each include a compiled blueprint. Run
+`plutus-upv run` in the [vault example](Projects/vault/README.md) to inspect the
+Lean files generated for its UP-001 checks.
 
 From `formal/`, run all workflow tests with verbose logs:
 
@@ -149,13 +149,14 @@ sources, compiler artifacts, logs, and reports appear only in the local ignored
 where supporting definitions live.
 
 `workflow_preparation_tests` adds pure compatibility and compiled-program admission
-coverage. The runtime scenarios in UP012 use `preparation-demo`; earlier full
+coverage. The runtime scenarios in UP012 use the
+[preparation fixtures](UP012/preparation-demo/README.md). Earlier full
 UP-012 and public CLI validation produced
-the expected positive, negative, and failed-applicability outcomes. The historical
-vault-demo pilot expectations covered 30 combinations and 45 generated Lean files.
-With UP-000, UP-004, UP-007, UP-008, UP-011, UP-013, and UP-014 registered, its default selection has 60 combinations;
-the thirty added pairs are skipped and generate no Lean files. These expectations do not claim a
-new run of that demo.
+the expected positive, negative, and failed-applicability outcomes. The original
+vault-demo pilot expected 30 combinations and 45 generated Lean files. After the
+registration of UP-000, UP-004, UP-007, UP-008, UP-011, UP-013 and UP-014, the
+expected selection grew to 60 combinations. The thirty added pairs were expected
+to skip Lean generation.
 
 ## Transaction-model admission probe
 

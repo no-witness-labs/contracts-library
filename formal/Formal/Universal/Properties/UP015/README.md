@@ -17,7 +17,7 @@ contexts and a bound of 1,000,000 CEK steps. [Statement](OrderPolicy.lean) ·
 The receipt models use two key payments of 3 ADA and 2 ADA. The named recipients,
 actual payees, output order and signers vary independently. The compiled receipt
 hash binds the spending input. The model supplies its order policy from the
-[action specification](../../Workflow/Tests/Projects/property-compatibility/README.md).
+[action specification](../../Workflow/Tests/Projects/distribution-receipt/README.md).
 [Receipt context](../../TxModels/Receipt.lean) · [Receipt order policies](../../TxModels/ReceiptOrderPolicy.lean)
 
 The Rotate model fixes committee `[A, B, C]`, rotation `B → D` and signatures
@@ -26,14 +26,14 @@ address, one payout to a key and a fee. The three proposed committee members
 in the successor datum vary independently of the input committee and redeemer.
 The payout key, ADA split and output order also vary. The validator identifies
 its successor by full address, so the model permits both positions.
-[Rotate context](../../TxModels/Definitions/TxM014.lean) · [Validator](../../Workflow/Tests/Projects/property-compatibility/validators/quorum_certificate.ak)
+[Rotate context](../../TxModels/Definitions/TxM014.lean) · [Validator](../../Workflow/Tests/Projects/quorum-certificate/validators/quorum_certificate.ak)
 
 The vault model fixes the owner datum and signature, one 5.2 ADA script input,
 a 0.2 ADA fee and the redeemer. The entire output list varies. The vault checks
 the owner signature. For reachability the model supplies a candidate paying distinct
 keys 2 ADA and 3 ADA. The solver checks the candidate and retains the full
 existential over output lists. An unsuitable candidate cannot disprove reachability.
-[Vault context](../../TxModels/Definitions/TxM015.lean) · [Validator](../../Workflow/Tests/Projects/vault-demo/validators/vault.ak)
+[Vault context](../../TxModels/Definitions/TxM015.lean) · [Validator](../../Workflow/Tests/Projects/vault/validators/vault.ak)
 
 ## Each component has its own applicability evidence
 
@@ -59,7 +59,8 @@ permutations that require redeemer updates need separate evidence.
 
 ## Run the checks
 
-Run `plutus-upv run` from the built [receipt and quorum project](../../Workflow/Tests/Projects/property-compatibility/README.md#check-output-order) or [vault and vesting project](../../Workflow/Tests/Projects/vault-demo/README.md#build-and-run). Inspect UP-015 v2 under **Verdicts by component** and in the
+Run `plutus-upv run` from any of the four [validator example directories](../../Workflow/Tests/Projects/README.md).
+Inspect UP-015 v2 under **Verdicts by component** and in the
 printed review. The applicability witnesses for Indexed and Unordered reach opposite
 reorder branches.
 

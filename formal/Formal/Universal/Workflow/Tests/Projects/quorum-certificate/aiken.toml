@@ -1,9 +1,9 @@
-name = "no-witness-labs/vault-demo"
+name = "no-witness-labs/quorum-certificate"
 version = "0.0.0"
 compiler = "v1.1.21"
 plutus = "v3"
 license = "Apache-2.0"
-description = "Vault and vesting validators for inspecting Plutus UPV generated Lean files"
+description = "Committee approval and consent for member rotation"
 
 [[dependencies]]
 name = "aiken-lang/stdlib"

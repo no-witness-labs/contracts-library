@@ -1,9 +1,9 @@
-name = "no-witness-labs/property-compatibility"
+name = "no-witness-labs/vault"
 version = "0.0.0"
 compiler = "v1.1.21"
 plutus = "v3"
 license = "Apache-2.0"
-description = "Two spending validators for distribution receipts and committee rotation"
+description = "Owner-signed vault for Plutus UPV"
 
 [[dependencies]]
 name = "aiken-lang/stdlib"

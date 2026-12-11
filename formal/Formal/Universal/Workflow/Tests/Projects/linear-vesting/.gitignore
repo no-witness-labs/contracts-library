@@ -1,3 +1,4 @@
 /build/
 /artifacts/
-/plutus.json
+/docs/
+/*.uplc
