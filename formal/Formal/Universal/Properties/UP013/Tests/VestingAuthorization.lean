@@ -125,7 +125,7 @@ private def isUnit : State → Bool
   | .Halt (.VCon .Unit) => true
   | _ => false
 
-private theorem unitOfBool (s : State) (h : isUnit s = true) : s = .Halt (.VCon .Unit) := by
+theorem unitOfBool (s : State) (h : isUnit s = true) : s = .Halt (.VCon .Unit) := by
   unfold isUnit at h
   split at h <;> first | rfl | contradiction
 

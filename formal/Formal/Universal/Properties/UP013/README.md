@@ -90,14 +90,19 @@ no signers reaches error within 1,200 steps for every datum and redeemer, so
 such a transaction cannot witness applicability. [Action reduction](Tests/SharedVesting.lean)
 · [Unsigned originals](Tests/VestingUnsigned.lean)
 
-For a key credential whose key is first in the signer list, the proof covers all
-shared transaction geometries, arbitrary subsequent signers and arbitrary
-integer schedule values in the fields read by the action. The unbounded-range
-mutation reaches explicit error within 1,100 steps on Claim and 933 on Cancel.
-Both programs have accepted, model-valid originals in these families. The
-registered shared claim still includes other credential and datum shapes and
-transactions whose authorizing key appears later. Its full verdict remains
-open. [Key-first proof and witnesses](Tests/VestingAuthorization.lean)
+The active credential is the beneficiary on Claim and the locker on Cancel. If
+its field has no decodable key, the original reaches error within 1,100 steps,
+even with arbitrary signers. If the decoded key is the first signer, the
+unbounded mutation reaches error within 1,100 steps on Claim and 933 on Cancel.
+This covers arbitrary raw datum tails, including missing or malformed schedule
+fields. [Credential proof](Tests/VestingCredentials.lean) · [First-signer proof](Tests/VestingFirstSigner.lean)
+
+The full shared claim is equivalent to checking the remaining accepted,
+model-valid Claim and Cancel spends whose first signer differs from the active
+key. The model permits that key to occur later or to be absent. On both compiled
+programs, each action has a valid accepted example in the remaining family
+whose mutation is valid and reaches explicit error. The universal over the
+remaining family is open. [Exact reduction and examples](Tests/VestingResidual.lean)
 
 ## Validation
 

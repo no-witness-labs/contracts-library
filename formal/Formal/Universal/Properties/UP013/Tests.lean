@@ -1,4 +1,4 @@
-import Formal.Universal.Properties.UP013.Tests.VestingUnsigned
+import Formal.Universal.Properties.UP013.Tests.VestingResidual
 import Formal.Universal.Properties.UP013.Tests.SharedActions
 import Formal.Universal.Properties.UP013.Tests.CandidateRouting
 import Formal.Universal.Properties.UP013.Tests.Domains
