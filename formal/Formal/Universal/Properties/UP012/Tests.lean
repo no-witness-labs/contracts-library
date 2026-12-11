@@ -1,8 +1,10 @@
 import Formal.Universal.Properties.UP012.Tests.Domains
+import Formal.Universal.Properties.UP012.Tests.SharedActions
 import Formal.Universal.Properties.UP012.Run
 import Formal.Universal.TxModels.Definitions.TxM007
 import Formal.Universal.TxModels.Definitions.TxM008
 import Formal.Universal.TxModels.Definitions.TxM009
+import Formal.Universal.TxModels.Definitions.TxM016
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
 import Formal.Universal.Workflow.Tests.UP012.Profile
@@ -16,7 +18,8 @@ open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal
 private def models : Array Model := #[
   { moduleName := "Formal.Universal.TxModels.Definitions.TxM007", runnable := TxModels.TxM007.runnable },
   { moduleName := "Formal.Universal.TxModels.Definitions.TxM008", runnable := TxModels.TxM008.runnable },
-  { moduleName := "Formal.Universal.TxModels.Definitions.TxM009", runnable := TxModels.TxM009.runnable }]
+  { moduleName := "Formal.Universal.TxModels.Definitions.TxM009", runnable := TxModels.TxM009.runnable },
+  { moduleName := "Formal.Universal.TxModels.Definitions.TxM016", runnable := TxModels.TxM016.runnable }]
 
 private def property (run : PropertyRun) : Property := {
   run
@@ -37,6 +40,40 @@ example {A : Type} (accepts rejects : Nat → CardanoLedgerApi.V3.ScriptContext 
     statement CardanoLedgerApi.V3.validScriptContext (accepts 1000000) (rejects 1000000) context ↔
       statement CardanoLedgerApi.V3.validScriptContext (accepts Formal.Universal.Support.ledgerFuel)
         (rejects Formal.Universal.Support.ledgerFuel) context := Iff.rfl
+
+private def checkSharedRegistration : IO Unit := do
+  let catalogue ← IO.ofExcept (← Catalogue.load #[property UP012.run] models)
+  check "UP-012 retains the three specialised bindings alongside TxM-016"
+    (catalogue.checks.map (·.modelId) == #["TxM-007", "TxM-008", "TxM-009", "TxM-016"])
+  let id : CheckId := ⟨"UP-012", 1, "TxM-016"⟩
+  let configured ← IO.ofExcept (catalogue.loadCheck id)
+  let projects := "Formal/Universal/Workflow/Tests/Projects/"
+  for (folder, selector) in [("vault", "vault.vault"), ("linear-vesting", "linear_vesting.linear_vesting"),
+      ("distribution-receipt", "distribution_receipt.distribution_receipt"),
+      ("quorum-certificate", "quorum_certificate.quorum_certificate")] do
+    let input ← IO.ofExcept ((← Input.read (projects ++ folder ++ "/plutus.json") selector).mapError toString)
+    let plan ← IO.ofExcept ((Generator.generateOne configured input.target "Generated.Shared").mapError toString)
+    let #[main, support] := plan.jobs | throw (IO.userError "expected one main and one applicability job")
+    check s!"{selector}: both jobs retain the registered formulas, bound and binding"
+      (main.statement == s!"{``statement} validScriptContext (accepts 1000000) (rejects 1000000) spend" &&
+       support.statement == s!"{``applicability} validScriptContext (accepts 1000000) spend" &&
+       main.name == "dropSigner_spend" && support.name == "dropSigner_spend_applies" &&
+       main.role == .property && support.role == .applicability &&
+       main.applicability == some ⟨support.moduleName, support.name⟩ && support.applicability.isNone &&
+       plan.jobs.all fun job => job.propertyId == id.propertyId && job.txModelId == some id.modelId &&
+         job.binding == some configured.context.binding && job.expected == .valid)
+    let some checks := plan.modules.find? (·.name == "Generated.Shared.Checks")
+      | throw (IO.userError "missing shared declarations")
+    check s!"{selector}: both obligations use the registered proof tactic"
+      ((checks.source.splitOn "\n  verifyUP012\n").length == 3)
+    let some tx := plan.modules.find? (·.name == "Generated.Shared.Tx")
+      | throw (IO.userError "missing shared transaction model")
+    check s!"{selector}: shared spending input binds the supplied script hash"
+      ((tx.source.splitOn "abbrev spend := Formal.Universal.TxModels.TxM016.spend targetScriptHash").length == 2)
+    let some types := plan.modules.find? (·.name == "Generated.Shared.Types")
+      | throw (IO.userError "missing compiled program")
+    check s!"{selector}: both jobs use the exact frozen validator"
+      ((types.source.splitOn (reprStr input.target.compiledCode)).length == 2)
 
 def runTests : IO Unit := do
   let reviewed ← IO.ofExcept (← CombinedCheck.read "Formal/Universal/Properties/UP012/Tests/Expected/combined-checks.json")
@@ -86,7 +123,9 @@ def runTests : IO Unit := do
   let some firstModel := models[0]? | throw (IO.userError "missing model fixture")
   check "duplicate model exports are rejected"
     (← Catalogue.load #[property extended] (models.push firstModel)).toOption.isNone
-  IO.println "Declarative UP-012 checks passed: list selection, legacy formula parity, metadata, and rejection controls."
+  checkSharedRegistration
+  SharedActions.run
+  IO.println "Declarative UP-012 checks passed: specialised bindings, shared action replays and linked applicability."
 
 end Formal.Universal.Properties.UP012.Tests
 

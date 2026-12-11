@@ -1,4 +1,5 @@
 import Formal.Universal.Properties.UP012.Definition
+import Formal.Universal.Properties.UP012.WitnessSearch
 import Formal.Universal.Workflow.Declarative.Types
 
 namespace Formal.Universal.Properties.UP012
@@ -20,13 +21,17 @@ def run : Formal.Universal.Workflow.Declarative.PropertyRun := {
       "Experimental reusable admission for unparameterized Plutus V3 targets with exactly one declared spending handler and compatible datum/redeemer encodings. Unsupported, missing, unresolved, or ambiguous schema constraints produce SKIPPED with a reason. Structural admission does not infer security roles or establish general authorization safety.",
       "Covers one script input, one public-key output, ADA only, a one-field owner-bytes inline datum, a fixed empty constructor redeemer, and exactly one baseline signer. Other transaction geometries, asset layouts, and datum/redeemer encodings are not covered.",
       "Example assumption: the baseline contains only the intended required signer, with no unrelated extras. Owner, signer, and recipient vary independently; this model does not impose owner equality or infer which key the protocol ought to require.",
-      "The property removes the sole signer and requires explicit rejection within 1,000,000 CEK steps. Applicability separately requires a model-valid accepted original and a model-valid changed context. These premises do not establish full ledger reachability or correct-owner authorization."] }]
+      "The property removes the sole signer and requires explicit rejection within 1,000,000 CEK steps. Applicability separately requires a model-valid accepted original and a model-valid changed context. These premises do not establish full ledger reachability or correct-owner authorization."] },
+    { id := "TxM-016", limitations := #[
+      "Hash-bound spending with independent signers. A model-valid spend may keep all required signatures when its first signer is removed. The check concerns the first signer in the list.",
+      "This family has one script input, an optional ADA input and one or two balanced outputs. A supported counterexample requires an accepted original and a model-valid changed context."] }]
   statement := {
     definition := ``statement
     arguments := #["validScriptContext", "(accepts {fuel})", "(rejects {fuel})"] }
   applicability := some {
     definition := ``applicability
     arguments := #["validScriptContext", "(accepts {fuel})"] }
+  proofTactic := "verifyUP012"
   theoremPrefix := "dropSigner"
   fuel := 1000000
   scope := "Remove the first signer in the selected model; preserve validScriptContext premises. " ++

@@ -7,28 +7,26 @@
     "category": "universal"
   },
   "explanation": {
-    "summary": "Check bounded explicit rejection after removing the sole signer from fixed Claim, Cancel, and key-datum spend scenarios.",
-    "claim": "For each modeled Claim, Cancel, or key-datum spend transaction, if the original context satisfies the model's validScriptContext predicate and is accepted within 1,000,000 CEK steps, its signer list is nonempty, and removing its first signer preserves that predicate, the changed context is explicitly rejected within the same bound. Separate model-specific obligations check that the premises have a witness.",
-    "purpose": "Exercise signer-removal checks and their applicability qualification in pinned vesting examples and structurally compatible TxM-009 spending inputs."
+    "summary": "Check explicit rejection after removing the first signer from an accepted, model-valid spending context.",
+    "claim": "For every supplied context whose original transaction is valid and accepted within 1,000,000 CEK steps, if the signer list is nonempty and the transaction remains valid after dropping its first signer, then the changed transaction explicitly rejects within the same bound. A separate existential checks those premises.",
+    "purpose": "Compare the same positional signer-removal rule in the original one-signer models and in the wider hash-bound spending family."
   },
   "scope": {
     "relevance_conditions": [
-      "Relevant to acceptance dependence on the sole signer in the fixed Claim, Cancel, and key-datum spend shapes.",
-      "The current workflow binding is an experimental integration test, rather than a general required-signer audit for client validators."
+      "The check measures dependence on the first listed signer for the chosen transaction family.",
+      "A nonempty signer list may include an extra key or represent a threshold policy."
     ],
     "preconditions": [
-      "The original modeled context satisfies validScriptContext and is accepted within the 1,000,000-step allowance.",
+      "The original context satisfies validScriptContext and reaches a unit halt within 1,000,000 CEK steps.",
       "The original signer list is nonempty.",
-      "Example assumption: the baseline contains only the intended required signer, with no unrelated extra signers. This describes the scenario's intended use; it is not an additional Lean premise or a requirement inferred by the tool.",
-      "The context with its first signer removed still satisfies validScriptContext."
+      "Removing the first signer preserves validScriptContext."
     ],
     "limitations": [
-      "TxM-007/008 accept two exact unparameterized Plutus V3 linear-vesting artifacts. TxM-009 admits unparameterized V3 targets with exactly one declared spending handler whose datum and redeemer schemas cover its declared encodings, using a conservative schema subset and validated compiled code. Structural admission does not infer authorization roles or establish security coverage.",
-      "The Claim, Cancel, and key-datum spend shapes each contain one signer. The check does not cover arbitrary transaction shapes or multiple-signer lists.",
-      "Explicit bounded rejection excludes fuel exhaustion; the CEK bound is not a ledger CPU or memory budget.",
-      "The check does not determine which signatures a protocol ought to require or establish general authorization correctness.",
-      "Signer-removal rejection does not prove that the remaining authorization logic requires the correct owner. A validator that accepts any signer can satisfy this check on a one-signer model. Extra signers, alternative authorization, and threshold policies need separate review.",
-      "The property and applicability observations establish only statements within the supplied model; they do not establish transaction reachability on a deployed ledger."
+      "TxM-007 and TxM-008 cover Claim and Cancel for two exact unparameterized Plutus V3 linear-vesting artifacts. TxM-009 admits an unparameterized spending validator with matching datum and redeemer schemas. These three families contain exactly one signer.",
+      "TxM-016 binds the own input to the supplied program hash. It allows a free signer list, inline datum and redeemer, one script input, an optional ADA key input, at most one additional asset, and one or two balanced outputs.",
+      "An accepted original with a valid, accepted signer-removed transaction falsifies this universal rule. The removed key can be unrelated to authorization. That outcome alone does not establish a missing required signature.",
+      "The check needs a reachable applicability witness for a qualified property verdict. A vacuous conditional or fuel exhaustion cannot establish the corresponding rejection result.",
+      "Verdicts concern the selected model, compiled program and bound. Authorization policy, other transaction families and ledger inclusion require separate evidence."
     ]
   },
   "formalization": {
@@ -63,6 +61,10 @@
     {
       "label": "Reusable structural admission and native TxM-009 preparation",
       "target": "formal/Formal/Universal/Workflow/Preparation/TxM009.lean"
+    },
+    {
+      "label": "Hash-bound spending family with variable signers",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM016.lean"
     }
   ]
 }

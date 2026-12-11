@@ -116,11 +116,16 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
     let #[entry] := matched | throw (IO.userError s!"expected one shared spending binding for {property}")
     check s!"default discovery selects TxM-016 for {property}"
       ((entry.getObjValAs? String "tx_model").toOption == some "TxM-016")
+  let signerChecks := entries.filter fun row =>
+    (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-012"
+  check "the shared signer check retains all three specialised models"
+    (signerChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption.getD "") ==
+      #["TxM-007", "TxM-008", "TxM-009", "TxM-016"])
   check "unapplied parameters skip every registered combination"
-    (results.size == 22 && results.all fun checkResult =>
+    (results.size == 23 && results.all fun checkResult =>
       (checkResult.getObjValAs? String "status").toOption == some "INCONCLUSIVE" &&
       (checkResult.getObjVal? "obligations" >>= Json.getArr?).toOption.any (·.isEmpty))
-  counts result "vault.vault" ["0", "0", "22", "0", "0"]
+  counts result "vault.vault" ["0", "0", "23", "0", "0"]
 
 private def declaredPurposes (root evidence : FilePath) : IO Unit := do
   let input ← json (root / "Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json")
