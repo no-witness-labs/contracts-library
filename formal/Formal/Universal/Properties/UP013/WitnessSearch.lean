@@ -100,6 +100,27 @@ private def checkedResidual (attempt : Syntax) (expected : Name) : TacticM Bool 
   unless found do before.restore
   return found
 
+private inductive CandidateResult where
+  | miss
+  | applicable
+  | refuted
+
+open Lean Elab Tactic Meta in
+/-- Check the three applicability premises once. A failed mutation proof restores
+    the universal goal while preserving the accepted original's candidate index in the caller. -/
+private def tryRefutation (i : TSyntax `term) : TacticM CandidateResult := do
+  let before ← saveState
+  let applicable ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+    evalTactic (← `(tactic| refine (iff_false_intro (acceptedUnbounded_refutes _ _ _ _
+      (candidates[$i]'(by decide)) (by native_decide) (unitSound _ (by native_decide))
+      (by native_decide) (unitSound _ ?_))).2 ?_))
+    let [_, residual] ← getUnsolvedGoals | throwError "incomplete applicability witness"
+    unless ← isDefEq (← residual.getType) (mkConst ``False) do throwError "incorrect residual"
+  if applicable then
+    if ← checkedResidual (← `(tactic| native_decide)) ``False then return .refuted
+  before.restore
+  return if applicable then .applicable else .miss
+
 open Lean Elab Tactic Meta in
 /-- Qualified counterexamples and applicability proofs apply to the original
     shared-family goals. An unsuccessful candidate leaves the goal for Blaster. -/
@@ -110,21 +131,25 @@ elab "verifyUP013" : tactic => do
     else if goal.isAppOf ``Exists then goal.getAppArgs[0]? else none
   if let some domain := domain? then
     if ← isDefEq domain (mkConst ``Leaves) then
+      let mut acceptedCandidate : Option Nat := none
       for n in [:candidates.length] do
         let i := Syntax.mkNumLit (toString n)
-        let attempt ← if isMain then
-          `(tactic| refine (iff_false_intro (acceptedUnbounded_refutes _ _ _ _
-            (candidates[$i]'(by decide)) (by native_decide) (unitSound _ (by native_decide))
-            (by native_decide) (unitSound _ (by native_decide)))).2 ?_)
+        if isMain then
+          match ← tryRefutation i with
+          | .miss => pure ()
+          | .applicable => acceptedCandidate := acceptedCandidate.orElse (fun _ => some n)
+          | .refuted =>
+            logInfo m!"UP-013 TxM-016 checked accepted range replacement {n}"
+            evalTactic (← `(tactic| blaster))
+            return
         else
-          `(tactic| refine (iff_true_intro (premises_apply _ _ _
+          let attempt ← `(tactic| refine (iff_true_intro (premises_apply _ _ _
             (candidates[$i]'(by decide)) (by native_decide) (unitSound _ (by native_decide))
             (by native_decide))).2 ?_)
-        if ← checkedResidual attempt (if isMain then ``False else ``True) then
-          if isMain then logInfo m!"UP-013 TxM-016 checked accepted range replacement {n}"
-          else logInfo m!"UP-013 TxM-016 checked applicability witness {n}"
-          evalTactic (← `(tactic| blaster))
-          return
+          if ← checkedResidual attempt ``True then
+            logInfo m!"UP-013 TxM-016 checked applicability witness {n}"
+            evalTactic (← `(tactic| blaster))
+            return
 
       if isMain then
         let cert ← `(tactic| refine (iff_true_intro (uniformPrefixError _ _ 512 _ _ _ (by decide)
@@ -142,8 +167,12 @@ elab "verifyUP013" : tactic => do
         else logInfo "UP-013 TxM-016 proved applicability on symbolic payments"
         evalTactic (← `(tactic| blaster))
         return
-      unless ← tryRangeVacuity isMain do
-        logInfo "UP-013 TxM-016 searching the original full model"
+      if let some n := acceptedCandidate then
+        logInfo m!"UP-013 TxM-016 skipped nonacceptance proof: native candidate {n} reaches unit on the original context"
+      else if ← tryRangeVacuity isMain then
+        evalTactic (← `(tactic| blaster))
+        return
+      logInfo "UP-013 TxM-016 searching the original full model"
   evalTactic (← `(tactic| blaster))
 
 end Formal.Universal.Properties.UP013

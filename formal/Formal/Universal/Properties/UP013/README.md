@@ -13,6 +13,25 @@ From a [validator example](../../Workflow/Tests/Projects/README.md), run:
 plutus-upv run --check UP-013
 ```
 
+## Interpreting a failure
+
+| Frozen example | Intended time policy | Meaning of the observed result |
+| --- | --- | --- |
+| [Vault Spend](../../Workflow/Tests/Projects/vault/validators/vault.ak) | The owner must sign. The action imposes no time condition. | Acceptance after removing the bounds is expected. |
+| [Receipt Indexed and Unordered](../../Workflow/Tests/Projects/distribution-receipt/validators/distribution_receipt.ak) | Check the payees, amounts and action-specific output order. | Both actions admit a valid payment with the fully unbounded range. |
+| [Quorum Update, Ratify and Rotate](../../Workflow/Tests/Projects/quorum-certificate/validators/quorum_certificate.ak) | Check approvals and, on Rotate, the successor. | Each action admits a correctly authorised transaction with the fully unbounded range. |
+| [Vesting Claim and Cancel](../../Workflow/Tests/Projects/linear-vesting/lib/vesting/linear.ak) | Claim reads a finite start. Cancel requires the interval to be after recovery. | Explicit rejection is intended for both actions. A broad-model timeout leaves that proof open. |
+
+In these six failing actions the changed transaction reaches unit within the bound.
+More generally, a violation of bounded explicit rejection can also involve an
+exhausted CEK evaluation. Inspect the terminal state for the witness before
+drawing a conclusion about the contract. Whether the observed behavior violates
+a requirement depends on the action specification. The catalogue
+proposal explicitly anticipates correct acceptance by time-independent
+contracts. It discusses a missing start in general. The registered mutation
+replaces **both** bounds. [Catalogue issue #34](https://github.com/no-witness-labs/contracts-library/issues/34)
+· [Vesting specification](../../../../../docs/vesting/spec.md)
+
 ## What each model checks
 
 | Model | Spending family |
@@ -46,8 +65,10 @@ proving that **every** changed execution reaches error within a short prefix and
 lifting that fact to the registered fuel. A symbolic two-key payment search can
 supply applicability or an accepted range change that refutes the universal. A
 proof that no serialized input reaches unit makes the conditional vacuous and
-rules out applicability. An unsuccessful attempt leaves the original full goal
-for the solver, subject to the remaining wall time. A rejected sample cannot
+rules out applicability. An accepted original already rules out that explanation,
+so the claim search skips the nonacceptance proof when it has checked such a
+candidate. If the other attempts miss, the solver checks the original full
+goal within the remaining wall time. A rejected sample cannot
 establish a universal PASS. Concrete reductions use Lean compiler trust.
 Symbolic proofs use Blaster/Z3 trust. [Proof tactic](WitnessSearch.lean) ·
 [Compiled action replays](Tests/SharedActions.lean)
