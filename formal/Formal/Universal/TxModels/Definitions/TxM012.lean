@@ -1,4 +1,4 @@
-import Formal.Universal.TxModels.Receipt
+import Formal.Universal.TxModels.ReceiptOrderPolicy
 
 namespace Formal.Universal.TxModels.TxM012
 
@@ -7,6 +7,9 @@ open PlutusCore.ByteString (ByteString)
 
 def indexed (targetHash : ByteString) (p : Receipt.Leaves) : ScriptContext :=
   Receipt.context targetHash .indexed p
+
+/-- Ordering rule for UP-015, supplied by this action model. -/
+def outputOrderAllowed : Receipt.Leaves → List CardanoLedgerApi.V3.TxOut → Bool := ReceiptOrderPolicy.indexed
 
 def metadata : Metadata := {
   id := "TxM-012"

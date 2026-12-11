@@ -95,10 +95,11 @@ from supporting a conclusive result; raw observations remain available.
 
 A guarded property links its own applicability job by exact module/name.
 Assessor checks the link, role, expected Valid result, and binding agreement.
-Only trustworthy linked applicability qualifies the main observation. Falsified,
-missing, or unestablished applicability leaves that property INCONCLUSIVE.
-Independent trustworthy failures retain precedence; incomplete or untrusted
-evidence cannot establish PASS.
+Only trustworthy linked applicability qualifies a property observation. Proved
+absence of a witness for an optional branch gives that branch NOT APPLICABLE.
+Missing or unresolved evidence leaves its verdict INCONCLUSIVE. Other linked
+checks retain their INCONCLUSIVE outcome on failed applicability. A qualified
+FAIL on an independent component takes precedence in the combination.
 
 Validator preparation errors belong to the validator entry because no prepared
 target exists. Catalogue/load errors belong to the selected check entry.

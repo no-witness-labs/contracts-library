@@ -36,8 +36,14 @@ aiken build -D
 plutus-upv run
 ```
 
-Under `distribution_receipt`, UP-015 checks both actions at 1,000,000 CEK steps.
-`Indexed` (TxM-012) yields **FAIL** because reversing an accepted payment pair
-moves the primary payment to the second slot. `Unordered` (TxM-013) yields
-**PASS** because both orders preserve the required payments. Each result has an
-applicability witness whose two valid transactions differ in output order.
+Under `distribution_receipt`, UP-015 v2 reports three components at 1,000,000 CEK steps.
+
+| Receipt action | Baseline | Permitted reversal | Forbidden reversal |
+| --- | --- | --- | --- |
+| Indexed (TxM-012) | PASS | NOT APPLICABLE | PASS |
+| Unordered (TxM-013) | PASS | PASS | NOT APPLICABLE |
+
+Indexed explicitly rejects a forbidden reversal that moves the primary payment
+out of the first slot. Unordered accepts a permitted reversal. Each applicable
+reorder has a witness whose two valid transactions differ in output order.
+[UP-015 v2](../../../../Properties/UP015/README.md)

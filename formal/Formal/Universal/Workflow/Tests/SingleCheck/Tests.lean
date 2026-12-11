@@ -176,6 +176,65 @@ private def assessmentChecks (target : TargetDescription) : IO Unit := do
     (fields.foldl (init := (0 : Nat)) (fun size _ _ => size + 1) == 6)
   IO.println "Single-check assessment integrity checks passed."
 
+/-- Independent obligations may prove one reorder branch unreachable while checking another. -/
+private def componentAssessmentChecks (target : TargetDescription) : IO Unit := do
+  let context ← fixtureContext
+  let pair : String → Bool → Array CheckJob := fun name optionalBranch =>
+    let support := { fixtureJob context (name ++ "_applies") with
+      component := some name, role := .applicability }
+    let main := { fixtureJob context name with
+      component := some name, optionalBranch
+      applicability := some ⟨support.moduleName, support.name⟩ }
+    #[main, support]
+  let jobs := pair "baseline" false ++ pair "permitted" true ++ pair "forbidden" true
+  let plan := { fixturePlan context target with jobs }
+  let assess := fun (states : Array Executor.ObservedResult) =>
+    Assessor.assessOne target context plan
+      (execution context ((jobs.zip states).map fun (job, state) => observation job state))
+  let matched := assess #[.valid, .valid, .valid, .valid, .valid, .falsified]
+  ensure "one applicable valid branch qualifies the result while the other is proved unreachable"
+    (matched.status == .pass && matched.notRun.isNone &&
+      matched.obligations.map (·.label) == #["PASS","PASS","PASS","PASS","NOT APPLICABLE","NOT APPLICABLE"] &&
+      matched.obligations.back?.any (·.observed == some .falsified))
+  let rows ← IO.ofExcept ((matched.toJson.getObjVal? "obligations") >>= Json.getArr?)
+  ensure "saved branch status and component are explicit"
+    (rows.back?.any fun row => (row.getObjValAs? String "status").toOption == some "NOT APPLICABLE" &&
+      (row.getObjValAs? String "component").toOption == some "forbidden")
+
+  let empty := assess #[.valid, .valid, .valid, .falsified, .valid, .falsified]
+  ensure "baseline success alone cannot qualify a reorder verdict"
+    (empty.status == .inconclusive && empty.notRun == some .notApplicable)
+  let badOriginal := assess #[.falsified, .valid, .valid, .falsified, .valid, .falsified]
+  ensure "an accepted policy-violating baseline independently falsifies the combination"
+    (badOriginal.status == .fail && badOriginal.notRun.isNone &&
+      badOriginal.obligations[0]?.any (·.status == .fail))
+  let badChange := assess #[.valid, .valid, .falsified, .valid, .valid, .falsified]
+  ensure "a witnessed violation on one reorder branch fails the combination" (badChange.status == .fail)
+  let conflict := assess #[.valid, .valid, .falsified, .falsified, .valid, .falsified]
+  ensure "a falsified branch and an impossible guard are conflicting evidence"
+    (conflict.status == .inconclusive && conflict.notRun.isNone &&
+      conflict.obligations[2]?.any fun row => !row.inapplicable &&
+        row.issues.contains "falsified property conflicts with proved unreachable branch")
+  for incomplete in [
+      assess #[.valid, .valid, .valid, .falsified, .valid, .inconclusive],
+      assess #[.valid, .valid, .valid, .falsified, .valid],
+      assess #[.valid, .falsified, .valid, .falsified, .valid, .falsified]] do
+    ensure "unresolved evidence stays distinct from proved inapplicability"
+      (incomplete.status == .inconclusive && incomplete.notRun.isNone)
+  let twoAbsent := badOriginal.obligations.map (fun row =>
+    observation row.job (if row.job.role == .applicability && row.job.component != some "baseline"
+      then .falsified else .valid))
+  let timedOut := Assessor.assessOne target context plan {execution context twoAbsent with state := .timedOut}
+  let changed := twoAbsent.map fun item =>
+    if item.job.name == "forbidden_applies" then {item with job := {item.job with component := some "other"}}
+    else item
+  let tampered := Assessor.assessOne target context plan (execution context changed)
+  for result in [timedOut, tampered] do
+    ensure "timeout or changed attribution cannot mark a combination inapplicable"
+      (result.status == .inconclusive && result.notRun.isNone &&
+       result.obligations.back?.any fun row => !row.inapplicable)
+  IO.println "Independent baseline and branch assessment checks passed."
+
 private def mockCheck (context : CheckContext) (mode := "valid") : ConfiguredCheck := {
   context
   generate := fun target modulePrefix =>
@@ -436,6 +495,7 @@ def runUnit : IO Unit := do
   adapterChecks
   let input ← prepared "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json" "vault.vault"
   assessmentChecks input.target
+  componentAssessmentChecks input.target
   coordinatorChecks input.sourceText
 
 def run : IO Unit := do

@@ -85,6 +85,13 @@ Counts represent property/version/model combinations, not individual supporting
 obligations. The app supplies a key below its table. When a property has both PASS and FAIL
 for the same validator, the terminal also lists each executed model and its verdict.
 
+For checks with named components, **Verdicts by component** shows the result
+for each component under its model. UP-015 v2 lists `baseline`, `permitted`
+and `forbidden`. **NOT APPLICABLE** on a reorder branch means its witness
+was proved unreachable. An inconclusive witness leaves the branch unresolved.
+A verified failure of the baseline remains a FAIL even when neither reorder
+branch has a witness. [UP-015 v2](../../Properties/UP015/README.md)
+
 | Terminal category | Meaning |
 | --- | --- |
 | PASS | Met the check's expectations within its model, assumptions, and bounds |
@@ -93,7 +100,7 @@ for the same validator, the terminal also lists each executed model and its verd
 | ERROR | No reliable result for another reason, including unestablished applicability, invalid plans, or evidence/preparation/storage failure |
 | TIMEOUT | Unresolved verification exceeded the executor's limit |
 
-Operational errors take precedence over timeout hints. Saved assessments use
+Operational errors take precedence over timeout hints. Saved combination assessments use
 PASS/FAIL/INCONCLUSIVE; typed `not_run` reasons and guarded `timed_out` flags in
 the run index distinguish terminal categories. The app does not infer them by
 parsing reason text.

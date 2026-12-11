@@ -28,6 +28,10 @@ structure Row where
   status : Status
   issues : Array String
   evidenceComplete : Bool := false
+  inapplicable : Bool := false
+
+def Row.label (row : Row) : String :=
+  if row.inapplicable then "NOT APPLICABLE" else row.status.label
 
 structure PlanAssessment where
   target : String
@@ -36,6 +40,7 @@ structure PlanAssessment where
   problems : Array String := #[]
   notes : Array String := #[]
   evidenceDirectory : Option System.FilePath := none
+  allBranchesInapplicable : Bool := false
   propertyDefinition : Option PropertyDefinition := none
 
 private def sameIdentity (left right : CheckJob) : Bool :=
@@ -45,7 +50,8 @@ private def sameMetadata (left right : CheckJob) : Bool :=
   sameIdentity left right && left.propertyId == right.propertyId &&
     left.expected == right.expected && left.statement == right.statement && left.scope == right.scope &&
     left.role == right.role && left.applicability == right.applicability &&
-    left.txModelId == right.txModelId && left.binding == right.binding
+    left.txModelId == right.txModelId && left.binding == right.binding &&
+    left.component == right.component && left.optionalBranch == right.optionalBranch
 
 private def matchesRef (reference : JobRef) (job : CheckJob) : Bool :=
   reference.moduleName == job.moduleName && reference.name == job.name
@@ -111,9 +117,21 @@ def assessPlan (plan : GenerationPlan) (execution : Executor.Result) : PlanAsses
     integrityProblems := integrityProblems.push "execution contains observations for unrequested jobs"
   problems := problems ++ integrityProblems
   let observations := plan.jobs.map (observe execution (!integrityProblems.isEmpty))
+  -- Suppress vacuous branch results only after both observations are conclusive.
+  -- A falsified branch with an impossible guard is contradictory evidence.
+  let unreachableBranches := if !problems.isEmpty || !execution.retentionErrors.isEmpty then #[] else
+    observations.filter fun main =>
+      main.row.job.optionalBranch && main.trustworthy && main.row.observed == some .valid &&
+      observations.any fun support => main.row.job.applicability.any (matchesRef · support.row.job) &&
+        support.trustworthy && support.row.observed == some .falsified
   let mut rows := #[]
   for observation in observations do
     let mut row := observation.row
+    if unreachableBranches.any (fun main => sameIdentity main.row.job row.job ||
+        main.row.job.applicability.any (matchesRef · row.job)) then
+      rows := rows.push { row with
+        status := .inconclusive, inapplicable := true, issues := #["no applicable scenario in this model"] }
+      continue
     if row.job.role == .property then
       if let some reference := row.job.applicability then
         let supports := observations.filter (fun support => matchesRef reference support.row.job)
@@ -123,20 +141,26 @@ def assessPlan (plan : GenerationPlan) (execution : Executor.Result) : PlanAsses
                 support.row.job.propertyId != row.job.propertyId then
               some "invalid applicability reference: expected an applicability obligation for this property"
             else if support.row.job.txModelId != row.job.txModelId ||
-                support.row.job.binding != row.job.binding then
+                support.row.job.binding != row.job.binding || support.row.job.component != row.job.component then
               some "invalid applicability reference: property and support use different model bindings"
             else if support.trustworthy && support.row.observed == some .valid then none
             else if support.trustworthy && support.row.observed == some .falsified then
-              some "no applicable scenario in this model"
+              if row.job.optionalBranch && observation.trustworthy && row.observed == some .falsified then
+                some "falsified property conflicts with proved unreachable branch"
+              else some "no applicable scenario in this model"
             else some "applicability was not established"
           | _ => some "invalid applicability reference: missing or ambiguous obligation"
         if let some reason := reason then
           row := { row with status := .inconclusive, issues := row.issues.push reason }
     rows := rows.push row
+  let branches := rows.filter (·.job.optionalBranch)
+  let allBranchesInapplicable := !branches.isEmpty && branches.all (·.inapplicable) &&
+    rows.all (fun row => row.inapplicable || row.status == .pass) && problems.isEmpty
   let status := if rows.any (·.status == .fail) then Status.fail
-    else if !problems.isEmpty || rows.isEmpty || rows.any (·.status == .inconclusive) then .inconclusive
+    else if !problems.isEmpty || rows.isEmpty || allBranchesInapplicable ||
+        rows.any (fun row => row.status == .inconclusive && !row.inapplicable) then .inconclusive
     else .pass
-  return { target := plan.targetName, status, rows, problems, notes := plan.notes
+  return { target := plan.targetName, status, rows, problems, allBranchesInapplicable, notes := plan.notes
            evidenceDirectory := execution.directory, propertyDefinition := plan.propertyDefinition }
 
 
@@ -174,15 +198,19 @@ def CheckResult.toJson (result : CheckResult) : Json :=
     let directory ← result.evidence[0]?
     let path := directory / "input.json"
     if result.evidence.contains path then some path else none
-  let obligations := result.obligations.map fun row => Json.mkObj [
-    ("module", .str row.job.moduleName), ("name", .str row.job.name),
-    ("role", .str row.job.role.label), ("statement", .str row.job.statement),
-    ("expected", .str (expectedText row.job.expected)),
-    ("observed", row.observed.map (fun value => Json.str (observedText value)) |>.getD .null),
-    ("status", .str row.status.label), ("reasons", Lean.toJson row.issues),
-    ("evidenceComplete", .bool row.evidenceComplete),
-    ("applicability", row.job.applicability.map (fun reference => Json.mkObj [
-      ("module", .str reference.moduleName), ("name", .str reference.name)]) |>.getD .null)]
+  let obligations := result.obligations.map fun row =>
+    let obj := Json.mkObj [
+      ("module", .str row.job.moduleName), ("name", .str row.job.name),
+      ("role", .str row.job.role.label), ("statement", .str row.job.statement),
+      ("expected", .str (expectedText row.job.expected)),
+      ("observed", row.observed.map (fun value => Json.str (observedText value)) |>.getD .null),
+      ("status", .str row.label), ("reasons", Lean.toJson row.issues),
+      ("evidenceComplete", .bool row.evidenceComplete),
+      ("applicability", row.job.applicability.map (fun reference => Json.mkObj [
+        ("module", .str reference.moduleName), ("name", .str reference.name)]) |>.getD .null)]
+    match row.job.component with
+    | some name => obj.setObjVal! "component" (.str name)
+    | none => obj
   Json.mkObj [
     ("target", Json.mkObj [("name", .str result.target.name),
       ("plutus_version", .str result.target.plutusVersion),
@@ -198,12 +226,14 @@ def assessOne (target : TargetDescription) (context : CheckContext)
   let mut status := assessed.status
   let mut reasons := assessed.problems ++ assessed.notes
   let mut obligations := assessed.rows
+  let mut notRun := if assessed.allBranchesInapplicable then some NotRunReason.notApplicable else none
   if let .error message := context.validatePlan target plan then
     let reason := s!"invalid selected check: {message}"
     status := .inconclusive
+    notRun := none
     reasons := reasons.push reason
     obligations := obligations.map fun row =>
-      { row with status := .inconclusive, issues := row.issues.push reason }
+      { row with status := .inconclusive, inapplicable := false, issues := row.issues.push reason }
   for row in obligations do
     for issue in row.issues do
       reasons := reasons.push s!"{row.job.name}: {issue}"
@@ -211,7 +241,7 @@ def assessOne (target : TargetDescription) (context : CheckContext)
       let observed := row.observed.map observedText |>.getD "missing"
       reasons := reasons.push
         s!"{row.job.name}: expected {expectedText row.job.expected}, observed {observed}"
-  return { target, check := context, status, reasons, obligations }
+  return { target, check := context, status, reasons, obligations, notRun }
 
 def failure (target : TargetDescription) (context : CheckContext) (message : String) : CheckResult :=
   { target, check := context, status := .inconclusive, reasons := #[message], obligations := #[] }

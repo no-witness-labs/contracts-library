@@ -41,14 +41,17 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 | `models` | `ModelUse.id` selects a model; `limitations` records that pairing's reviewed scope |
 | `statement` | Checked Lean declaration name and arguments before the context builder |
 | `applicability` | Optional supporting goal with the same argument convention |
+| `components` | Optional named property and applicability goal pairs for the selected model |
 | `fuel` | Positive CEK-step bound used in `{fuel}` argument placeholders |
 | `theoremPrefix`, `theoremSuffix` | Generated obligation names; suffix defaults to the context-builder name |
 | `scope` | Shared explanation recorded with the generated jobs |
 | `skipReason` | Optional target/model exclusion after model admission |
 
-The current generator applies one primary goal and optional applicability goal
-to the selected context builder as the final argument. Both jobs expect Valid.
-It links applicability by exact module/name. A skip emits no proof modules or
+The generator applies each goal to the selected context builder as its final
+argument. By default it emits the primary goal and optional applicability goal.
+When `components` supplies named pairs, each property job links to its own
+applicability job by module and name. All jobs expect Valid. A proved-unreachable
+optional branch has status NOT APPLICABLE. A skip emits no proof modules or
 observations and establishes no passing property.
 
 Adding a compatible existing model changes the property's `models` list; adding

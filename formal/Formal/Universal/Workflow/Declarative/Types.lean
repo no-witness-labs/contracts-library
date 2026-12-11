@@ -12,6 +12,13 @@ structure Goal where
   definition : Lean.Name
   arguments : Array String
 
+/-- A named part of a property and the witness required to exercise it on this model. -/
+structure Component where
+  name : String
+  statement : Goal
+  applicability : Goal
+  optionalBranch : Bool := false
+
 /-- One enabled model and the reviewed limitations of this property/model pairing. -/
 structure ModelUse where
   id : String
@@ -23,6 +30,8 @@ structure PropertyRun where
   models : Array ModelUse
   statement : Goal
   applicability : Option Goal := none
+  /-- A nonempty array replaces the single job pair with the property's model-specific decomposition. -/
+  components : Model → Array Component := fun _ => #[]
   theoremPrefix : String
   fuel : Nat
   scope : String
