@@ -174,6 +174,8 @@ structure CheckResult where
   evidence : Array System.FilePath := #[]
   notRun : Option NotRunReason := none
   timedOut : Bool := false
+  /-- Named cases excluded by the target before proof generation. -/
+  skippedComponents : Array String := #[]
 
 private def expectedText : ExpectedResult → String
   | .valid => "valid"
@@ -211,13 +213,15 @@ def CheckResult.toJson (result : CheckResult) : Json :=
     match row.job.component with
     | some name => obj.setObjVal! "component" (.str name)
     | none => obj
-  Json.mkObj [
+  let record := Json.mkObj [
     ("target", Json.mkObj [("name", .str result.target.name),
       ("plutus_version", .str result.target.plutusVersion),
       ("prepared_input", input.map (fun path => Json.str path.toString) |>.getD .null)]),
     ("check", checkJson result.check), ("status", .str result.status.label),
     ("reasons", Lean.toJson result.reasons), ("obligations", .arr obligations),
     ("evidence", Lean.toJson (result.evidence.map (·.toString)))]
+  if result.skippedComponents.isEmpty then record
+  else record.setObjVal! "skipped_components" (Lean.toJson result.skippedComponents)
 
 /-- Assess one selected combination without interpreting descriptive prose. -/
 def assessOne (target : TargetDescription) (context : CheckContext)
@@ -241,7 +245,8 @@ def assessOne (target : TargetDescription) (context : CheckContext)
       let observed := row.observed.map observedText |>.getD "missing"
       reasons := reasons.push
         s!"{row.job.name}: expected {expectedText row.job.expected}, observed {observed}"
-  return { target, check := context, status, reasons, obligations, notRun }
+  return { target, check := context, status, reasons, obligations, notRun,
+           skippedComponents := plan.skippedComponents }
 
 def failure (target : TargetDescription) (context : CheckContext) (message : String) : CheckResult :=
   { target, check := context, status := .inconclusive, reasons := #[message], obligations := #[] }

@@ -41,7 +41,7 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 | `models` | `ModelUse.id` selects a model; `limitations` records that pairing's reviewed scope |
 | `statement` | Checked Lean declaration name and arguments before the context builder |
 | `applicability` | Optional supporting goal with the same argument convention |
-| `components` | Optional named property and applicability goal pairs for the selected model |
+| `components` | Named property goals with optional applicability, context specialization and a target-specific exclusion |
 | `fuel` | Positive CEK-step bound used in `{fuel}` argument placeholders |
 | `proofTactic` | Optional tactic identifier for the unfolded obligation. Defaults to `blaster`. UP-000 can prove existence by native reduction and record the checked candidate index. |
 | `theoremPrefix`, `theoremSuffix` | Generated obligation names; suffix defaults to the context-builder name |
@@ -50,8 +50,9 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 
 The generator applies each goal to the selected context builder as its final
 argument. By default it emits the primary goal and optional applicability goal.
-When `components` supplies named pairs, each property job links to its own
-applicability job by module and name. All jobs expect Valid. A proved-unreachable
+Each paired component links to its own applicability job by module and name.
+A component without a support goal uses a separate checks module. All modules
+share the pairing deadline. A target-excluded component appears as SKIPPED. All jobs expect Valid. A proved-unreachable
 optional branch has status NOT APPLICABLE. A skip emits no proof modules or
 observations and establishes no passing property.
 

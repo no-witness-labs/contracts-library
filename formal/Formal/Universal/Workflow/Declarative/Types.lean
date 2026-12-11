@@ -12,12 +12,16 @@ structure Goal where
   definition : Lean.Name
   arguments : Array String
 
-/-- A named part of a property and the witness required to exercise it on this model. -/
+/-- A named property obligation, optionally linked to an applicability witness. -/
 structure Component where
   name : String
   statement : Goal
-  applicability : Goal
+  applicability : Option Goal := none
   optionalBranch : Bool := false
+  /-- Apply the model's context function to this argument for the component's jobs. -/
+  contextArgument : Option String := none
+  /-- Record an excluded component without generating a proof obligation for it. -/
+  skipReason : TargetDescription → Option String := fun _ => none
 
 /-- One enabled model and the reviewed limitations of this property/model pairing. -/
 structure ModelUse where

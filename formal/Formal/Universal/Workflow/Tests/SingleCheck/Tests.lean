@@ -235,6 +235,47 @@ private def componentAssessmentChecks (target : TargetDescription) : IO Unit := 
        result.obligations.back?.any fun row => !row.inapplicable)
   IO.println "Independent baseline and branch assessment checks passed."
 
+/-- Each purpose has its own module and a complete counterexample refutes the conjunction. -/
+private def independentPurposeChecks (target : TargetDescription) : IO Unit := do
+  let context ← fixtureContext
+  let purpose := fun name => { fixtureJob context name with
+    moduleName := "Generated.Checks_" ++ name, component := some name }
+  let mint := purpose "mint"
+  let vote := purpose "vote"
+  let jobs := #[mint, vote]
+  let source : CheckJob → GeneratedModule := fun job =>
+    ⟨job.moduleName, s!"theorem {job.name} : True := by trivial\n"⟩
+  let plan := { fixturePlan context target with
+    jobs, modules := jobs.map source, skippedComponents := #["spend"] }
+  let assess := fun run => Assessor.assessOne target context plan run
+  let both := execution context #[observation mint .valid, observation vote .valid]
+  ensure "a complete verdict on every eligible purpose passes" ((assess both).status == .pass)
+  let missing := execution context #[observation mint .valid]
+  ensure "one passing purpose cannot cover a missing purpose" ((assess missing).status == .inconclusive)
+  let mislabelled := execution context #[observation { mint with component := some "vote" } .valid,
+                                         observation vote .valid]
+  ensure "a result attributed to the wrong purpose cannot pass" ((assess mislabelled).status == .inconclusive)
+  let overlap := { plan with skippedComponents := #["vote"] }
+  ensure "a declared purpose cannot also contribute an obligation"
+    ((context.validatePlan target overlap).isOk == false)
+
+  let path := fun (job : CheckJob) => System.FilePath.mk (job.moduleName ++ ".lean")
+  let diagnostic := fun (job : CheckJob) (message severity : String) => (Json.mkObj [
+    ("fileName", toJson (path job).toString), ("data", toJson message), ("severity", toJson severity),
+    ("pos", Json.mkObj [("line", toJson 1), ("column", toJson 0)])]).compress
+  let (first, _) := Executor.Diagnostics.observe (source mint) (path mint) #[mint] {
+    state := .finished, exitCode := some 1, stdout := diagnostic mint "❌ Falsified" "error" }
+  let (second, problems) := Executor.Diagnostics.observe (source vote) (path vote) #[vote] {
+    state := .timedOut, stdout := diagnostic vote "✅ Valid" "information" }
+  let stopped := { execution context (first ++ second) with state := .timedOut, problems }
+  let failed := { assess stopped with timedOut := true }
+  let check : App.CheckRun := { id := ⟨"fixture", 1, "TxM-fixture"⟩, result := some failed }
+  ensure "a completed falsification survives a later timeout and a declared-purpose skip"
+    (failed.status == .fail && check.displayStatus == "FAIL" &&
+     check.componentVerdicts == #[("mint", "FAIL"), ("vote", "UNRESOLVED"), ("spend", "SKIPPED")] &&
+     failed.obligations.map (·.evidenceComplete) == #[true, false] &&
+     (failed.toJson.getObjValAs? (Array String) "skipped_components").toOption == some #["spend"])
+
 private def mockCheck (context : CheckContext) (mode := "valid") : ConfiguredCheck := {
   context
   generate := fun target modulePrefix =>
@@ -496,6 +537,7 @@ def runUnit : IO Unit := do
   let input ← prepared "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json" "vault.vault"
   assessmentChecks input.target
   componentAssessmentChecks input.target
+  independentPurposeChecks input.target
   coordinatorChecks input.sourceText
 
 def run : IO Unit := do

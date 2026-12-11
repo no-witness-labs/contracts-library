@@ -76,11 +76,12 @@ def CheckRun.modelTitle? (check : CheckRun) : Option String := do
 /-- The assessor has already qualified each property component with its own support. -/
 def CheckRun.componentVerdicts (check : CheckRun) : Array (String × String) := Id.run do
   let some result := check.result | return #[]
-  return result.obligations.filterMap fun row => do
+  let executed := result.obligations.filterMap fun row => do
     guard (row.job.role == .property)
     let name ← row.job.component
     let label := if row.status == .inconclusive && !row.inapplicable then "UNRESOLVED" else row.label
     return (name, label)
+  return executed ++ result.skippedComponents.map (fun name => (name, "SKIPPED"))
 
 def CheckRun.toJson (check : CheckRun) : Json := Json.mkObj [
   ("property", Json.mkObj [("id", .str check.id.propertyId),
@@ -142,7 +143,8 @@ private def padLeft (text : String) (width : Nat) : String :=
 
 private def modelDetails (validator : ValidatorRun) : Array String × Array String := Id.run do
   if validator.preparationError.isSome then return (#[], #[])
-  let executed := validator.checks.filter (fun c => c.result.any (fun r => !r.obligations.isEmpty))
+  let executed := validator.checks.filter (fun c => c.result.any (fun r =>
+    !r.obligations.isEmpty || !r.skippedComponents.isEmpty))
   let key := fun (c : CheckRun) => (c.id.propertyId, c.id.definitionVersion)
   let mut mixed := #[]
   let mut components := #[]

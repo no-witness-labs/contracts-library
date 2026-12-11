@@ -69,9 +69,15 @@ structure GenerationPlan where
   status : GenerationStatus := .ready
   propertyDefinition : Option PropertyDefinition := none
   bindingsRequired : Bool := false
+  /-- Named components excluded for this target before execution. -/
+  skippedComponents : Array String := #[]
 
 /-- Validate retained identities without using descriptions to choose executable code. -/
 def GenerationPlan.validateBindings (plan : GenerationPlan) : Except String Unit := do
+  for component in plan.skippedComponents do
+    if component.trim.isEmpty || (plan.skippedComponents.filter (· == component)).size != 1 ||
+        plan.jobs.any (·.component == some component) then
+      throw s!"invalid skipped component: {component}"
   for job in plan.jobs do
     if job.optionalBranch && (job.role != .property || job.component.isNone ||
         job.applicability.isNone || job.expected != .valid) then
@@ -82,12 +88,16 @@ def GenerationPlan.validateBindings (plan : GenerationPlan) : Except String Unit
         other.binding == job.binding && other.component == some component
       let properties := siblings.filter (·.role == .property)
       let supports := siblings.filter (·.role == .applicability)
-      let ([main], [support]) := (properties.toList, supports.toList)
-        | throw s!"component {component} requires one property and one applicability obligation"
-      unless !component.trim.isEmpty &&
-          main.applicability == some { moduleName := support.moduleName, name := support.name } &&
-          support.expected == .valid && support.applicability.isNone do
-        throw s!"invalid component or applicability link for {job.name}"
+      let [main] := properties.toList
+        | throw s!"component {component} requires one property obligation"
+      unless !component.trim.isEmpty do throw s!"empty component for {job.name}"
+      match main.applicability, supports.toList with
+      | none, [] => pure ()
+      | some link, [support] =>
+        unless link == { moduleName := support.moduleName, name := support.name } &&
+            support.expected == .valid && support.applicability.isNone do
+          throw s!"invalid component or applicability link for {job.name}"
+      | _, _ => throw s!"invalid component or applicability link for {job.name}"
     match job.binding with
     | none =>
       if plan.bindingsRequired then throw s!"missing model binding for {job.name}"

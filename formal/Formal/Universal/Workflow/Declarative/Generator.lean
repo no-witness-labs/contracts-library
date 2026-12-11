@@ -56,19 +56,10 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
   let suffix := run.theoremSuffix model
   unless identifier suffix do
     throw ⟨.invalidPlan, "invalid property theorem suffix"⟩
-  let types ← Preparation.Program.support target modulePrefix model.runnable.bindTargetHash
-    |>.mapError fun message => ⟨.invalidPlan, message⟩
-  let hashArgument := if model.runnable.bindTargetHash then " targetScriptHash" else ""
-  let tx := String.intercalate "\n" [
-    "-- Generated from the selected native model; no model-specific emitter.",
-    s!"import {model.moduleName}", s!"import {modulePrefix}.Types", "",
-    s!"namespace {modulePrefix}",
-    s!"abbrev {context} := {model.runnable.context}{hashArgument}",
-    s!"end {modulePrefix}", ""]
   let name := s!"{run.theoremPrefix}_{suffix}"
-  let moduleName := s!"{modulePrefix}.Checks"
+  let defaultModule := s!"{modulePrefix}.Checks"
   let scope := run.scope ++ " Model: " ++ model.runnable.metadata.description
-  let pair (name : String) (component : Option String) (optionalBranch : Bool)
+  let pair (moduleName name context : String) (component : Option String) (optionalBranch : Bool)
       (statement : Goal) (support : Option Goal) : Array (CheckJob × Lean.Name) := Id.run do
     let main : CheckJob := {
       propertyId, name, moduleName, statement := renderGoal statement run context
@@ -81,31 +72,52 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
       expected := .valid, scope, role := .applicability, txModelId := some modelId, component }
     return jobs.push (witness, goal.definition)
   let components := run.components model
-  let goals ← if components.isEmpty then
-      pure (pair name none false run.statement run.applicability)
-    else do
-      let mut goals := #[]
-      for part in components do
-        unless identifier part.name do throw ⟨.invalidPlan, "invalid property component name"⟩
-        goals := goals ++ pair (name ++ "_" ++ part.name) (some part.name) part.optionalBranch
-          part.statement (some part.applicability)
-      let names := goals.toList.map (fun (job, _) => job.name)
-      unless names.eraseDups.length == names.length do
-        throw ⟨.invalidPlan, "duplicate generated component theorem name"⟩
-      pure goals
+  let mut goals := #[]
+  let mut skippedComponents := #[]
+  let mut notes := #[scope]
+  if components.isEmpty then
+    goals := pair defaultModule name context none false run.statement run.applicability
+  else
+    let names := components.toList.map (·.name)
+    unless names.all identifier && names.eraseDups.length == names.length do
+      throw ⟨.invalidPlan, "invalid or duplicate component name"⟩
+    for part in components do
+      if let some reason := part.skipReason target then
+        skippedComponents := skippedComponents.push part.name
+        notes := notes.push reason
+      else
+        let ctx := part.contextArgument.map (fun arg => s!"({context} {arg})") |>.getD context
+        let group := if part.applicability.isNone then s!"{defaultModule}_{part.name}" else defaultModule
+        goals := goals ++ pair group (name ++ "_" ++ part.name) ctx (some part.name) part.optionalBranch
+          part.statement part.applicability
+  if goals.isEmpty then
+    return { targetName := target.name, modules := #[], jobs := #[], notes, skippedComponents }
+  let names := goals.toList.map (fun (job, _) => job.name)
+  unless names.eraseDups.length == names.length do
+    throw ⟨.invalidPlan, "duplicate generated theorem name"⟩
+  let types ← Preparation.Program.support target modulePrefix model.runnable.bindTargetHash
+    |>.mapError fun message => ⟨.invalidPlan, message⟩
+  let hashArgument := if model.runnable.bindTargetHash then " targetScriptHash" else ""
+  let tx := String.intercalate "\n" [
+    "-- Generated from the selected native model; no model-specific emitter.",
+    s!"import {model.moduleName}", s!"import {modulePrefix}.Types", "",
+    s!"namespace {modulePrefix}",
+    s!"abbrev {context} := {model.runnable.context}{hashArgument}",
+    s!"end {modulePrefix}", ""]
+  let mut modules := #[types, ⟨s!"{modulePrefix}.Tx", tx⟩]
   let jobs := goals.map Prod.fst
-  let declarations := goals.map fun (job, definition) =>
-    s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {run.proofTactic}\n"
-  let checks := String.intercalate "\n" [
-    "-- Generated from property-owned Run.lean and the selected native model.",
-    "import Blaster", "import Formal.Universal.Support.Execution",
-    s!"import {property.definitionModule}", s!"import {property.runModule}", s!"import {modulePrefix}.Types",
-    s!"import {modulePrefix}.Tx", "", "set_option Elab.async false", "",
-    s!"namespace {modulePrefix}", "open CardanoLedgerApi.V3 (validScriptContext)", "",
-    String.intercalate "\n" declarations.toList, s!"end {modulePrefix}", ""]
-  return {
-    targetName := target.name
-    modules := #[types, ⟨s!"{modulePrefix}.Tx", tx⟩, ⟨moduleName, checks⟩]
-    jobs, notes := #[scope] }
+  let groups := (jobs.toList.map (·.moduleName)).eraseDups
+  for group in groups do
+    let declarations := (goals.filter (fun (job, _) => job.moduleName == group)).map fun (job, definition) =>
+      s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {run.proofTactic}\n"
+    let checks := String.intercalate "\n" [
+      "-- Generated from property-owned Run.lean and the selected native model.",
+      "import Blaster", "import Formal.Universal.Support.Execution",
+      s!"import {property.definitionModule}", s!"import {property.runModule}", s!"import {modulePrefix}.Types",
+      s!"import {modulePrefix}.Tx", "", "set_option Elab.async false", "",
+      s!"namespace {modulePrefix}", "open CardanoLedgerApi.V3 (validScriptContext)", "",
+      String.intercalate "\n" declarations.toList, s!"end {modulePrefix}", ""]
+    modules := modules.push ⟨group, checks⟩
+  return { targetName := target.name, modules, jobs, notes, skippedComponents }
 
 end Formal.Universal.Workflow.Declarative

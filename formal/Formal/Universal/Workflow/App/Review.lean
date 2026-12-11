@@ -73,7 +73,9 @@ def write (run : RunRecord) : IO Unit := do
       else
         lines := lines ++ #["No generated Lean is retained for this attempt.", ""]
       if let some result := check.result then
-        lines := lines ++ #[s!"Recorded verdict: **{result.status.label}**.", ""]
+        let label := if !result.skippedComponents.isEmpty && check.notRunReason.isSome then
+          check.displayStatus else result.status.label
+        lines := lines ++ #[s!"Recorded verdict: **{label}**.", ""]
         let components := check.componentVerdicts
         if !components.isEmpty then
           lines := lines ++ #["| Component | Verdict |", "| --- | --- |"]

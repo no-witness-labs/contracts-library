@@ -21,7 +21,7 @@ private def policyChecks (model : Model) : Array Component := Id.run do
         #[order, allowed, flag, "validScriptContext", "(accepts {fuel})", "(rejects {fuel})"]⟩
       applicability := if flag == "true" then
         withCandidate ``OrderPolicy.applicability ``OrderPolicy.applicabilityWithCandidate args
-        else ⟨``OrderPolicy.applicability, args⟩
+        else some ⟨``OrderPolicy.applicability, args⟩
       optionalBranch := true : Component }
   return #[
     { name := "baseline"
