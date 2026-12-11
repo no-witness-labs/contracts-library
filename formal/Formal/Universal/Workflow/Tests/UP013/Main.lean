@@ -1,4 +1,5 @@
 import Formal.Universal.Workflow.App.Run
+import Formal.Universal.Workflow.Tests.VacuityControl
 import Formal.Universal.Workflow.Tests.UP013.ApplicabilityControl
 import Formal.Universal.Workflow.Tests.UP013.NegativeControl
 
@@ -6,14 +7,14 @@ namespace Formal.Universal.Workflow.Tests.UP013
 
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Tests.Support
 
-private def runApp (blueprint selector : String) (timeoutMs := 300000) : IO App.RunRecord := do
+private def runApp (blueprint selector : String) (selection : Array CheckId) : IO App.RunRecord := do
   let catalogue ← Fixture.catalogue
   let leanPath := (← IO.getEnv "LEAN_PATH").getD ""
   check "UP013 app scenarios receive a prepared Lean search path" (!leanPath.trim.isEmpty)
-  check "native UP013 catalogue supplies exactly the requested Claim and Cancel combinations"
+  check "native UP013 catalogue supplies the two vesting families and shared spending family"
     (catalogue.checks == Fixture.selection)
-  let run ← App.Run.runWith catalogue.checks (fun id => pure (catalogue.loadCheck id))
-    { path := blueprint, validators := #[selector], timeoutMs }
+  let run ← App.Run.runWith selection (fun id => pure (catalogue.loadCheck id))
+    { path := blueprint, validators := #[selector], timeoutMs := 300000 }
     { executorOptions := { leanPath }, outputRoot := "output" }
   IO.print run.text
   check "UP013 app completes without orchestration errors" (run.finished && run.exitCode == 0)
@@ -21,9 +22,9 @@ private def runApp (blueprint selector : String) (timeoutMs := 300000) : IO App.
     ((← IO.ofExcept (Json.parse (← IO.FS.readFile (run.directory / "run.json")))) == run.toJson)
   check "UP013 app retains the exact shared input snapshot"
     ((← IO.FS.readFile (run.directory / "input.json")) == (← IO.FS.readFile blueprint))
-  check "UP013 app retains one validator and both selected combinations"
+  check "UP013 app retains the requested target and combinations"
     (run.validators.size == 1 && run.validators[0]!.name == selector &&
-     run.validators[0]!.checks.map (·.id) == Fixture.selection)
+     run.validators[0]!.checks.map (·.id) == selection)
   return run
 
 private def resultDirectory (result : Assessor.CheckResult) : IO System.FilePath := do
@@ -36,11 +37,11 @@ private def resultDirectory (result : Assessor.CheckResult) : IO System.FilePath
     check "UP013 assessment evidence exists" (← reference.pathExists)
   return directory
 
-private def passing : IO System.FilePath := do
-  startCase "UP013: native Claim and Cancel unbounded-range rejection"
+private def passing (blueprint : String) : IO System.FilePath := do
+  startCase s!"UP013: Claim and Cancel unbounded-range rejection: {blueprint}"
     "two PASS checks; Valid property and applicability obligations for each model"
     "Catalogue.loadCheck -> App.Run.runWith -> Engine.verifyOne" 300000
-  let run ← runApp Fixture.blueprint Fixture.selector
+  let run ← runApp blueprint Fixture.selector Fixture.vesting
   let catalogue ← Fixture.catalogue
   let mut directories : Array System.FilePath := #[]
   let mut generated : Array System.FilePath := #[]
@@ -81,7 +82,7 @@ private def passing : IO System.FilePath := do
           row.job.role == .applicability && row.job.applicability.isNone &&
           row.job.statement == s!"Formal.Universal.Properties.UP013.applicability validScriptContext (accepts 1000000) {context}")
     check "UP013 check retains the exact captured input"
-      ((← IO.FS.readFile (directory / "input.json")) == (← IO.FS.readFile Fixture.blueprint))
+      ((← IO.FS.readFile (directory / "input.json")) == (← IO.FS.readFile blueprint))
     let manifest ← IO.ofExcept (Json.parse (← IO.FS.readFile (directory / "execution.json")))
     let jobs ← IO.ofExcept do (← manifest.getObjVal? "jobs").getArr?
     check "UP013 execution retains its exact native definition and obligation binding"
@@ -132,20 +133,20 @@ private def passing : IO System.FilePath := do
       ((← IO.FS.readFile snapshot) == (← IO.FS.readFile (name.replace "." "/" ++ ".lean")))
   return run.directory
 
-private def notRun (blueprint selector : String) (reason : Assessor.NotRunReason) :
+private def unsupported (blueprint selector : String) :
     IO System.FilePath := do
-  startCase s!"UP013: {reason.label} target"
-    "two SKIPPED checks; no obligations, generated modules, or solver execution"
-    "Catalogue.loadCheck -> App.Run.runWith -> admission or property skip" 300000
-  let run ← runApp blueprint selector
+  startCase "UP013: mint-only target"
+    "three SKIPPED checks; no obligations, generated modules, or solver execution"
+    "Catalogue.loadCheck -> App.Run.runWith -> model admission" 300000
+  let run ← runApp blueprint selector Fixture.selection
   let catalogue ← Fixture.catalogue
   for selected in run.validators[0]!.checks do
     let some result := selected.result | throw (IO.userError "UP013: missing skipped result")
     let configured ← IO.ofExcept (catalogue.loadCheck selected.id)
     let directory ← resultDirectory result
     check "UP013 non-execution retains the exact reason without a passing observation"
-      (result.status == .inconclusive && result.notRun == some reason &&
-       selected.notRunReason == some reason && selected.displayStatus == "SKIPPED" &&
+      (result.status == .inconclusive && result.notRun == some .unsupported &&
+       selected.notRunReason == some .unsupported && selected.displayStatus == "SKIPPED" &&
        result.obligations.isEmpty && !result.reasons.isEmpty && !result.timedOut)
     check "UP013 non-execution retains the selected official property and model binding"
       (result.check.propertyDefinition == configured.context.propertyDefinition &&
@@ -162,20 +163,23 @@ private def notRun (blueprint selector : String) (reason : Assessor.NotRunReason
 def run : IO Unit := do
   ApplicabilityControl.unit
   NegativeControl.unit
-  let passed ← passing
-  let unsupported ← notRun "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json" "vault.vault" .unsupported
-  let skipped ← notRun "Formal/Universal/Workflow/Tests/Profiles/Inputs/linear-vesting-aiken-1.1.21.json"
-    Fixture.selector .notApplicable
-  check "UP013 passing, unsupported, and artifact-skip runs retain separate evidence"
-    ([passed, unsupported, skipped].eraseDups.length == 3)
+  let reference ← passing Fixture.blueprint
+  let panel ← passing "Formal/Universal/Workflow/Tests/Projects/linear-vesting/plutus.json"
+  let skipped ← unsupported "Formal/Universal/Workflow/Tests/Unit/Input/Fixtures/blueprint.json" "other.beta"
+  check "UP013 reference, frozen panel and unsupported target have separate run evidence"
+    ([reference, panel, skipped].eraseDups.length == 3)
   NegativeControl.run
   IO.println "UP013 whole-workflow checks passed."
 
 end Formal.Universal.Workflow.Tests.UP013
 
 def main (args : List String) : IO Unit := do
-  if args == ["--unit"] then
+  match args with
+  | [] => Formal.Universal.Workflow.Tests.UP013.run
+  | ["--unit"] =>
     Formal.Universal.Workflow.Tests.UP013.ApplicabilityControl.unit
     Formal.Universal.Workflow.Tests.UP013.NegativeControl.unit
-  else if args.isEmpty then Formal.Universal.Workflow.Tests.UP013.run
-  else throw (IO.userError "Usage: workflow_up013_tests [--unit]")
+  | ["--check-shared-vacuity", dir] =>
+    Formal.Universal.Workflow.Tests.VacuityControl.checkRun "UP-013"
+      Formal.Universal.Workflow.Tests.UP013.Fixture.property dir
+  | _ => throw (IO.userError "Usage: workflow_up013_tests [--unit|--check-shared-vacuity RUN_DIR]")

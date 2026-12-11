@@ -7,33 +7,24 @@
     "category": "universal"
   },
   "explanation": {
-    "summary": "Check that the reference linear-vesting program explicitly rejects valid Claim and Cancel contexts after replacing an accepted baseline's validity range with (-infinity, +infinity).",
-    "claim": "For each selected Claim or Cancel model, if the original context satisfies validScriptContext and is accepted within 1,000,000 CEK steps, and replacing only its validity range with rangeAlways preserves validScriptContext, the changed context is explicitly rejected within the same bound. Separate applicability obligations require a witness to these three premises for each action. Explicit rejection means an error or a non-unit halt; fuel exhaustion does not count.",
-    "purpose": "Preserve the original fully unbounded-range rejection and applicability checks for the pinned, time-sensitive vesting action scenarios through the native property workflow."
+    "summary": "Check explicit rejection after replacing an accepted spending transaction’s validity range with the fully unbounded interval.",
+    "claim": "For every model-valid original accepted within 1,000,000 CEK steps, if replacing its entire validity range with rangeAlways preserves model validity, the changed context must explicitly reject within the same bound. A separate existential requires a witness to all three premises.",
+    "purpose": "Compare the effect of the same validity-range change in time-sensitive vesting actions and in a shared spending family."
   },
   "scope": {
     "relevance_conditions": [
-      "Relevant to the time-sensitive Claim and Cancel actions of the reference linear-vesting compiled artifact.",
-      "Rejecting a fully unbounded validity range is not a universal requirement for all validators. This binding does not infer whether another validator requires a finite lower bound."
+      "The check tests one range policy. Its suitability for an action depends on the action specification."
     ],
     "preconditions": [
-      "The target is the exact reference compiled artifact in Formal.Universal.TxModels.Artifacts.LinearVesting.referenceCompiledCode and is an unparameterized Plutus V3 spending program.",
-      "The original modeled context satisfies validScriptContext.",
-      "The supplied program accepts the original context within 1,000,000 CEK steps.",
-      "The context with its validity range replaced by rangeAlways still satisfies validScriptContext."
+      "The target is an unparameterized Plutus V3 spending program. TxM-007 and TxM-008 admit the two pinned vesting programs. TxM-016 binds the script input to the hash of the supplied target.",
+      "The original is model-valid and is accepted. Its changed context must also be model-valid."
     ],
     "limitations": [
-      "The shared TxM-007 and TxM-008 models admit two compiler artifacts. UP-013 restricts this binding to the original reference artifact and skips the second artifact without generating proof obligations.",
-      "Claim has two inputs and two outputs; Cancel has two inputs and one output. Both use one signer, one vested asset under fixed policyA, and key credentials in the vesting datum. Reference inputs, minting, and withdrawals are absent.",
-      "The baseline range has a finite lower bound and no upper bound. The only mutation replaces the entire validity range with rangeAlways, the fully unbounded interval (-infinity, +infinity). The property does not quantify over every range with a missing lower bound.",
-      "The primary statement retains exactly the original three premises: baseline validity, baseline acceptance, and changed-context validity. Applicability separately requires those premises to have a witness for each action. No extra premise requires the mutation to change the original range.",
-      "The script credential p.script remains symbolic and is not constrained to the supplied program's hash.",
-      "These checks establish statements within the fixed models and pinned program. They do not establish arbitrary transaction coverage, full ledger reachability, deployment exposure, or general validator safety.",
-      "The check adds no requirement that every output contain at least 1 ADA and does not print a transaction witness.",
-      "Both acceptance and explicit rejection use 1,000,000 CEK steps. Rejection requires an error or a non-unit halt; fuel exhaustion does not count. This bound is not a ledger CPU or memory budget.",
-      "A primary rejection result needs the separate applicability result to exclude vacuity under the selected model. A timeout or solver error leaves the affected obligation unresolved.",
-      "Successful generated Blaster checks retain the blasterProven SMT trust assumption. This metadata records the property definition and does not assert a target-specific proof result.",
-      "Broader range coverage and property meaning in issue #34, and broader workflow integration and follow-up work in issue #96, remain open."
+      "TxM-007 and TxM-008 fix the Claim and Cancel geometries, one signer and one vested asset. Their script credential is a symbolic input.",
+      "TxM-016 has one script input, an optional ADA input, one optional asset, independent signers and one or two balanced outputs. A result is scoped to that family.",
+      "All three constructors provide a finite lower bound and no upper bound. The mutation sets the whole range to (-infinity, +infinity) with the registered encoding. Other fields remain fixed.",
+      "Explicit rejection requires an error or a non-unit halt within the CEK allowance. An exhausted evaluation or solver timeout does not prove rejection. Separate applicability evidence is required.",
+      "Compiled-model validity and the CEK bound do not establish ledger inclusion, deployed applicability or a protocol requirement to use a time bound."
     ]
   },
   "formalization": {
@@ -46,7 +37,7 @@
       "target": "formal/Formal/Universal/Properties/UP013/Definition.lean"
     },
     {
-      "label": "Property-owned model selection and reference-artifact restriction",
+      "label": "Property-owned model selection and admission",
       "target": "formal/Formal/Universal/Properties/UP013/Run.lean"
     },
     {

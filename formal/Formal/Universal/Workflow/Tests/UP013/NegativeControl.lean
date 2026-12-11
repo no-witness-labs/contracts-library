@@ -48,7 +48,7 @@ def plan (original : GenerationPlan) (target : TargetDescription) : Except Strin
 private def prepared : IO (Array (GenerationPlan × GenerationPlan)) := do
   let catalogue ← Fixture.catalogue
   let input ← Fixture.input
-  Fixture.selection.mapM fun id => do
+  Fixture.vesting.mapM fun id => do
     let configured ← IO.ofExcept (catalogue.loadCheck id)
     let original ← IO.ofExcept ((Generator.generateOne configured input.target "Generated").mapError toString)
     return (original, ← IO.ofExcept (plan original input.target))

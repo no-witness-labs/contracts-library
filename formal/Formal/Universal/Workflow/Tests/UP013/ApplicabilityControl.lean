@@ -32,6 +32,17 @@ def unit : IO Unit := do
     check "controlled Valid main and Valid applicability qualify as PASS"
       (qualified.status == .pass && qualified.problems.isEmpty && qualified.rows.size == 2 &&
        qualified.rows.all fun row => row.status == .pass && row.observed == some .valid)
+    if id == Fixture.shared then
+      let interrupted := Assessor.assessPlan plan { baseline with
+        state := .timedOut
+        jobs := #[{ job := support, observed := .valid, evidenceComplete := true },
+                  { job := main, issues := #["execution time budget exhausted"] }] }
+      let #[claimRow, supportRow] := interrupted.rows
+        | throw (IO.userError "expected two assessed shared jobs")
+      check "a timed-out shared claim retains the earlier completed applicability observation"
+        (interrupted.status == .inconclusive && claimRow.status == .inconclusive &&
+         !claimRow.evidenceComplete && supportRow.status == .pass &&
+         supportRow.observed == some .valid && supportRow.evidenceComplete)
     for observed in #[some Executor.ObservedResult.falsified, some .inconclusive, none] do
       let jobs := match observed with
         | some value => baseline.jobs.map fun row =>
