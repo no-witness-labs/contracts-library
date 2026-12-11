@@ -289,4 +289,5 @@ def main (args : List String) : IO Unit := do
   | [] | ["--unit"] => Formal.Universal.Properties.UP015.Tests.unit
   | ["--negative-control"] => Formal.Universal.Properties.UP015.Tests.negativeControl
   | ["--baseline-policy-control"] => Formal.Universal.Properties.UP015.Tests.BaselinePolicyControl.run
-  | _ => throw (IO.userError "Usage: UP015/Tests.lean --unit|--negative-control|--baseline-policy-control")
+  | ["--reorder-policy-controls"] => Formal.Universal.Properties.UP015.Tests.BaselinePolicyControl.runReorderControls
+  | _ => throw (IO.userError "Usage: UP015/Tests.lean --unit|--negative-control|--baseline-policy-control|--reorder-policy-controls")

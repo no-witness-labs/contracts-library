@@ -63,6 +63,23 @@ Run `plutus-upv run` from the built [receipt and quorum project](../../Workflow/
 printed review. The applicability witnesses for Indexed and Unordered reach opposite
 reorder branches.
 
+### Replay the counterexamples
+
+The test-only vault policy requires the 2 ADA payment to its named recipient first.
+The test-only Rotate policy requires the script successor first. The frozen programs
+accept the distinct, model-valid reversals of these spends. Each reversal therefore
+falsifies the forbidden-reversal requirement under the imposed policy.
+The receipt controls also exercise an Indexed spend that rejects a reversal and an
+Unordered spend whose accepted baseline violates an imposed primary-first rule.
+
+From `formal/`, run:
+
+```sh
+lake build +Formal.Universal.Properties.UP015.Tests
+lake env lean --run Formal/Universal/Properties/UP015/Tests.lean --reorder-policy-controls
+lake env lean --run Formal/Universal/Properties/UP015/Tests.lean --baseline-policy-control
+```
+
 ## Version 1 checked unconditional reversal preservation
 
 Version 1 required every model-valid reversal of an accepted valid transaction to
