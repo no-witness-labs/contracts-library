@@ -58,17 +58,20 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
     throw ⟨.invalidPlan, "invalid property theorem suffix"⟩
   let name := s!"{run.theoremPrefix}_{suffix}"
   let defaultModule := s!"{modulePrefix}.Checks"
+  let appliesModule := s!"{modulePrefix}.Applicability"
+  let applicabilityFirst := run.applicabilityFirst model
   let scope := run.scope ++ " Model: " ++ model.runnable.metadata.description
   let pair (moduleName name context : String) (component : Option String) (optionalBranch : Bool)
       (statement : Goal) (support : Option Goal) : Array (CheckJob × Lean.Name) := Id.run do
+    let supportModule := if applicabilityFirst then appliesModule else moduleName
     let main : CheckJob := {
       propertyId, name, moduleName, statement := renderGoal statement run context
       expected := .valid, scope, txModelId := some modelId, component, optionalBranch
-      applicability := support.map fun _ => { moduleName, name := name ++ "_applies" } }
+      applicability := support.map fun _ => { moduleName := supportModule, name := name ++ "_applies" } }
     let jobs := #[(main, statement.definition)]
     let some goal := support | return jobs
     let witness : CheckJob := {
-      propertyId, name := name ++ "_applies", moduleName, statement := renderGoal goal run context
+      propertyId, name := name ++ "_applies", moduleName := supportModule, statement := renderGoal goal run context
       expected := .valid, scope, role := .applicability, txModelId := some modelId, component }
     return jobs.push (witness, goal.definition)
   let components := run.components model
@@ -107,7 +110,8 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
   let mut modules := #[types, ⟨s!"{modulePrefix}.Tx", tx⟩]
   let jobs := goals.map Prod.fst
   let groups := (jobs.toList.map (·.moduleName)).eraseDups
-  for group in groups do
+  let (supports, claims) := groups.partition (· == appliesModule)
+  for group in supports ++ claims do
     let declarations := (goals.filter (fun (job, _) => job.moduleName == group)).map fun (job, definition) =>
       s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {run.proofTactic}\n"
     let checks := String.intercalate "\n" [

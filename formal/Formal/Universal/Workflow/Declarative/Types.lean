@@ -47,6 +47,8 @@ structure PropertyRun where
   /-- Preserve property-specific theorem names independently of the context alias. -/
   theoremSuffix : Model → String := fun model =>
     (model.runnable.context.toString.splitOn ".").getLast!
+  /-- Compile linked applicability in an earlier module under the same pairing deadline. -/
+  applicabilityFirst : Model → Bool := fun _ => false
 
 /-- Discovery reads the enabled IDs from the same list that owns their limitations. -/
 def PropertyRun.modelIds (run : PropertyRun) : Array String := run.models.map (·.id)

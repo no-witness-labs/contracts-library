@@ -41,8 +41,10 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 | `models` | `ModelUse.id` selects a model; `limitations` records that pairing's reviewed scope |
 | `statement` | Checked Lean declaration name and arguments before the context builder |
 | `applicability` | Optional supporting goal with the same argument convention |
+| `applicabilityFirst` | Optionally run linked applicability in a separate earlier module for a selected model. All generated modules share the pairing deadline. |
 | `components` | Named property goals with optional applicability, context specialization and a target-specific exclusion |
 | `fuel` | Positive CEK-step bound used in `{fuel}` argument placeholders |
+| `applicabilityFirst` | Optional model selection for compiling linked applicability in an earlier module. A completed support observation survives a later claim timeout. Both modules share the pairing deadline. |
 | `proofTactic` | Optional tactic identifier for the unfolded obligation. Defaults to `blaster`. UP-000 can prove existence by native reduction and record the checked candidate index. |
 | `theoremPrefix`, `theoremSuffix` | Generated obligation names; suffix defaults to the context-builder name |
 | `scope` | Shared explanation recorded with the generated jobs |

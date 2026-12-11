@@ -1,4 +1,4 @@
-import Blaster
+import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.Properties.UP012.Definition
 import Formal.Universal.TxModels.Definitions.TxM016
 
@@ -9,7 +9,7 @@ open CardanoLedgerApi.IsData.Class (toTerm)
 open PlutusCore.ByteString (ByteString)
 open PlutusCore.UPLC.CekMachine (State cekExecuteProgram)
 open PlutusCore.UPLC.Term (Program)
-open Formal.Universal.Support (signatoriesOf withSignatories rejectedWithin acceptance_excludes_rejection)
+open Formal.Universal.Support (noRawUnit trySolverCertificate signatoriesOf withSignatories rejectedWithin acceptance_excludes_rejection)
 open Formal.Universal.TxModels.TxM016 (Leaves candidates)
 
 private def key (n : Nat) : ByteString := ⟨String.mk (List.replicate 28 (Char.ofNat n))⟩
@@ -54,9 +54,6 @@ theorem premises_apply {A : Type} (valid : ScriptContext → Bool)
     applicability valid accepts context :=
   ⟨p, hv, ha, hs, hm⟩
 
-private def noRawUnit (program : Program) (fuel : Nat) : Prop :=
-  ∀ d : PlutusCore.Data.Data, cekExecuteProgram program [.Const (.Data d)] fuel ≠ .Halt (.VCon .Unit)
-
 private theorem vacuousClaim {A : Type} (program : Program) (fuel : Nat)
     (valid : ScriptContext → Bool) (rejects : ScriptContext → Prop) (ctx : A → ScriptContext)
     (h : noRawUnit program fuel) :
@@ -69,38 +66,15 @@ private theorem noApplicability {A : Type} (program : Program) (fuel : Nat)
   fun ⟨_, _, accepted, _⟩ => h _ accepted
 
 open Lean Elab Tactic Meta in
-/-- A target that cannot return unit on any serialised input has a vacuous claim
-    and no applicability witness. Keep the auxiliary proof's messages separate
-    from the observation on the equivalent goal. -/
 private def tryVacuity (isMain : Bool) : TacticM Bool := do
-  let before ← saveState
-  let messages := (← getThe Core.State).messages
-  modifyThe Core.State fun s => {s with messages := {}}
   let attempt ← if isMain then
     `(tactic| refine (iff_true_intro (vacuousClaim _ _ _ _ _ (by unfold noRawUnit; intro d; blaster))).2 ?_)
   else
     `(tactic| refine (iff_false_intro (noApplicability _ _ _ _ (by unfold noRawUnit; intro d; blaster))).2 ?_)
-  let checked ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-    evalTactic attempt
-    let [remaining] ← getUnsolvedGoals | throwError "incomplete nonacceptance proof"
-    unless ← isDefEq (← remaining.getType) (mkConst (if isMain then ``True else ``False)) do
-      throwError "incomplete nonacceptance proof"
-  let auxiliary := (← getThe Core.State).messages
-  let mut valid := false
-  let mut clean := !auxiliary.hasErrors
-  for m in auxiliary.toList do
-    let text ← m.data.toString
-    if m.severity == .information && text == "✅ Valid" then valid := true
-    else unless m.severity == .warning && text.startsWith "declaration uses 'blasterProven'" do clean := false
-  if !(checked && clean && valid) then
-    before.restore
-    return false
-  modifyThe Core.State fun s => {s with messages}
-  for m in auxiliary.toList do
-    if m.severity == .warning then logWarning m!"UP-012 auxiliary nonacceptance proof: {m.data}"
-    else logInfo m!"UP-012 auxiliary nonacceptance proof: {m.data}"
-  logInfo "UP-012 TxM-016 proved no serialized input can reach unit"
-  return true
+  let found ← trySolverCertificate attempt (if isMain then ``True else ``False)
+    "UP-012 auxiliary nonacceptance proof"
+  if found then logInfo "UP-012 TxM-016 proved no serialized input can reach unit"
+  return found
 
 open Lean Elab Tactic Meta in
 /-- A concrete refutation rewrites the original statement to an equivalent
