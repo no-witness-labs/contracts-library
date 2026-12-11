@@ -100,7 +100,7 @@ lake exe workflow_review_tests
 
 | Scenario | Coverage | Definition/model source |
 | --- | --- | --- |
-| [UP000](UP000/README.md) | Native app/engine Claim/Cancel acceptance, retained output, two skip paths, and synthetic always-error controls | Native UP-000, TxM-007/008, and the original UP012 fixture |
+| [UP000](UP000/README.md) | Target-bound spending existence, retained output and an always-error control | Native UP-000, TxM-016 and compiled spending fixtures |
 | [UP001](UP001/README.md) | Passing and failing vaults, invalid input, and timeout | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP001` and fixed demo inputs |
 | [UP004](UP004/README.md) | Native app/engine Claim/Cancel rejection, retained output, two skip paths, timeout handling, and synthetic always-accepting controls | Native UP-004, TxM-007/008, and the original UP012 fixture |
 | [UP007](UP007/README.md) | Native app/engine Claim staking-credential rejection with expected official FAIL, linked applicability, retained output, skip paths, and compiled stake-enforcing control PASS | Native UP-007, TxM-007, and the original UP012 fixture |

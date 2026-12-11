@@ -43,6 +43,7 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 | `applicability` | Optional supporting goal with the same argument convention |
 | `components` | Optional named property and applicability goal pairs for the selected model |
 | `fuel` | Positive CEK-step bound used in `{fuel}` argument placeholders |
+| `proofTactic` | Optional tactic identifier for the unfolded obligation. Defaults to `blaster`. UP-000 can prove existence by native reduction and record the checked candidate index. |
 | `theoremPrefix`, `theoremSuffix` | Generated obligation names; suffix defaults to the context-builder name |
 | `scope` | Shared explanation recorded with the generated jobs |
 | `skipReason` | Optional target/model exclusion after model admission |

@@ -8,29 +8,20 @@
   },
   "explanation": {
     "summary": "Check for a model-valid context accepted by the supplied program within 1,000,000 CEK steps.",
-    "claim": "For each selected transaction model, there exists a context satisfying validScriptContext that the supplied program accepts by returning unit within 1,000,000 CEK steps. Each existential statement includes its own validity and acceptance witness, so there is no separate applicability obligation.",
-    "purpose": "Check for bounded acceptance within each selected transaction family and record the result for that family."
+    "claim": "There exists a model-valid spending context in TxM-016 on which the supplied compiled validator returns unit within 1,000,000 CEK steps.",
+    "purpose": "Establish bounded acceptance for at least one spend of the supplied validator."
   },
   "scope": {
     "relevance_conditions": [
-      "The selected spending model must cover the transaction shape of interest.",
-      "The transaction families must represent the action scenarios being checked. The workflow does not discover or enumerate all actions from the blueprint."
+      "The spending scenario must be representable by the transaction model."
     ],
     "preconditions": [
-      "The supplied compiled program uses Plutus V3 and has no unapplied parameters.",
-      "TxM-007 and TxM-008 require the original reference linear-vesting artifact. TxM-010 and TxM-011 require one declared spending handler and datum/redeemer schemas compatible with the model."
+      "The supplied Plutus V3 program has a declared spending handler and no unapplied parameters. The own input uses the script hash computed from its compiled bytes."
     ],
     "limitations": [
-      "The shared TxM-007 and TxM-008 models admit two compiler artifacts. UP-000 restricts this binding to the original reference artifact and skips the second artifact without generating proof obligations.",
-      "Claim has two inputs and two outputs; Cancel has two inputs and one output. Both use one signer, one vested asset under fixed policyA, key credentials in the vesting datum, and a finite validity lower bound with no upper bound. Reference inputs, minting, and withdrawals are absent.",
-      "In the vesting models, the script credential p.script remains symbolic and is not constrained to the supplied program's hash.",
-      "TxM-010 and TxM-011 set the own input payment credential from the supplied program hash. Both model one signer, ADA only, an inline datum containing one key, and an empty constructor redeemer. TxM-010 has one script input. TxM-011 also permits a second key input locked to the signer.",
-      "Model-valid existence does not establish full ledger reachability, deployment exposure, arbitrary transaction coverage, or general validator safety.",
-      "The check adds no requirement that every output contain at least 1 ADA and does not print an accepted transaction witness.",
-      "Acceptance requires a unit-valued halt within the CEK bound. The bound is not a ledger CPU or memory budget.",
-      "A FAIL means the existence obligation failed within the selected model and bound; it does not by itself establish that funds are stuck. A timeout or solver error leaves the result unresolved.",
-      "Successful generated Blaster checks retain the blasterProven SMT trust assumption. This metadata records the property definition and does not assert a target-specific proof result.",
-      "The broader action-reachability and workflow work in issues #22 and #96 remains open."
+      "TxM-016 varies the inline datum, redeemer, signers, transaction IDs, amounts and output destinations. It constructs one script input, optionally one ADA fee input, one or two balanced outputs and at most one non-ADA asset. The validity range has a finite lower bound and no upper bound. Mint, withdrawals and reference inputs are empty.",
+      "The validator-level existential can be witnessed by any one action. Other actions and ledger reachability require independent evidence. The datum and redeemer range over Plutus Data; admission alone does not check a particular action encoding.",
+      "The suggested inputs are checked against the actual program and model-validity predicate. If none succeeds, the existential still ranges over the full model. A FAIL requires a completed falsification at the stated bound. A timeout or missing solver observation leaves the claim open."
     ]
   },
   "formalization": {
@@ -47,12 +38,16 @@
       "target": "formal/Formal/Universal/Properties/UP000/Run.lean"
     },
     {
-      "label": "Original standalone Claim and Cancel obligations",
-      "target": "formal/Formal/Universal/Standalone/LinearVesting/SomeAccepted.lean"
+      "label": "Checked concrete witnesses and full existential fallback",
+      "target": "formal/Formal/Universal/Properties/UP000/WitnessSearch.lean"
     },
     {
-      "label": "Shared compiled artifact constants",
-      "target": "formal/Formal/Universal/TxModels/Artifacts/LinearVesting.lean"
+      "label": "Hash-bound shared spending model",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM016.lean"
+    },
+    {
+      "label": "Original standalone Claim and Cancel obligations",
+      "target": "formal/Formal/Universal/Standalone/LinearVesting/SomeAccepted.lean"
     },
     {
       "label": "Open broader action-reachability work",
