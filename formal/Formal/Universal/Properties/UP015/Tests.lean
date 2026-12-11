@@ -59,7 +59,8 @@ example (hash : PlutusCore.ByteString.ByteString) :
 example (hash : PlutusCore.ByteString.ByteString) :
     ¬ OrderPolicy.baselineWitnessWithCandidate TxModels.TxM015.orderWitness
       (fun _ => true) (fun _ => False) (TxModels.TxM015.spend hash) := by
-  simp [OrderPolicy.baselineWitnessWithCandidate, OrderPolicy.baselineWitness]
+  rw [OrderPolicy.baselineWitnessWithCandidate_iff]
+  simp [OrderPolicy.baselineWitness]
 
 private def rawHash (hex : String) : IO PlutusCore.ByteString.ByteString := do
   let some hashBytes := PlutusCore.UPLC.ScriptEncoding.Internal.hexStringToString hex.data []

@@ -70,29 +70,40 @@ def applicability {A : Type} (order : OutputOrder) (allowed : A → List TxOut �
       (context p).scriptContextTxInfo.txInfoOutputs ∧
     allowed p (order.apply (context p)).scriptContextTxInfo.txInfoOutputs = permitted
 
+private def existsWithCandidate {A : Type} (candidate : A) (predicate : A → Prop) : Prop :=
+  predicate candidate ∨ ∃ p, predicate p
+
+private theorem existsWithCandidate_iff {A : Type} (candidate : A) (predicate : A → Prop) :
+    existsWithCandidate candidate predicate ↔ ∃ p, predicate p :=
+  ⟨fun h => h.elim (fun hp => ⟨candidate, hp⟩) id, Or.inr⟩
+
 /-- Try the supplied baseline first, with the original existence claim as a fallback. -/
 def baselineWitnessWithCandidate {A : Type} (candidate : A) (valid : ScriptContext → Bool)
     (accepts : ScriptContext → Prop) (context : A → ScriptContext) : Prop :=
-  baselineWitness valid accepts (fun _ : Unit => context candidate) ∨ baselineWitness valid accepts context
+  existsWithCandidate candidate fun p => valid (context p) = true ∧ accepts (context p)
 
 theorem baselineWitnessWithCandidate_iff {A : Type} (candidate : A) (valid : ScriptContext → Bool)
     (accepts : ScriptContext → Prop) (context : A → ScriptContext) :
     baselineWitnessWithCandidate candidate valid accepts context ↔ baselineWitness valid accepts context :=
-  ⟨fun h => h.elim (fun ⟨_, hw⟩ => ⟨candidate, hw⟩) id, Or.inr⟩
+  existsWithCandidate_iff _ _
 
 /-- Evaluate all applicability guards on a concrete candidate before searching the full family. -/
 def applicabilityWithCandidate {A : Type} (candidate : A) (order : OutputOrder)
     (allowed : A → List TxOut → Bool) (permitted : Bool) (valid : ScriptContext → Bool)
     (accepts : ScriptContext → Prop) (context : A → ScriptContext) : Prop :=
-  applicability order (fun _ : Unit => allowed candidate) permitted valid accepts
-    (fun _ => context candidate) ∨ applicability order allowed permitted valid accepts context
+  existsWithCandidate candidate fun p => valid (context p) = true ∧ accepts (context p) ∧
+    allowed p (context p).scriptContextTxInfo.txInfoOutputs = true ∧
+    valid (order.apply (context p)) = true ∧
+    (order.apply (context p)).scriptContextTxInfo.txInfoOutputs ≠
+      (context p).scriptContextTxInfo.txInfoOutputs ∧
+    allowed p (order.apply (context p)).scriptContextTxInfo.txInfoOutputs = permitted
 
 theorem applicabilityWithCandidate_iff {A : Type} (candidate : A) (order : OutputOrder)
     (allowed : A → List TxOut → Bool) (permitted : Bool) (valid : ScriptContext → Bool)
     (accepts : ScriptContext → Prop) (context : A → ScriptContext) :
     applicabilityWithCandidate candidate order allowed permitted valid accepts context ↔
       applicability order allowed permitted valid accepts context :=
-  ⟨fun h => h.elim (fun ⟨_, hw⟩ => ⟨candidate, hw⟩) id, Or.inr⟩
+  existsWithCandidate_iff _ _
 
 theorem allOrdersAllowed {A : Type} (order : OutputOrder) (valid : ScriptContext → Bool)
     (accepts rejects : ScriptContext → Prop) (context : A → ScriptContext) :
