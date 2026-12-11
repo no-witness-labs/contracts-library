@@ -17,6 +17,8 @@ structure Options where
   selectionSource : Option String := none
   /-- Keep preparation diagnostics with the app's own run evidence. -/
   discoverySource : Option String := none
+  /-- Independent wall-clock budget for compiling the retained shared sources. -/
+  sourcePreparationTimeoutMs : Option Nat := none
 
 abbrev safeName := Formal.Universal.Workflow.App.safeName
 
@@ -35,10 +37,10 @@ private def createDirectory (root : System.FilePath) : IO System.FilePath := do
     throw (IO.userError s!"could not create the run output folder: {created.stderr.trim}")
   return System.FilePath.mk created.stdout.trim
 
-private def optionsJson (request : Request) (cwd : System.FilePath) : Json := Json.mkObj [
+private def optionsJson (request : Request) (cwd : System.FilePath) (sourceTimeoutMs : Nat) : Json := Json.mkObj [
   ("args", toJson request.args), ("cwd", .str cwd.toString),
   ("blueprint", .str request.path.toString), ("timeout_ms", toJson request.timeoutMs),
-  ("source_preparation_timeout_ms", toJson (max request.timeoutMs 30000)),
+  ("source_preparation_timeout_ms", toJson sourceTimeoutMs),
   ("validator_selectors", toJson request.validators), ("property_selectors", toJson request.properties),
   ("selection_file", request.checksFile.map (fun path => Json.str path.toString) |>.getD .null)]
 
@@ -100,7 +102,8 @@ def runWith (registry : Array CheckId)
     (request : Request) (options : Options) : IO RunRecord := do
   let started ← IO.monoMsNow
   let directory ← createDirectory options.outputRoot
-  let mut run : RunRecord := { directory, options := optionsJson request (← IO.currentDir) }
+  let sourceTimeoutMs := options.sourcePreparationTimeoutMs.getD (max request.timeoutMs 30000)
+  let mut run : RunRecord := { directory, options := optionsJson request (← IO.currentDir) sourceTimeoutMs }
   let sourceSession ← IO.mkRef (none : Option Sources.Session)
   let sourceCreationError ← IO.mkRef (none : Option String)
   let projectRoot ← IO.currentDir
@@ -114,7 +117,7 @@ def runWith (registry : Array CheckId)
             projectRoot, leanPath := options.executorOptions.leanPath
             leanCommand := options.executorOptions.leanCommand
             timeoutCommand := options.executorOptions.timeoutCommand
-            budgetMs := max request.timeoutMs 30000 }
+            budgetMs := sourceTimeoutMs }
           sourceSession.set (some session)
           pure session
         catch error =>

@@ -5,14 +5,15 @@ namespace Formal.Universal.Workflow.Tests.UP004
 
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Tests.Support
 
-private def runApp (blueprint selector : String) (timeoutMs := 300000) : IO App.RunRecord := do
+private def runApp (blueprint selector : String) (timeoutMs := 300000)
+    (sourcePreparationTimeoutMs : Option Nat := none) : IO App.RunRecord := do
   let catalogue ← Fixture.catalogue
   let leanPath := (← IO.getEnv "LEAN_PATH").getD ""
   check "UP004 app scenarios receive a prepared Lean search path" (!leanPath.trim.isEmpty)
   check "native UP004 catalogue supplies one shared model" (catalogue.checks == Fixture.selection)
   let run ← App.Run.runWith Fixture.selection (fun id => pure (catalogue.loadCheck id))
     { path := blueprint, validators := #[selector], timeoutMs }
-    { executorOptions := { leanPath }, outputRoot := "output" }
+    { executorOptions := { leanPath }, outputRoot := "output", sourcePreparationTimeoutMs }
   IO.print run.text
   check "UP004 app completes without orchestration errors" (run.finished && run.exitCode == 0)
   check "UP004 saved app index matches the returned run"
@@ -142,7 +143,11 @@ private def timedOut : IO System.FilePath := do
   startCase "UP004: native checks exceed the execution deadline"
     "one TIMEOUT check with inconclusive rejection existence"
     "Catalogue.loadCheck -> App.Run.runWith -> execution deadline" 1
-  let run ← runApp Fixture.blueprint Fixture.selector 1
+  let run ← runApp Fixture.blueprint Fixture.selector 1 (some 300000)
+  check "UP004 source preparation has a separate budget from the execution timeout"
+    ((run.options.getObjValAs? Nat "source_preparation_timeout_ms").toOption == some 300000 &&
+     (run.options.getObjValAs? Nat "timeout_ms").toOption == some 1)
+  checkSources run
   let catalogue ← Fixture.catalogue
   for selected in run.validators[0]!.checks do
     let some result := selected.result | throw (IO.userError "UP004: missing timed-out result")
@@ -196,4 +201,4 @@ end Formal.Universal.Workflow.Tests.UP004
 def main (args : List String) : IO Unit := do
   if args == ["--unit"] then Formal.Universal.Workflow.Tests.UP004.NegativeControl.unit
   else if args.isEmpty then Formal.Universal.Workflow.Tests.UP004.run
-  else throw (IO.userError "Usage: workflow_up000_tests [--unit]")
+  else throw (IO.userError "Usage: workflow_up004_tests [--unit]")
