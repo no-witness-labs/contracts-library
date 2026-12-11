@@ -21,7 +21,7 @@
     "limitations": [
       "TxM-016 varies the inline datum, redeemer, signers, transaction IDs, amounts and output destinations. It constructs one script input, optionally one ADA fee input, one or two balanced outputs and at most one non-ADA asset. The validity range has a finite lower bound and no upper bound. Mint, withdrawals and reference inputs are empty.",
       "The validator-level existential can be witnessed by any one action. Other actions and ledger reachability require independent evidence. The datum and redeemer range over Plutus Data; admission alone does not check a particular action encoding.",
-      "The suggested inputs are checked against the actual program and model-validity predicate. If none succeeds, the existential still ranges over the full model. A FAIL requires a completed falsification at the stated bound. A timeout or missing solver observation leaves the claim open."
+      "After checking the suggested inputs, the search can vary the input amount, fee, validity start and first payment on a fixed two-key output layout. A successful subfamily proof establishes the original existential. A failed subfamily attempt leaves the full model available. A FAIL requires a completed full-model falsification. A timeout or missing solver observation leaves the claim open."
     ]
   },
   "formalization": {
@@ -38,7 +38,7 @@
       "target": "formal/Formal/Universal/Properties/UP000/Run.lean"
     },
     {
-      "label": "Checked concrete witnesses and full existential fallback",
+      "label": "Concrete witnesses, symbolic payments and full-model fallback",
       "target": "formal/Formal/Universal/Properties/UP000/WitnessSearch.lean"
     },
     {

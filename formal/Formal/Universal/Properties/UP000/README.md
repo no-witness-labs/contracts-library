@@ -26,10 +26,20 @@ bound. There are no reference inputs, minting, certificates or withdrawals.
 Every target receives the same candidate transactions. Lean can close the original
 existential by checking `validScriptContext` and the compiled unit halt on one of
 them using native reduction. Its diagnostic records the zero-based index in the
-model’s candidate list. If no suggestion proves the goal, Blaster receives the
-original existential over all model inputs. A completed FAIL means that no
-transaction in this family satisfies both conditions at the registered bound.
-A timeout or unsupported solver operation leaves the question open.
+model’s candidate list. If all eight miss, Blaster searches an ADA-only, two-key
+payment layout. The input amount, fee, validity start and first payment vary
+independently. The second payment receives the balance. The keys, signers, datum,
+redeemer and other fields stay fixed in this search. A proof of existence for
+this layout supplies a proof of the original existential on TxM-016. The solver
+reports existence and does not print a concrete transaction.
+
+If the layout search cannot close the goal, the tactic restores the original
+goal and diagnostics, then runs Blaster over all TxM-016 inputs. All stages
+share the job’s wall-clock limit. Only the full search can return FAIL. A
+completed FAIL means that no transaction in the model satisfies both
+conditions at the registered bound.
+A timeout or unsupported solver operation leaves the question open. The property
+job’s diagnostics in `execution.json` record which search path ran.
 
 A validator-level PASS requires one accepted spend. The [action replay](Tests/ActionWitnesses.lean)
 checks each named action independently on the four frozen compiled programs:

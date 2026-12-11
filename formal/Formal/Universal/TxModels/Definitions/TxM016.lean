@@ -36,6 +36,20 @@ def spend (targetHash : ByteString) (p : Leaves) : ScriptContext :=
 private def bytes (size octet : Nat) : ByteString :=
   ⟨String.mk (List.replicate size (Char.ofNat octet))⟩
 
+private def singlePayment : Leaves := {
+  prevTx := bytes 32 10, txId := bytes 32 11, validFrom := 0
+  ownAda := 5200000, fee := 200000, datum := .Constr 0 [.B (bytes 28 3)], redeemer := .Constr 0 []
+  outputs := .one (.key (bytes 28 4)), signers := [bytes 28 3] }
+
+/-- Two key payments from one ADA input. The second output receives the remainder. -/
+def twoKeyPayments (ownAda fee validFrom firstAda : Int) : Leaves :=
+  let first := bytes 28 3
+  let second := bytes 28 4
+  { singlePayment with
+    ownAda, fee, validFrom
+    datum := .Constr 0 [.B first, .B second], signers := [bytes 28 2]
+    outputs := .two (.key first) firstAda 0 (.key second) }
+
 /-- Concrete starting points for witness search. Every target receives the same list;
     the datum, redeemer, signers and outputs in the model itself are independent. -/
 def candidates : List Leaves :=
@@ -43,10 +57,7 @@ def candidates : List Leaves :=
   let second := bytes 28 4
   let third := bytes 28 5
   let incoming := bytes 28 6
-  let vault : Leaves := {
-    prevTx := bytes 32 10, txId := bytes 32 11, validFrom := 0
-    ownAda := 5200000, fee := 200000, datum := .Constr 0 [.B first], redeemer := .Constr 0 []
-    outputs := .one (.key second), signers := [first] }
+  let vault := singlePayment
   let name := bytes 1 1
   let vesting := Vesting.vestingDatum first second name 10 0 100 200
   let claim := { vault with
@@ -56,9 +67,7 @@ def candidates : List Leaves :=
   let cancel := { claim with
     redeemer := .Constr 1 [], validFrom := 250, feeInput := some (second, 2000000)
     outputs := .one (.key second), signers := [second] }
-  let indexed := { vault with
-    datum := .Constr 0 [.B first, .B second], signers := [bytes 28 2]
-    outputs := .two (.key first) 3000000 0 (.key second) }
+  let indexed := twoKeyPayments 5200000 200000 0 3000000
   let unordered := { indexed with redeemer := .Constr 1 [] }
   let update := { vault with
     datum := .Constr 0 [.B first, .B second, .B third], signers := [first, second]
