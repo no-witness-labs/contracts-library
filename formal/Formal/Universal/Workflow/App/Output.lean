@@ -79,7 +79,9 @@ def CheckRun.componentVerdicts (check : CheckRun) : Array (String × String) := 
   let executed := result.obligations.filterMap fun row => do
     guard (row.job.role == .property)
     let name ← row.job.component
-    let label := if row.status == .inconclusive && !row.inapplicable then "UNRESOLVED" else row.label
+    let label := if row.status == .inconclusive && !row.inapplicable then
+      if row.timedOut then "TIMEOUT" else "UNRESOLVED"
+      else row.label
     return (name, label)
   return executed ++ result.skippedComponents.map (fun name => (name, "SKIPPED"))
 

@@ -29,6 +29,8 @@ structure Row where
   issues : Array String
   evidenceComplete : Bool := false
   inapplicable : Bool := false
+  /-- The compiler process for this obligation’s module reached the pairing deadline. -/
+  timedOut : Bool := false
 
 def Row.label (row : Row) : String :=
   if row.inapplicable then "NOT APPLICABLE" else row.status.label
@@ -94,7 +96,9 @@ private def observe (execution : Executor.Result)
   else if issues.isEmpty then
     issues := issues.push (if job.role == .applicability then "applicability was not established"
       else "no conclusive property observation")
-  return { row := { job, observed, status, issues, evidenceComplete }, trustworthy }
+  let timedOut := execution.modules.any fun m =>
+    m.name == job.moduleName && m.process.state == .timedOut
+  return { row := { job, observed, status, issues, evidenceComplete, timedOut }, trustworthy }
 
 /-- Qualify properties using their explicit applicability links, then aggregate results. -/
 def assessPlan (plan : GenerationPlan) (execution : Executor.Result) : PlanAssessment := Id.run do
@@ -210,6 +214,7 @@ def CheckResult.toJson (result : CheckResult) : Json :=
       ("evidenceComplete", .bool row.evidenceComplete),
       ("applicability", row.job.applicability.map (fun reference => Json.mkObj [
         ("module", .str reference.moduleName), ("name", .str reference.name)]) |>.getD .null)]
+    let obj := if row.timedOut then obj.setObjVal! "timed_out" (.bool true) else obj
     match row.job.component with
     | some name => obj.setObjVal! "component" (.str name)
     | none => obj

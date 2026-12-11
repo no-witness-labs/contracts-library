@@ -86,8 +86,12 @@ obligations. The app supplies a key below its table. When a property has both PA
 for the same validator, the terminal also lists each executed model and its verdict.
 
 For checks with named components, **Verdicts by component** shows the result
-for each component under its model. UP-015 v2 lists `baseline`, `permitted`
-and `forbidden`. **NOT APPLICABLE** on a reorder branch means its witness
+for each component under its model. Completed components retain their qualified
+results when a later module reaches the pairing deadline. A component whose own
+property module reaches that deadline shows **TIMEOUT**. The saved obligation has
+an INCONCLUSIVE assessment and `timed_out: true`.
+
+UP-015 v2 lists `baseline`, `permitted` and `forbidden`. **NOT APPLICABLE** on a reorder branch means its witness
 was proved unreachable. An inconclusive witness leaves the branch unresolved.
 A verified failure of the baseline remains a FAIL even when neither reorder
 branch has a witness. [UP-015 v2](../../Properties/UP015/README.md)

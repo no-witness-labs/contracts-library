@@ -100,6 +100,17 @@ private def checkComponents (directory : System.FilePath) : IO Unit := do
     (contains mixed.text "baseline  FAIL" && contains mixed.text "permitted  UNRESOLVED" &&
      (mixed.text.splitOn "receipt / UP-fixture v2").length == 2 && !contains mixed.text "Mixed verdicts by model")
 
+  let partialResult := { result with
+    status := .inconclusive, timedOut := true
+    obligations := #[baseline, {forbidden with status := .inconclusive, timedOut := true}] }
+  let partialCheck := {check with result := some partialResult}
+  let partialRun := {run with validators := #[{validator with checks := #[partialCheck]}]}
+  Review.write partialRun
+  let partialPage ← IO.FS.readFile (directory / "README.md")
+  ensure "the terminal and saved review retain completed and timed-out component results"
+    (contains partialRun.text "baseline  PASS" && contains partialRun.text "forbidden|reorder  TIMEOUT" &&
+     contains partialPage "| baseline | PASS |" && contains partialPage "| forbidden\\|reorder | TIMEOUT |")
+
 def run : IO Unit := do
   IO.FS.withTempDir fun temporary => do
     let directory := temporary / "original"

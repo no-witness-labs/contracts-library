@@ -32,8 +32,7 @@ private def admit (target : TargetDescription) (model : Model) : Except Error Un
     Preparation.Compatibility.check target inputs
       |>.mapError fun message => ⟨.unsupported, s!"{model.runnable.metadata.id}: {message}"⟩
   | .pinnedSpending programs =>
-    unless target.plutusVersion == "v3" && (target.parameters.getD #[]).isEmpty &&
-        target.declaredPurposes == #[.spend] && programs.contains target.compiledCode do
+    unless target.isPinnedSpending programs do
       throw ⟨.unsupported, s!"{model.runnable.metadata.id}: requires an admitted pinned V3 spending program"⟩
 
 /-- Generate the same property definition for any selected, admitted context builder. -/
@@ -63,7 +62,9 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
   let scope := run.scope ++ " Model: " ++ model.runnable.metadata.description
   let pair (moduleName name context : String) (component : Option String) (optionalBranch : Bool)
       (statement : Goal) (support : Option Goal) : Array (CheckJob × Lean.Name) := Id.run do
-    let supportModule := if applicabilityFirst then appliesModule else moduleName
+    let supportModule := if applicabilityFirst then
+      component.map (fun part => s!"{appliesModule}_{part}") |>.getD appliesModule
+      else moduleName
     let main : CheckJob := {
       propertyId, name, moduleName, statement := renderGoal statement run context
       expected := .valid, scope, txModelId := some modelId, component, optionalBranch
@@ -90,7 +91,8 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
         notes := notes.push reason
       else
         let ctx := part.contextArgument.map (fun arg => s!"({context} {arg})") |>.getD context
-        let group := if part.applicability.isNone then s!"{defaultModule}_{part.name}" else defaultModule
+        let group := if applicabilityFirst || part.applicability.isNone then
+          s!"{defaultModule}_{part.name}" else defaultModule
         goals := goals ++ pair group (name ++ "_" ++ part.name) ctx (some part.name) part.optionalBranch
           part.statement part.applicability
   if goals.isEmpty then
@@ -109,9 +111,12 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
     s!"end {modulePrefix}", ""]
   let mut modules := #[types, ⟨s!"{modulePrefix}.Tx", tx⟩]
   let jobs := goals.map Prod.fst
-  let groups := (jobs.toList.map (·.moduleName)).eraseDups
-  let (supports, claims) := groups.partition (· == appliesModule)
-  for group in supports ++ claims do
+  -- Visit the linked support before its claim, retaining component order and shared modules.
+  let groups := jobs.toList.flatMap fun job =>
+    match job.applicability with
+    | some support => [support.moduleName, job.moduleName]
+    | none => [job.moduleName]
+  for group in groups.eraseDups do
     let declarations := (goals.filter (fun (job, _) => job.moduleName == group)).map fun (job, definition) =>
       s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {run.proofTactic}\n"
     let checks := String.intercalate "\n" [

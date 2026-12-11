@@ -47,6 +47,11 @@ structure TargetDescription where
 def TargetDescription.declaredPurposes (target : TargetDescription) : Array Purpose :=
   target.handlers.filterMap (·.purpose)
 
+/-- The complete admission rule for an unparameterized, pinned spending-only V3 program. -/
+def TargetDescription.isPinnedSpending (target : TargetDescription) (programs : Array String) : Bool :=
+  target.plutusVersion == "v3" && (target.parameters.getD #[]).isEmpty &&
+    target.declaredPurposes == #[.spend] && programs.contains target.compiledCode
+
 /-- The coordinator can retain the exact source separately from Generator's input. -/
 structure InputResult where
   target : TargetDescription

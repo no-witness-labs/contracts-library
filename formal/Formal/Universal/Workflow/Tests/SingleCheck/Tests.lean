@@ -267,12 +267,20 @@ private def independentPurposeChecks (target : TargetDescription) : IO Unit := d
     state := .finished, exitCode := some 1, stdout := diagnostic mint "❌ Falsified" "error" }
   let (second, problems) := Executor.Diagnostics.observe (source vote) (path vote) #[vote] {
     state := .timedOut, stdout := diagnostic vote "✅ Valid" "information" }
-  let stopped := { execution context (first ++ second) with state := .timedOut, problems }
+  let stopped := { execution context (first ++ second) with
+    state := .timedOut, problems
+    modules := #[⟨mint.moduleName, path mint, { state := .finished, exitCode := some 1 }⟩,
+                 ⟨vote.moduleName, path vote, { state := .timedOut }⟩] }
   let failed := { assess stopped with timedOut := true }
   let check : App.CheckRun := { id := ⟨"fixture", 1, "TxM-fixture"⟩, result := some failed }
+  let rows ← IO.ofExcept (failed.toJson.getObjValAs? (Array Json) "obligations")
+  ensure "the saved reason for a timed-out obligation preserves its inconclusive assessment"
+    (rows[0]?.any (fun row => (row.getObjVal? "timed_out").isOk == false) &&
+     rows[1]?.any (fun row => (row.getObjValAs? Bool "timed_out").toOption == some true &&
+       (row.getObjValAs? String "status").toOption == some "INCONCLUSIVE"))
   ensure "a completed falsification survives a later timeout and a declared-purpose skip"
     (failed.status == .fail && check.displayStatus == "FAIL" &&
-     check.componentVerdicts == #[("mint", "FAIL"), ("vote", "UNRESOLVED"), ("spend", "SKIPPED")] &&
+     check.componentVerdicts == #[("mint", "FAIL"), ("vote", "TIMEOUT"), ("spend", "SKIPPED")] &&
      failed.obligations.map (·.evidenceComplete) == #[true, false] &&
      (failed.toJson.getObjValAs? (Array String) "skipped_components").toOption == some #["spend"])
 
