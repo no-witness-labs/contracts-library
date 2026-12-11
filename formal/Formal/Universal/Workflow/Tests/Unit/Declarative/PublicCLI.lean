@@ -110,17 +110,17 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
   let result ← invoke root evidence "default-selection" #["run", path.toString]
   let (_, index, results) ← outputRun result
   let entries ← array (← array index "validators")[0]! "checks"
-  for (property, modelIds) in #[("UP-000", #["TxM-016"]), ("UP-004", #["TxM-010", "TxM-011"])] do
-    for model in modelIds do
-      let matching := entries.filter fun row =>
-        ((row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some property) &&
-        (row.getObjValAs? String "tx_model").toOption == some model
-      check s!"default discovery records {property} and {model} once" (matching.size == 1)
+  for property in #["UP-000", "UP-004"] do
+    let matched := entries.filter fun row =>
+      (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some property
+    let #[entry] := matched | throw (IO.userError s!"expected one shared spending binding for {property}")
+    check s!"default discovery selects TxM-016 for {property}"
+      ((entry.getObjValAs? String "tx_model").toOption == some "TxM-016")
   check "unapplied parameters skip every registered combination"
-    (results.size == 25 && results.all fun checkResult =>
+    (results.size == 22 && results.all fun checkResult =>
       (checkResult.getObjValAs? String "status").toOption == some "INCONCLUSIVE" &&
       (checkResult.getObjVal? "obligations" >>= Json.getArr?).toOption.any (·.isEmpty))
-  counts result "vault.vault" ["0", "0", "25", "0", "0"]
+  counts result "vault.vault" ["0", "0", "22", "0", "0"]
 
 private def declaredPurposes (root evidence : FilePath) : IO Unit := do
   let input ← json (root / "Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json")

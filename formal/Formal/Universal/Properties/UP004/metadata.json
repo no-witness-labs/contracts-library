@@ -8,7 +8,7 @@
   },
   "explanation": {
     "summary": "Check for a model-valid context explicitly rejected by the supplied program within 1,000,000 CEK steps.",
-    "claim": "For each selected transaction model, there exists a context satisfying validScriptContext that the supplied program explicitly rejects with an error or a non-unit halt within 1,000,000 CEK steps. Fuel exhaustion does not establish rejection. Each existential statement includes its own validity and rejection witness, so there is no separate applicability obligation.",
+    "claim": "There is a TxM-016 spending context satisfying validScriptContext on which the supplied compiled program reaches an explicit error or a non-unit halt within 1,000,000 CEK steps.",
     "purpose": "Check for bounded explicit rejection within each selected transaction family and record the result for that family."
   },
   "scope": {
@@ -17,20 +17,12 @@
       "The transaction families must represent the action scenarios being checked. The workflow does not discover or enumerate all actions from the blueprint."
     ],
     "preconditions": [
-      "The supplied compiled program uses Plutus V3 and has no unapplied parameters.",
-      "TxM-007 and TxM-008 require the original reference linear-vesting artifact. TxM-010 and TxM-011 require one declared spending handler and datum/redeemer schemas compatible with the model."
+      "The supplied Plutus V3 program has a declared spending handler and no unapplied parameters. The selected script hash binds the spending input."
     ],
     "limitations": [
-      "The shared TxM-007 and TxM-008 models admit two compiler artifacts. UP-004 restricts this binding to the original reference artifact and skips the second artifact without generating proof obligations.",
-      "Claim has two inputs and two outputs; Cancel has two inputs and one output. Both use one signer, one vested asset under fixed policyA, key credentials in the vesting datum, and a finite validity lower bound with no upper bound. Reference inputs, minting, and withdrawals are absent.",
-      "In the vesting models, the script credential p.script remains symbolic and is not constrained to the supplied program's hash.",
-      "TxM-010 and TxM-011 set the own input payment credential from the supplied program hash. Both model one signer, ADA only, an inline datum containing one key, and an empty constructor redeemer. TxM-010 has one script input. TxM-011 also permits a second key input locked to the signer.",
-      "Model-valid rejection existence does not establish full ledger reachability, deployment exposure, arbitrary transaction coverage, or general validator safety. It does not show that every invalid transaction rejects or that authorization is correct.",
-      "The check adds no requirement that every output contain at least 1 ADA and does not print a rejected transaction witness.",
-      "Explicit rejection requires an error or a non-unit halt within the CEK bound. Fuel exhaustion does not count as rejection. The bound is not a ledger CPU or memory budget.",
-      "A solver-confirmed FAIL calls for review of the selected model: no model-valid example explicitly rejects within its execution bound. A timeout or solver error leaves the result unresolved.",
-      "Successful generated Blaster checks retain the blasterProven SMT trust assumption. This metadata records the property definition and does not assert a target-specific proof result.",
-      "The broader checkpoint 2 and workflow work in issues #25 and #96 remains open."
+      "TxM-016 supplies a spending input with an inline datum, an optional ADA key input and one or two balanced outputs. The signers, datum, redeemer, amounts, destinations and lower validity bound vary. There is at most one additional asset. Ledger inclusion needs separate evidence.",
+      "Datum and redeemer range over Plutus Data. A validator-level rejection may result from decoding. Action-level evidence requires a transaction with the intended encoding and a separately checked accepted control when one exists.",
+      "An explicit CEK error or non-unit halt on a model-valid context supplies a witness. Fuel exhaustion supplies none. A completed full-model falsification means there is no qualifying rejection in the family at the bound. An unsuccessful search or timeout leaves the result unresolved."
     ]
   },
   "formalization": {
@@ -47,12 +39,12 @@
       "target": "formal/Formal/Universal/Properties/UP004/Run.lean"
     },
     {
-      "label": "Original standalone Claim and Cancel obligations",
-      "target": "formal/Formal/Universal/Standalone/LinearVesting/SomeRejected.lean"
+      "label": "Shared spending model",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM016.lean"
     },
     {
-      "label": "Shared compiled artifact constants",
-      "target": "formal/Formal/Universal/TxModels/Artifacts/LinearVesting.lean"
+      "label": "Original standalone Claim and Cancel obligations",
+      "target": "formal/Formal/Universal/Standalone/LinearVesting/SomeRejected.lean"
     },
     {
       "label": "Open broader rejection-existence checkpoint work",

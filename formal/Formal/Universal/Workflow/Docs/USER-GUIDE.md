@@ -187,7 +187,7 @@ Repository examples from `formal/`:
 # Deliberately failing undeclared-purpose control
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json vault_buggy.vault_buggy --check UP-001 --timeout-ms 120000
 
-# Compare one input with one or two inputs for the same spending validator
+# Check acceptance and explicit rejection on the same spending model
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json --validator missing_signature --check UP-000 --check UP-004
 
 # Invalid compiled input
@@ -200,9 +200,9 @@ Repository examples from `formal/`:
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json controller_gate.controller_gate --check UP-012 --timeout-ms 300000
 ```
 
-For the `missing_signature` example, compare `TxM-010` and `TxM-011` in the
-retained UP-004 results. The fixture accepts a single input and rejects two
-inputs. The wider model can therefore establish rejection through input count.
+For the `missing_signature` example, TxM-016 includes an optional second input.
+The frozen fixture can explicitly reject a transaction because of input count.
+Historical TxM-010 and TxM-011 runs recorded that difference separately.
 See [UP-004](../../Properties/UP004/README.md).
 
 Structural admission does not infer who must sign or establish general

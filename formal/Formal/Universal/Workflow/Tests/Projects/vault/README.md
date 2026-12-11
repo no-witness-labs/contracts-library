@@ -9,8 +9,7 @@ plutus-upv run
 ```
 
 UP-001 checks that the validator rejects its five undeclared purposes.
-For UP-004, compare TxM-010 (one script input) with TxM-011 (which also
-permits a key input). UP-015 checks whether reversing the outputs preserves
+UP-004 checks for an explicitly rejected, model-valid spend using TxM-016. UP-015 checks whether reversing the outputs preserves
 acceptance for a fixed owner-signed spend. The terminal's `Review` path
 links to the results, generated Lean and solver logs for each model.
 [Property bank](../../../../Properties/README.md)

@@ -14,7 +14,7 @@ support code, and their tests. Run public commands from the Lake workspace at
 | [Standalone](Standalone/README.md) | Retained LinearVesting, Vault, and Settings candidate checkpoints |
 | [docs](docs/README.md), [tests](tests/README.md), `scripts/` | M1.1 guides, utility tests, and blueprint translation |
 
-The maintained catalogue has 10 properties, 25 property/model combinations,
+The maintained catalogue has 10 properties, 22 property/model combinations,
 and 16 models. `./plutus-upv test` registers 39 suites. These counts describe
 registration; they do not establish general property or model readiness.
 
