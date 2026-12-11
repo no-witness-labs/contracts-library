@@ -83,17 +83,18 @@ private def emptyAndCaller (root evidence : FilePath) : IO Unit := do
   let (saved, index, selected) ← outputRun invoked
   let checks ← array (← array index "validators")[0]! "checks"
   let ids ← checks.mapM fun row => IO.ofExcept (row.getObjVal? "property")
-  check "caller selection retains only the three current UP-015 v2 pairings"
-    (selected.size == 3 && ids.size == 3 && ids.all fun id =>
-      (id.getObjValAs? String "id").toOption == some "UP-015" &&
-      (id.getObjValAs? Nat "definition_version").toOption == some 2)
+  let modelIds ← checks.mapM fun row => stringField row "tx_model"
+  check "caller selection retains only the four current UP-015 v2 pairings"
+    (selected.size == 4 && modelIds == #["TxM-007", "TxM-012", "TxM-013", "TxM-014"] &&
+      ids.all fun id => (id.getObjValAs? String "id").toOption == some "UP-015" &&
+        (id.getObjValAs? Nat "definition_version").toOption == some 2)
   check "CRLF switch bytes survive planning and execution"
     ((← IO.FS.readBinFile (saved / "checks.json")) == source.toUTF8)
   let options ← IO.ofExcept (index.getObjVal? "options")
   check "caller-relative blueprint and selection paths are preserved"
     ((options.getObjValAs? String "blueprint").toOption == some (caller / "plutus.json").toString &&
       (options.getObjValAs? String "selection_file").toOption == some (caller / "my checks.json").toString)
-  counts invoked "unsupported.validator" ["0", "0", "3", "0", "0"]
+  counts invoked "unsupported.validator" ["0", "0", "4", "0", "0"]
 
 private def defaultSelection (root evidence : FilePath) : IO Unit := do
   let input ← json (root / "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json")
@@ -116,10 +117,10 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
         (row.getObjValAs? String "tx_model").toOption == some model
       check s!"default discovery records {property} and {model} once" (matching.size == 1)
   check "unapplied parameters skip every registered combination"
-    (results.size == 26 && results.all fun checkResult =>
+    (results.size == 27 && results.all fun checkResult =>
       (checkResult.getObjValAs? String "status").toOption == some "INCONCLUSIVE" &&
       (checkResult.getObjVal? "obligations" >>= Json.getArr?).toOption.any (·.isEmpty))
-  counts result "vault.vault" ["0", "0", "26", "0", "0"]
+  counts result "vault.vault" ["0", "0", "27", "0", "0"]
 
 private def declaredPurposes (root evidence : FilePath) : IO Unit := do
   let input ← json (root / "Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json")

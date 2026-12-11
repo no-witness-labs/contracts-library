@@ -26,24 +26,30 @@ aiken check -D
 aiken build -D
 ```
 
-## Check receipt output reversal
+## Check output order
 
-With Plutus UPV installed from a checkout that includes the receipt models, run
-the workflow from this project directory.
+With Plutus UPV installed from a checkout that includes these models, run the
+workflow from this project directory.
 
 ```sh
 aiken build -D
 plutus-upv run
 ```
 
-Under `distribution_receipt`, UP-015 v2 reports three components at 1,000,000 CEK steps.
+UP-015 v2 checks three registered actions in this project at 1,000,000 CEK steps.
+The expected component verdicts are:
 
-| Receipt action | Baseline | Permitted reversal | Forbidden reversal |
+| Target and action | Baseline | Permitted reversal | Forbidden reversal |
 | --- | --- | --- | --- |
-| Indexed (TxM-012) | PASS | NOT APPLICABLE | PASS |
-| Unordered (TxM-013) | PASS | PASS | NOT APPLICABLE |
+| Distribution receipt, Indexed (TxM-012) | PASS | NOT APPLICABLE | PASS |
+| Distribution receipt, Unordered (TxM-013) | PASS | PASS | NOT APPLICABLE |
+| Quorum certificate, Rotate (TxM-014) | PASS | PASS | NOT APPLICABLE |
 
 Indexed explicitly rejects a forbidden reversal that moves the primary payment
-out of the first slot. Unordered accepts a permitted reversal. Each applicable
-reorder has a witness whose two valid transactions differ in output order.
+out of the first slot. Unordered permits both payment orders. Rotate permits
+the successor in either position because it locates that output by address.
+The Rotate family fixes the committee, outgoing and incoming keys, and four
+signers. It varies the proposed successor members, payout key, ADA split and
+order. A permitted-branch witness needs a model-valid, accepted original whose
+outputs change on reversal and whose reversed transaction is also model-valid.
 [UP-015 v2](../../../../Properties/UP015/README.md)

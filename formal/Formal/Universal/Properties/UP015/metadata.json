@@ -22,7 +22,8 @@
     "limitations": [
       "TxM-007 covers the two pinned vesting Claim artifacts. Its model permits either order of the continuation and payout outputs.",
       "TxM-012 and TxM-013 cover the pinned distribution receipt actions and their two payments of 3 and 2 ADA. Indexed requires the primary named key in the first output. Unordered permits both orders.",
-      "Each check uses output reversal with a fixed redeemer and a 1,000,000-step CEK bound. Arbitrary permutations, different payment amounts and ledger reachability need separate evidence."
+      "TxM-014 covers the pinned quorum Rotate action with the B-to-D rotation and all four required signers fixed. The proposed successor committee, payout key, lovelace split and order of the two outputs vary. Both output orders are permitted.",
+      "Each check uses output reversal with a fixed redeemer and a 1,000,000-step CEK bound. Arbitrary permutations, other transaction families and ledger reachability need separate evidence."
     ]
   },
   "formalization": {
@@ -37,6 +38,10 @@
     {
       "label": "Receipt model ordering rules",
       "target": "formal/Formal/Universal/TxModels/ReceiptOrderPolicy.lean"
+    },
+    {
+      "label": "Quorum Rotate context and ordering rule",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM014.lean"
     },
     {
       "label": "Earlier version 1 unconditional reversal-preservation formula",

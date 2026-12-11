@@ -6,6 +6,7 @@ import Formal.Universal.Properties.UP012.Run
 import Formal.Universal.TxModels.Definitions.TxM007
 import Formal.Universal.TxModels.Definitions.TxM012
 import Formal.Universal.TxModels.Definitions.TxM013
+import Formal.Universal.TxModels.Definitions.TxM014
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Executor
 import Formal.Universal.Workflow.Input
@@ -23,7 +24,8 @@ private def model : Model := {
 
 private def models : Array Model := #[model,
   ⟨"Formal.Universal.TxModels.Definitions.TxM012", TxModels.TxM012.runnable⟩,
-  ⟨"Formal.Universal.TxModels.Definitions.TxM013", TxModels.TxM013.runnable⟩]
+  ⟨"Formal.Universal.TxModels.Definitions.TxM013", TxModels.TxM013.runnable⟩,
+  ⟨"Formal.Universal.TxModels.Definitions.TxM014", TxModels.TxM014.runnable⟩]
 
 private def property : Property := {
   run := UP015.run
@@ -46,21 +48,29 @@ example {A : Type} (accepts : Nat → CardanoLedgerApi.V3.ScriptContext → Prop
       applicability CardanoLedgerApi.V3.validScriptContext
         (accepts Formal.Universal.Support.ledgerFuel) context := Iff.rfl
 
-private def receiptExecutions (code hashHex : String) : IO Unit := do
-  let some hashBytes := PlutusCore.UPLC.ScriptEncoding.Internal.hexStringToString hashHex.data []
-    | throw (IO.userError "invalid receipt hash")
+private def rawHash (hex : String) : IO PlutusCore.ByteString.ByteString := do
+  let some hashBytes := PlutusCore.UPLC.ScriptEncoding.Internal.hexStringToString hex.data []
+    | throw (IO.userError "invalid script hash")
+  return ⟨String.mk hashBytes⟩
+
+private def evaluator (code : String) :
+    IO (CardanoLedgerApi.V3.ScriptContext → Option PlutusCore.UPLC.CekMachine.State) := do
   let .Program _ body ← IO.ofExcept (PlutusCore.UPLC.ScriptEncoding.Internal.singleCborEncodedScriptFromHex? code)
+  return fun ctx =>
+    let term := PlutusCore.UPLC.CekMachine.applyParams body [CardanoLedgerApi.IsData.Class.toTerm ctx]
+    Formal.Universal.Support.runFor (PlutusCore.UPLC.CekMachine.initialState term) UP015.run.fuel
+
+private def receiptExecutions (code hashHex : String) : IO Unit := do
+  let hash ← rawHash hashHex
+  let run ← evaluator code
   let primary : PlutusCore.ByteString.ByteString := ⟨String.mk (List.replicate 28 'a')⟩
   let secondary : PlutusCore.ByteString.ByteString := ⟨String.mk (List.replicate 28 'b')⟩
   let leaves : TxModels.Receipt.Leaves := {
     primary, secondary, paidPrimary := primary, paidSecondary := secondary,
     secondaryFirst := false, signers := [] }
-  let run (ctx : CardanoLedgerApi.V3.ScriptContext) :=
-    let term := PlutusCore.UPLC.CekMachine.applyParams body [CardanoLedgerApi.IsData.Class.toTerm ctx]
-    Formal.Universal.Support.runFor (PlutusCore.UPLC.CekMachine.initialState term) UP015.run.fuel
   for (action, makeContext, preserves) in
       [("Indexed", TxModels.TxM012.indexed, false), ("Unordered", TxModels.TxM013.unordered, true)] do
-    let ctx := makeContext ⟨String.mk hashBytes⟩ leaves
+    let ctx := makeContext hash leaves
     let changed := UP015.reverseOutputs ctx
     check s!"{action}: both contexts are valid and reversal changes the output list"
       (CardanoLedgerApi.V3.validScriptContext ctx && CardanoLedgerApi.V3.validScriptContext changed &&
@@ -98,36 +108,85 @@ private def componentPairs (plan : GenerationPlan) (action : String) (policy : L
     check s!"{action} {component}: generate the exact policy and support formulas"
       (main.statement == expectedMain && support.statement == expectedSupport)
 
-private def receiptPlans (catalogue : Catalogue) (otherProgram : String) : IO Unit := do
-  let program := TxModels.Receipt.compiledCode
+private def pinnedTarget (name program expectedHash : String) : IO TargetDescription := do
   let hash ← IO.ofExcept (Preparation.Program.scriptHashHex program)
-  check "the admitted receipt matches the frozen Aiken project"
-    (hash == "49b1db9baa9f895aea2a9a8b1a7bf4cfc2babef3b4a2e99ca62b35c8")
-  receiptExecutions program hash
-  let receipt : TargetDescription := {
-    name := "distribution_receipt.distribution_receipt", plutusVersion := "v3", compiledCode := program
+  check s!"{name}: pin matches the frozen Aiken project" (hash == expectedHash)
+  return {
+    name, plutusVersion := "v3", compiledCode := program
     handlers := #[⟨"spend", some .spend, none, none, some hash⟩]
     parameters := none, definitions := none, compiler := none }
+
+private def pinnedPlan (catalogue : Catalogue) (target : TargetDescription) (otherProgram : String)
+    (modelId action : String) (policy : Lean.Name) : IO Unit := do
+  let configured ← IO.ofExcept (catalogue.loadCheck { id with modelId })
+  let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated.Pinned").mapError toString)
+  componentPairs plan action policy configured.context.binding
+  check s!"{action}: generated context binds the selected target hash"
+    (plan.modules.any fun m => m.name == "Generated.Pinned.Tx" &&
+      (m.source.splitOn s!".{action} targetScriptHash").length == 2)
+  match Generator.generateOne configured { target with compiledCode := otherProgram } "Generated.Other" with
+  | .error e =>
+    check s!"{action}: reject different code with the same target name"
+      (e.kind == .unsupported && e.message.endsWith "requires an admitted pinned V3 spending program")
+  | .ok _ => throw (IO.userError s!"{action}: unpinned program admitted")
+
+private def receiptPlans (catalogue : Catalogue) (otherProgram : String) : IO Unit := do
+  let hash := "49b1db9baa9f895aea2a9a8b1a7bf4cfc2babef3b4a2e99ca62b35c8"
+  let receipt ← pinnedTarget "distribution_receipt.distribution_receipt" TxModels.Receipt.compiledCode hash
+  receiptExecutions receipt.compiledCode hash
   for (modelId, action, policy) in [
       ("TxM-012", "indexed", ``TxModels.TxM012.outputOrderAllowed),
       ("TxM-013", "unordered", ``TxModels.TxM013.outputOrderAllowed)] do
-    let configured ← IO.ofExcept (catalogue.loadCheck { id with modelId })
-    let plan ← IO.ofExcept ((Generator.generateOne configured receipt "Generated.Receipt").mapError toString)
-    componentPairs plan action policy configured.context.binding
-    check s!"{action}: generated context binds the selected target hash"
-      (plan.modules.any fun m => m.name == "Generated.Receipt.Tx" &&
-        (m.source.splitOn s!".{action} targetScriptHash").length == 2)
-    match Generator.generateOne configured { receipt with compiledCode := otherProgram } "Generated.Other" with
-    | .error e =>
-      check s!"{action}: reject different code with the same target name"
-        (e.kind == .unsupported && e.message.endsWith "requires an admitted pinned V3 spending program")
-    | .ok _ => throw (IO.userError s!"{action}: unpinned program admitted")
+    pinnedPlan catalogue receipt otherProgram modelId action policy
+
+example (p : TxModels.TxM014.Leaves) (outputs : List CardanoLedgerApi.V3.TxOut) :
+    TxModels.TxM014.outputOrderAllowed p outputs = true := rfl
+
+private def rotateChecks (catalogue : Catalogue) : IO Unit := do
+  let hex := "21b20a4aeeea7adf5ebf045476c3067a7490681837f34061dabc6c27"
+  let target ← pinnedTarget "quorum_certificate.quorum_certificate" TxModels.TxM014.compiledCode hex
+  pinnedPlan catalogue target TxModels.Receipt.compiledCode "TxM-014" "rotate" ``TxModels.TxM014.outputOrderAllowed
+  let hash ← rawHash hex
+  let run ← evaluator target.compiledCode
+  let key (n : Nat) : PlutusCore.ByteString.ByteString := ⟨String.mk (List.replicate 28 (Char.ofNat n))⟩
+  let committee (middle : PlutusCore.ByteString.ByteString) : PlutusCore.Data.Data :=
+    .Constr 0 [.B (key 3), .B middle, .B (key 5)]
+  let redeemer : PlutusCore.Data.Data := .Constr 2 [.B (key 4), .B (key 6)]
+  for (middle, shouldAccept) in [(key 6, true), (key 4, false)] do
+    let leaves : TxModels.TxM014.Leaves := {
+      successorFirst := key 3, successorSecond := middle, successorThird := key 5,
+      payoutKey := key 8, continuationAda := 2200000, payoutFirst := false }
+    let ctx := TxModels.TxM014.rotate hash leaves
+    let reversed := UP015.reverseOutputs ctx
+    let [own] := ctx.scriptContextTxInfo.txInfoInputs | throw (IO.userError "Rotate: expected one input")
+    let native := TxModels.TxBuilder.toScript hash (TxModels.TxBuilder.ada 5200000) (committee (key 4))
+    check "Rotate: pin own input, action, datum, and four distinct signers"
+      (own.txInInfoResolved == native &&
+       ctx.scriptContextScriptInfo == .SpendingScript own.txInInfoOutRef (some (committee (key 4))) &&
+       ctx.scriptContextRedeemer == redeemer &&
+       ctx.scriptContextTxInfo.txInfoRedeemers == [(.Spending own.txInInfoOutRef, redeemer)] &&
+       ctx.scriptContextTxInfo.txInfoSignatories == [key 3, key 4, key 5, key 6])
+    check "Rotate: preserve the successor and the balanced payout in both orders"
+      (ctx.scriptContextTxInfo.txInfoFee == 200000 && ctx.scriptContextTxInfo.txInfoOutputs ==
+        [TxModels.TxBuilder.toScript hash (TxModels.TxBuilder.ada 2200000) (committee middle),
+         TxModels.TxBuilder.toKey (key 8) (TxModels.TxBuilder.ada 2800000)] &&
+       reversed == TxModels.TxM014.rotate hash {leaves with payoutFirst := true} &&
+       reversed.scriptContextTxInfo.txInfoOutputs != ctx.scriptContextTxInfo.txInfoOutputs)
+    for candidate in [ctx, reversed] do
+      check "Rotate: original and reversed contexts meet the model validity predicate"
+        (CardanoLedgerApi.V3.validScriptContext candidate)
+      match run candidate with
+      | some (.Halt (.VCon .Unit)) => check "Rotate: only the correct successor accepts" shouldAccept
+      | some .Error => check "Rotate: incorrect successor explicitly rejects" (!shouldAccept)
+      | _ => throw (IO.userError "Rotate: expected a terminal unit or explicit error")
 
 def unit : IO Unit := do
   let reviewed ← IO.ofExcept (← CombinedCheck.read "Formal/Universal/Properties/UP015/Tests/Expected/combined-checks.json")
   let [expected] := reviewed.toList | throw (IO.userError "missing reviewed combination fixture")
   let catalogue ← IO.ofExcept (← Catalogue.load #[property] models)
-  check "UP-015 registers using only its property-owned declaration" (catalogue.checks == #[id, { id with modelId := "TxM-012" }, { id with modelId := "TxM-013" }])
+  check "UP-015 registers using only its property-owned declaration"
+    (catalogue.checks == #[id, {id with modelId := "TxM-012"}, {id with modelId := "TxM-013"},
+      {id with modelId := "TxM-014"}])
   let configured ← IO.ofExcept (catalogue.loadCheck id)
   let previous ← IO.ofExcept (← Formal.Universal.Workflow.Tests.Legacy.Candidates.Catalogue.loadCheck "UP-015" 1 "TxM-007")
   let input ← IO.ofExcept ((← Input.read fixture "linear_vesting.linear_vesting").mapError toString)
@@ -143,6 +202,7 @@ def unit : IO Unit := do
       (source.source.splitOn "abbrev claim := Formal.Universal.TxModels.TxM007.claim").length == 2)
   let vault ← IO.ofExcept ((← Input.read "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json" "vault.vault").mapError toString)
   receiptPlans catalogue vault.target.compiledCode
+  rotateChecks catalogue
   match Generator.generateOne configured vault.target "Generated.Unsupported" with
   | .error error => check "the existing model admission boundary remains" (error.kind == .unsupported)
   | .ok _ => throw (IO.userError "UP-015 admitted the unsupported vault/model combination")
@@ -157,7 +217,7 @@ def unit : IO Unit := do
   let source ← IO.FS.readFile "Formal/Universal/Properties/UP015/Run.lean"
   check "the property run file needs no direct model imports"
     (!(source.splitOn "\n").any (·.startsWith "import Formal.Universal.TxModels.Definitions."))
-  IO.println "Declarative UP-015 unit checks passed: versioned registration, component bindings, resolved targets and compiled receipt controls."
+  IO.println "Declarative UP-015 unit checks passed: versioned registration, component bindings, resolved targets and compiled receipt and rotation controls."
 
 def negativeControl : IO Unit := do
   let input ← IO.ofExcept ((← Input.read fixture "linear_vesting.linear_vesting").mapError toString)

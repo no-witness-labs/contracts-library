@@ -11,12 +11,21 @@ contexts and a bound of 1,000,000 CEK steps. [Statement](OrderPolicy.lean) ·
 | TxM-007 | Vesting Claim | Allows either order of the continuation and payout. |
 | TxM-012 | Distribution receipt, Indexed (tag 0) | The first output must pay the primary key named in the datum. |
 | TxM-013 | Distribution receipt, Unordered (tag 1) | Allows either order of the two payments. |
+| TxM-014 | Quorum certificate, Rotate (tag 2) | Allows either order of the successor output at the spent address and the key payout. |
 
 The receipt models use two key payments of 3 ADA and 2 ADA. The named recipients,
 actual payees, output order and signers vary independently. The compiled receipt
 hash binds the spending input. The model supplies its order policy from the
 [action specification](../../Workflow/Tests/Projects/property-compatibility/README.md).
 [Receipt context](../../TxModels/Receipt.lean) · [Receipt order policies](../../TxModels/ReceiptOrderPolicy.lean)
+
+The Rotate model fixes committee `[A, B, C]`, rotation `B → D` and signatures
+from all four keys. One script input funds a successor at the spent full
+address, one payout to a key and a fee. The three proposed committee members
+in the successor datum vary independently of the input committee and redeemer.
+The payout key, ADA split and output order also vary. The validator identifies
+its successor by full address, so the model permits both positions.
+[Rotate context](../../TxModels/Definitions/TxM014.lean) · [Validator](../../Workflow/Tests/Projects/property-compatibility/validators/quorum_certificate.ak)
 
 ## Each component has its own applicability evidence
 
@@ -34,16 +43,16 @@ and evidence proves the other branch unreachable. The accepted baseline alone ca
 establish a positive reorder verdict. [Equivalent decomposition](OrderPolicy.lean)
 
 The vesting Claim model admits two pinned, unparameterized Plutus V3 programs
-and covers one signer and one vested asset. The receipt models admit the pinned
-Aiken 1.1.21 receipt program. These checks cover the selected action, output
+and covers one signer and one vested asset. The receipt and Rotate models admit their respective pinned
+Aiken 1.1.21 programs. These checks cover the selected action, output
 family and bound. General payment correctness, wider transaction shapes and
 permutations that require redeemer updates need separate evidence.
 [Vesting artifacts](../../TxModels/Artifacts/LinearVesting.lean) ·
 [Frozen receipt proofs and crossed-policy controls](Tests/ReceiptOrderPolicy.lean)
 
-## Run the receipt checks
+## Run the receipt and rotation checks
 
-In the [built receipt project](../../Workflow/Tests/Projects/property-compatibility/README.md#check-receipt-output-reversal),
+In the [built Aiken project](../../Workflow/Tests/Projects/property-compatibility/README.md#check-output-order),
 run `plutus-upv run`. Inspect UP-015 v2 under **Verdicts by component** and in the
 printed review. The applicability witnesses for Indexed and Unordered reach opposite
 reorder branches.

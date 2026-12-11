@@ -29,8 +29,8 @@ five-minute default; `--timeout-ms` can override it.
 The demo's blueprint, build cache, and optional generated artifacts stay ignored
 by Git. No automatic Aiken build is added to the app or aggregate workflow tests.
 
-The default command plans 26 property/model combinations for each validator,
-78 in total. The terminal shows what completed for this build. For UP-000 and
+The default command plans 27 property/model combinations for each validator,
+81 in total. The terminal shows what completed for this build. For UP-000 and
 UP-004, inspect the results for the two spending models on each vault. TxM-010
 requires one input. TxM-011 also permits a key input. Each model binds the
 script input to the supplied validator's hash. The linear-vesting datum falls

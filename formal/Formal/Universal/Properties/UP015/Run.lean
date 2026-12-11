@@ -31,7 +31,9 @@ def run : Formal.Universal.Workflow.Declarative.PropertyRun := {
     { id := "TxM-012", limitations := #[
       "The pinned Indexed receipt action requires the primary named key at output zero."] },
     { id := "TxM-013", limitations := #[
-      "The pinned Unordered receipt action permits either order of the two key payments."] }]
+      "The pinned Unordered receipt action permits either order of the two key payments."] },
+    { id := "TxM-014", limitations := #[
+      "The pinned quorum Rotate action permits either order of its unstaked successor and a key payout. Committee, member replacement, and four signatories are fixed."] }]
   statement := { definition := ``OrderPolicy.statement, arguments := #[] }
   components := policyChecks
   theoremPrefix := "orderPolicy"
