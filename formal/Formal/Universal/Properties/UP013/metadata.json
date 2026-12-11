@@ -16,14 +16,14 @@
       "The check tests one range policy. Its suitability for an action depends on the action specification."
     ],
     "preconditions": [
-      "The target is an unparameterized Plutus V3 spending program. TxM-007 and TxM-008 admit the two pinned vesting programs. TxM-016 binds the script input to the hash of the supplied target.",
+      "TxM-018 admits unparameterized Plutus V3 spending programs. The shared profile uses the supplied target's script hash. Two pinned linear-vesting programs with a sole spend handler also admit the Claim and Cancel profiles.",
       "The original is model-valid and is accepted. Its changed context must also be model-valid."
     ],
     "limitations": [
-      "TxM-007 and TxM-008 fix the Claim and Cancel geometries, one signer and one vested asset. Their script credential is a symbolic input.",
-      "TxM-016 has one script input, an optional ADA input, one optional asset, independent signers and one or two balanced outputs. A result is scoped to that family.",
-      "All three constructors provide a finite lower bound and no upper bound. The mutation sets the whole range to (-infinity, +infinity) with the registered encoding. Other fields remain fixed.",
-      "Explicit rejection requires an error or a non-unit halt within the CEK allowance. An exhausted evaluation or solver timeout does not prove rejection. Separate applicability evidence is required.",
+      "Claim and Cancel retain their historical transaction shapes with one signer, one vested asset and a symbolic script credential.",
+      "The shared profile has one script input, an optional ADA input, one optional asset, independent signers and one or two balanced outputs.",
+      "All three profiles start with a finite lower bound and no upper bound. The mutation replaces the range with (-infinity, +infinity), preserving every other field.",
+      "Explicit rejection requires an error or a non-unit halt within the CEK allowance. Each admitted profile requires its own applicability witness. A timeout leaves the affected proof open.",
       "Compiled-model validity and the CEK bound do not establish ledger inclusion, deployed applicability or a protocol requirement to use a time bound."
     ]
   },

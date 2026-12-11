@@ -1,7 +1,6 @@
 import Formal.Universal.TxModels.SpendingShape
 import Formal.Universal.Properties.UP012.SignerPosition
-import Formal.Universal.TxModels.Definitions.TxM007
-import Formal.Universal.TxModels.Definitions.TxM008
+import Formal.Universal.TxModels.Definitions.TxM018
 import Formal.Universal.TxModels.Definitions.TxM009
 
 /-! An experimental spending family with one script input, an optional ADA fee input,
@@ -46,19 +45,7 @@ def singlePayout (p : TxM009.SpendLeaves) : Shape := {
   ownAda := p.inputAda, fee := p.fee, datum := .Constr 0 [.B p.owner], redeemer := .Constr 0 []
   outputs := .one (.key p.recipient) }
 
-def vestingClaim (p : TxM007.ClaimLeaves) : Shape :=
-  let datum := vestingDatum p.beneficiary p.locker p.name p.total p.start p.finish p.recovery
-  { script := p.script, prevTx := p.prevTx, txId := p.txId, validFrom := p.now
-    ownAda := p.scriptAda, fee := p.fee, datum, redeemer := toData Types.VestingRedeemer.Claim
-    asset := some ⟨vestedPolicy, p.name, p.total⟩, feeInput := some (p.signer, p.feeInputAda)
-    outputs := .two (.continuation datum) p.keptAda p.kept (.key p.signer) }
-
-def vestingCancel (p : TxM008.CancelLeaves) : Shape := {
-  script := p.script, prevTx := p.prevTx, txId := p.txId, validFrom := p.now
-  ownAda := p.scriptAda, fee := p.fee
-  datum := vestingDatum p.beneficiary p.locker p.name p.total p.start p.finish p.recovery
-  redeemer := toData Types.VestingRedeemer.Cancel, asset := some ⟨vestedPolicy, p.name, p.total⟩
-  feeInput := some (p.signer, p.feeInputAda), outputs := .one (.key p.signer) }
+export Formal.Universal.TxModels.TxM018 (vestingClaim vestingCancel)
 
 /-- Choosing the registered signer recovers the original context. Any other signer list
     changes precisely the signatory field, including when a key also funds or receives an output. -/

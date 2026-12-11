@@ -43,7 +43,7 @@ def defaultSuites : Array Suite := #[
   ⟨"UP-001 whole-workflow scenario", "workflow_up001_tests"⟩,
   ⟨"UP-000 shared spending existence and rejection control", "workflow_up000_tests"⟩,
   ⟨"UP-004 shared spending rejection and permissive control", "workflow_up004_tests"⟩,
-  ⟨"UP-013 scoped Claim/Cancel range scenario", "workflow_up013_tests"⟩,
+  ⟨"UP-013 shared and vesting range scenario", "workflow_up013_tests"⟩,
   ⟨"UP-011 scoped Claim continuation scenario", "workflow_up011_tests"⟩,
   ⟨"UP-014 scoped Claim datum scenario", "workflow_up014_tests"⟩,
   ⟨"UP-007 scoped Claim staking scenario", "workflow_up007_tests"⟩,

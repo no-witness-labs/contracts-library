@@ -28,7 +28,7 @@ def tryRangeVacuity (isMain : Bool) : TacticM Bool := do
     `(tactic| refine (iff_false_intro (noApplicability _ _ _ _ (by unfold noRawUnit; intro d; blaster))).2 ?_)
   let found ← trySolverCertificate attempt (if isMain then ``True else ``False)
     "UP-013 auxiliary nonacceptance proof"
-  if found then logInfo "UP-013 TxM-016 proved no serialized input can reach unit"
+  if found then logInfo "UP-013 shared proved no serialized input can reach unit"
   return found
 
 end Formal.Universal.Properties.UP013

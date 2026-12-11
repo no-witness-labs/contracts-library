@@ -18,7 +18,7 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM017.lean
+    TxM018.lean
 ```
 
 | File | Contents |
@@ -53,6 +53,7 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-015 | `TxM015.spend` | [TxM015.lean](Definitions/TxM015.lean) |
 | TxM-016 | `TxM016.spend` | [TxM016.lean](Definitions/TxM016.lean) |
 | TxM-017 | `TxM017.ctx` | [TxM017.lean](Definitions/TxM017.lean) |
+| TxM-018 | `TxM018.spend` | [TxM018.lean](Definitions/TxM018.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.
@@ -77,6 +78,11 @@ TxM-017 admits unparameterized Plutus V3 programs and supplies six typed purpose
 UP-001 checks the cases absent from each target’s declared handlers. The six earlier
 models retain their original fixed-purpose meanings for historical evidence. Spending
 schema requirements and pinned-artifact admission remain available for other models.
+
+TxM-018 uses one spending constructor for UP-013. Its shared family binds the
+script credential to the selected target. The two pinned vesting programs also
+admit Claim and Cancel with their original symbolic script credentials. Each
+admitted component has a separate applicability check within the pairing.
 
 Use `Formal.Universal.TxModels.Index.toJson` when a JSON consumer needs the catalogue.
 There is no separately authored model JSON list. The application checks the

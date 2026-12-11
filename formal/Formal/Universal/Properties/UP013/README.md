@@ -32,20 +32,20 @@ contracts. It discusses a missing start in general. The registered mutation
 replaces **both** bounds. [Catalogue issue #34](https://github.com/no-witness-labs/contracts-library/issues/34)
 · [Vesting specification](../../../../../docs/vesting/spec.md)
 
-## What each model checks
+## TxM-018 spending profiles
 
-| Model | Spending family |
+| Component | Spending family |
 | --- | --- |
-| TxM-007 | Pinned vesting Claim with two inputs, two outputs, one signer and one vested asset. |
-| TxM-008 | Pinned vesting Cancel with two inputs, one output, one signer and one vested asset. |
-| TxM-016 | Target-hash-bound input with independently varying signers, datum and redeemer, an optional ADA input, and one or two balanced outputs. |
+| Claim | Pinned vesting Claim with two inputs, two outputs, one signer and one vested asset. |
+| Cancel | Pinned vesting Cancel with two inputs, one output, one signer and one vested asset. |
+| Shared | Target-hash-bound input with independently varying signers, datum and redeemer, an optional ADA input, and one or two balanced outputs. |
 
 The two vesting families admit the historical reference program and the frozen
-Aiken 1.1.21 example. Their script credential is a symbolic field. TxM-016 uses
+Aiken 1.1.21 example. Their script credential is a symbolic field. The shared profile uses
 the supplied program’s hash for the script input and continuations. All three
 families start with a finite lower bound and no upper bound. The mutation changes
 only the validity range. [Vesting program pins](../../TxModels/Artifacts/LinearVesting.lean)
-· [Shared spending model](../../TxModels/Definitions/TxM016.lean)
+· [Merged spending model](../../TxModels/Definitions/TxM018.lean)
 
 If a program accepts both a valid original transaction and its valid unbounded
 variant, those two executions falsify the universal on any family containing
@@ -55,9 +55,14 @@ also requires the guarded rule over its full domain and a separate applicability
 witness. The validity and CEK predicates describe the model; ledger inclusion
 and the protocol’s intended timing requirements require separate evidence.
 
-TxM-016 checks applicability in its own module before attempting the universal,
-under the same per-pair wall deadline. The runner retains a completed applicability
-result if the universal later times out.
+The workflow checks the admitted components in Claim, Cancel, Shared order under
+one pairing deadline. Each has a separate applicability witness and universal
+claim. A witness from any profile establishes that the union has an applicable
+input. Each component needs its own witness for a qualified PASS. A shared
+timeout leaves a completed Claim or Cancel verdict visible. On
+other spending programs the shared verdict decides the check, and the two
+vesting components appear as skipped. Historical records use TxM-007, TxM-008
+and TxM-016. [Registration](Run.lean) · [Family equivalences](Tests/Merged.lean)
 
 The proof tactic tries existing model inputs and checks the original program on
 both transactions. It can certify uniform explicit error after the change by

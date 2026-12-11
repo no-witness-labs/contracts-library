@@ -25,9 +25,9 @@ private def rejects (fuel : Nat) (c : ScriptContext) : Prop :=
 
 -- The failed mutation proof must leave the original universal goal for the solver.
 /--
-info: UP-013 TxM-016 skipped nonacceptance proof: native candidate 0 reaches unit on the original context
+info: UP-013 shared skipped nonacceptance proof: native candidate 0 reaches unit on the original context
 ---
-info: UP-013 TxM-016 searching the original full model
+info: UP-013 shared searching the original full model
 ---
 info: ✅ Valid
 -/
@@ -40,7 +40,7 @@ example : statement validScriptContext (accepts 50) (rejects 50) (fun _ : Leaves
 /--
 info: UP-013 auxiliary nonacceptance proof: ✅ Valid
 ---
-info: UP-013 TxM-016 proved no serialized input can reach unit
+info: UP-013 shared proved no serialized input can reach unit
 ---
 info: ✅ Valid
 -/

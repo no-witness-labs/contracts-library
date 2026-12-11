@@ -107,15 +107,16 @@ lake exe workflow_review_tests
 | [UP008](UP008/README.md) | Native app/engine Claim fixed-junk rejection with expected official FAIL, linked applicability, retained output, skip paths, and compiled exact-asset enforcing control PASS | Native UP-008, TxM-007, and the original UP012 fixture |
 | [UP011](UP011/README.md) | Native app/engine Claim payment-credential rejection, linked applicability, retained output, skip paths, and the compiled address-ignoring control | Native UP-011, TxM-007, and the original UP012 fixture |
 | [UP012](UP012/README.md) | Four original vesting propositions, native TxM-009 vault and reusable preparation checks, unsupported-profile handling, and a semantic negative control | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP012` plus test-owned vesting and vault profiles |
-| [UP013](UP013/README.md) | Native app/engine fully unbounded-range rejection, linked applicability, retained output, pinned vesting and shared-model controls | Native UP-013 on TxM-007/008/016 |
+| [UP013](UP013/README.md) | Native app/engine fully unbounded-range rejection, linked applicability, retained output, pinned vesting and shared-model controls | Native UP-013 on TxM-018 with separate Claim, Cancel and shared component results |
 | [UP014](UP014/README.md) | Native app/engine Claim empty-list datum rejection, linked applicability, retained output, skip paths, and the compiled datum-ignoring control | Native UP-014, TxM-007, and the original UP012 fixture |
 | [UP015](UP015/README.md) | Claim output swap, nonidentity applicability, shared-model app scenarios, unsupported-profile handling, and a counterfactual rejection control | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP015`, native TxM-007, and shared test-only linear-vesting preparation |
 
 The UP001/UP012 scenario harnesses preserve the old report contract through the internal legacy fixture driver.
 UP000, UP004, UP007, UP008, UP011, UP013, and UP014 use the native catalogue and app with `UP012/Inputs/plutus.json`.
-UP007, UP008, UP011, and UP014 register only TxM-007 Claim; the other three use TxM-007/008.
-Their property-owned skip rules exclude the second native-allowlist
-vesting artifact. Public CLI runs remain separate from these automated app scenarios.
+UP007, UP008, UP011 and UP014 register TxM-007 Claim and exclude the second vesting
+artifact through their property-owned skip rules. UP000 and UP004 use TxM-016.
+UP013 runs the TxM-018 shared profile on both vesting artifacts alongside its
+pinned Claim and Cancel profiles. Public CLI runs remain separate from these automated app scenarios.
 UP015 reuses the same original fixture and TxM-007.
 
 UP007 and UP008 preserve their native goals' Valid expectations while requiring

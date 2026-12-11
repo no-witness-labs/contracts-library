@@ -9,27 +9,35 @@ namespace Formal.Universal.Workflow.Tests.VacuityControl
 
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Tests.Support
 
-private def selector := "never_accept.never_accept"
+def selector := "never_accept.never_accept"
 def fixture := "Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json"
 
-def planFor (propertyId : String) (p : Declarative.Property) (blueprint : System.FilePath) : IO GenerationPlan := do
+private def sharedSpending : Declarative.Model := {
+  moduleName := "Formal.Universal.TxModels.Definitions.TxM016"
+  runnable := Formal.Universal.TxModels.TxM016.runnable }
+
+def planFor (propertyId : String) (p : Declarative.Property) (blueprint : System.FilePath)
+    (model : Declarative.Model := sharedSpending) : IO GenerationPlan := do
   let t := (← IO.ofExcept ((← Input.read blueprint selector).mapError toString)).target
   let hash ← IO.ofExcept (Preparation.Program.scriptHashHex t.compiledCode)
   check "shared vacuity control pins the frozen never_accept V3 program"
     (hash == "eaef4b02e2a6b394858ca3d4c69e47123e9e1ecb0ea69a050069aacf" &&
      t.plutusVersion == "v3" && t.declaredPurposes == #[.spend])
-  let m : Declarative.Model := {
-    moduleName := "Formal.Universal.TxModels.Definitions.TxM016"
-    runnable := Formal.Universal.TxModels.TxM016.runnable }
-  IO.ofExcept ((Declarative.generate propertyId p m t "Generated").mapError toString)
+  IO.ofExcept ((Declarative.generate propertyId p model t "Generated").mapError toString)
 
 /-- Re-assess the declaration-scoped Lean output from a completed installed workflow run. -/
-def checkRun (propertyId : String) (property : Declarative.Property) (root : System.FilePath) : IO Unit := do
+def checkRun (propertyId : String) (property : Declarative.Property) (root : System.FilePath)
+    (model : Declarative.Model := sharedSpending) : IO Unit := do
   let root ← IO.FS.realPath root
-  let dir := root / "validators" / selector / s!"{propertyId}-v1-TxM-016"
-  let plan ← planFor propertyId property (dir / "input.json")
+  let modelId := model.runnable.metadata.id
+  let dir := root / "validators" / selector / s!"{propertyId}-v1-{modelId}"
+  let plan ← planFor propertyId property (dir / "input.json") model
   let manifest ← IO.ofExcept (Json.parse (← IO.FS.readFile (dir / "execution.json")))
   let saved ← IO.ofExcept (Json.parse (← IO.FS.readFile (dir / "check-result.json")))
+  let skipped := saved.getObjValAs? (Array String) "skipped_components"
+  check "the assessment retains the eligibility exclusions from the native plan"
+    (if plan.skippedComponents.isEmpty then (saved.getObjVal? "skipped_components").toOption.isNone
+     else skipped.toOption == some plan.skippedComponents)
   check "shared rejecting control completed both jobs inside the recorded budget"
     ((manifest.getObjValAs? String "state").toOption == some "completed" &&
      (manifest.getObjValAs? Nat "budgetMs").toOption == some 300000 &&
@@ -79,8 +87,10 @@ def checkRun (propertyId : String) (property : Declarative.Property) (root : Sys
         ((← stringField item "name") == job.name && (← stringField item "module") == job.moduleName &&
          (← stringField item "role") == job.role.label && (← stringField item "statement") == job.statement &&
          (← stringField item "observed") == expected && (item.getObjValAs? Bool "evidenceComplete").toOption == some true)
+    check s!"{job.name}: retained component matches the generated obligation"
+      (#[record, row].all fun item => (item.getObjValAs? String "component").toOption == job.component)
     check s!"{job.name}: shared-model scope and inconclusive row retained"
-      ((← stringField record "txModelId") == "TxM-016" && (← stringField record "property") == propertyId &&
+      ((← stringField record "txModelId") == modelId && (← stringField record "property") == propertyId &&
        (← stringField row "status") == "INCONCLUSIVE")
   IO.println "Shared never_accept readback passed: valid conditional, falsified applicability, inconclusive check."
 

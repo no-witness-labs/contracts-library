@@ -62,7 +62,6 @@ def metadata : Metadata := {
 def runnable : Runnable := {
   metadata
   context := ``claim
-  admission := .pinnedSpending #[Artifacts.LinearVesting.referenceCompiledCode,
-    Artifacts.LinearVesting.aiken1121CompiledCode] }
+  admission := .pinnedSpending Artifacts.LinearVesting.compiledPrograms }
 
 end Formal.Universal.TxModels.TxM007

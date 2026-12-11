@@ -1,6 +1,6 @@
 import Blaster
 import Formal.Universal.Properties.UP013.Vacuity
-import Formal.Universal.TxModels.Definitions.TxM016
+import Formal.Universal.TxModels.Definitions.TxM018
 import Formal.Universal.Support.Execution
 
 namespace Formal.Universal.Properties.UP013
@@ -130,7 +130,7 @@ elab "verifyUP013" : tactic => do
   let domain? := if let .forallE _ type _ _ := goal then some type
     else if goal.isAppOf ``Exists then goal.getAppArgs[0]? else none
   if let some domain := domain? then
-    if ← isDefEq domain (mkConst ``Leaves) then
+    if ← isDefEq domain (mkApp (mkConst ``TxModels.TxM018.Leaves) (mkConst ``TxModels.TxM018.Profile.shared)) then
       let mut acceptedCandidate : Option Nat := none
       for n in [:candidates.length] do
         let i := Syntax.mkNumLit (toString n)
@@ -139,7 +139,7 @@ elab "verifyUP013" : tactic => do
           | .miss => pure ()
           | .applicable => acceptedCandidate := acceptedCandidate.orElse (fun _ => some n)
           | .refuted =>
-            logInfo m!"UP-013 TxM-016 checked accepted range replacement {n}"
+            logInfo m!"UP-013 shared checked accepted range replacement {n}"
             evalTactic (← `(tactic| blaster))
             return
         else
@@ -147,7 +147,7 @@ elab "verifyUP013" : tactic => do
             (candidates[$i]'(by decide)) (by native_decide) (unitSound _ (by native_decide))
             (by native_decide))).2 ?_)
           if ← checkedResidual attempt ``True then
-            logInfo m!"UP-013 TxM-016 checked applicability witness {n}"
+            logInfo m!"UP-013 shared checked applicability witness {n}"
             evalTactic (← `(tactic| blaster))
             return
 
@@ -155,7 +155,7 @@ elab "verifyUP013" : tactic => do
         let cert ← `(tactic| refine (iff_true_intro (uniformPrefixError _ _ 512 _ _ _ (by decide)
           (by intro p; set_option maxRecDepth 8192 in rfl))).2 ?_)
         if ← checkedResidual cert ``True then
-          logInfo "UP-013 TxM-016 verified uniform range-replacement CEK error within 512 steps"
+          logInfo "UP-013 shared verified uniform range-replacement CEK error within 512 steps"
           evalTactic (← `(tactic| blaster))
           return
       let probe ← if isMain then
@@ -163,16 +163,16 @@ elab "verifyUP013" : tactic => do
       else
         `(tactic| refine (iff_true_intro (paymentApplies _ _ _ (by unfold applicability; blaster))).2 ?_)
       if ← trySolverCertificate probe (if isMain then ``False else ``True) "UP-013 auxiliary payment proof" then
-        if isMain then logInfo "UP-013 TxM-016 proved a surviving range replacement on symbolic payments"
-        else logInfo "UP-013 TxM-016 proved applicability on symbolic payments"
+        if isMain then logInfo "UP-013 shared proved a surviving range replacement on symbolic payments"
+        else logInfo "UP-013 shared proved applicability on symbolic payments"
         evalTactic (← `(tactic| blaster))
         return
       if let some n := acceptedCandidate then
-        logInfo m!"UP-013 TxM-016 skipped nonacceptance proof: native candidate {n} reaches unit on the original context"
+        logInfo m!"UP-013 shared skipped nonacceptance proof: native candidate {n} reaches unit on the original context"
       else if ← tryRangeVacuity isMain then
         evalTactic (← `(tactic| blaster))
         return
-      logInfo "UP-013 TxM-016 searching the original full model"
+      logInfo "UP-013 shared searching the original full model"
   evalTactic (← `(tactic| blaster))
 
 end Formal.Universal.Properties.UP013
