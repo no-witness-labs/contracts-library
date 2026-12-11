@@ -82,6 +82,23 @@ The [finite-lower-bound variant](LowerBound.lean) preserves upper bounds when it
 removes a finite start. Its relation to this particular fully unbounded
 replacement is checked for the historical action families. [Domain checks](Tests/Domains.lean)
 
+## Shared vesting proof coverage
+
+On both pinned programs, the shared claim reduces to Claim and Cancel. Every
+other redeemer reaches explicit CEK error within 320 steps. An original with
+no signers reaches error within 1,200 steps for every datum and redeemer, so
+such a transaction cannot witness applicability. [Action reduction](Tests/SharedVesting.lean)
+· [Unsigned originals](Tests/VestingUnsigned.lean)
+
+For a key credential whose key is first in the signer list, the proof covers all
+shared transaction geometries, arbitrary subsequent signers and arbitrary
+integer schedule values in the fields read by the action. The unbounded-range
+mutation reaches explicit error within 1,100 steps on Claim and 933 on Cancel.
+Both programs have accepted, model-valid originals in these families. The
+registered shared claim still includes other credential and datum shapes and
+transactions whose authorizing key appears later. Its full verdict remains
+open. [Key-first proof and witnesses](Tests/VestingAuthorization.lean)
+
 ## Validation
 
 Run `lake exe workflow_declarative_up013_tests` and `lake exe workflow_up013_tests`
