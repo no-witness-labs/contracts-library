@@ -151,6 +151,27 @@ theorem settingsOutputDatum_eq_some {policy : ScriptHash} {name : TokenName} {o 
   | NoOutputDatum => simp [hd] at h
   | OutputDatumHash _ => simp [hd] at h
 
+/-- The parts of `continuationDatum`: the output at `outIx` has the full address of
+the spent UTxO, an inline datum, no reference script, and only the NFT (under the
+script hash of the spent UTxO) and ADA. -/
+theorem continuationDatum_eq_some {p : Params} {own : TxOut} {info : TxInfo} {outIx : Int}
+    {raw : Data} (h : continuationDatum p own info outIx = some raw) :
+    ∃ sh o, scriptHashOf own = some sh ∧ outputAt info.txInfoOutputs outIx = some o ∧
+      o.txOutAddress = own.txOutAddress ∧
+      o.txOutDatum = .OutputDatum raw ∧ o.txOutReferenceScript = none ∧
+      holdsOnlyNft sh p.tokenName o.txOutValue = true := by
+  unfold continuationDatum at h
+  cases hsh : scriptHashOf own with
+  | none => simp [hsh] at h
+  | some sh =>
+    cases ho : outputAt info.txInfoOutputs outIx with
+    | none => simp [hsh, ho] at h
+    | some o =>
+      by_cases ha : o.txOutAddress = own.txOutAddress
+      · simp [hsh, ho, ha] at h
+        exact ⟨sh, o, rfl, rfl, ha, settingsOutputDatum_eq_some h⟩
+      · simp [hsh, ho, ha] at h
+
 /-! ## The spend endpoint
 
 Each spend theorem starts from `hown : ownInputOf ctx = some own`: the script spends
