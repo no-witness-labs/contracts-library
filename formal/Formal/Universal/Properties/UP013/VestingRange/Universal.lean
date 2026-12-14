@@ -1,14 +1,13 @@
-import Formal.Universal.Properties.UP013.Tests.VestingRange.Claim
-import Formal.Universal.Properties.UP013.Tests.VestingRange.Cancel
-import Formal.Universal.Properties.UP013.Tests.VestingResidual
+import Formal.Universal.Properties.UP013.VestingRange.Claim
+import Formal.Universal.Properties.UP013.VestingRange.Cancel
+import Formal.Universal.Properties.UP013.VestingRange.Credentials
 
-namespace Formal.Universal.Properties.UP013.Tests.VestingRange
+namespace Formal.Universal.Properties.UP013.VestingRange
 
 open CardanoLedgerApi.V3 (validScriptContext)
 open PlutusCore.ByteString (ByteString)
 open SharedVesting (Artifact shared accepts rejects)
 open VestingCredentials (keyShapeOf keyedActionsExact)
-open VestingAuthorization (targetHash)
 open Support (ledgerFuel)
 
 /-- The unchanged bounded range property over every shared-model leaf. Each
@@ -27,11 +26,4 @@ theorem sharedRange (a : Artifact) (hash : ByteString) :
     rw [hd] at accepted ⊢
     exact Cancel.rawRejects a hash key p tag other cs fields ledgerFuel accepted
 
-/-- The published later-signer control supplies a separately checked applicable
-    shared transaction at each actual target hash. -/
-theorem sharedRangeApplicable (a : Artifact) :
-    applicability validScriptContext (accepts a ledgerFuel) (shared (targetHash a)) := by
-  obtain ⟨p, valid, accepted, changed⟩ := VestingResidual.laterSignerApplicable a .claim
-  exact ⟨p.val, valid, accepted, changed⟩
-
-end Formal.Universal.Properties.UP013.Tests.VestingRange
+end Formal.Universal.Properties.UP013.VestingRange

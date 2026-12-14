@@ -1,11 +1,11 @@
-import Formal.Universal.Properties.UP013.Tests.VestingRange.Composition
+import Formal.Universal.Properties.UP013.VestingRange.Composition
 import PlutusCore.UPLC.BuiltinFunctions.ByteString
 
 /-! Both vesting programs call a signer-list membership function. The certificate
 counts its actual CEK steps and returns the Boolean result to the supplied
 continuation. Applications establish the entry-state equality for each program. -/
 
-namespace Formal.Universal.Properties.UP013.Tests.VestingRange.Signer
+namespace Formal.Universal.Properties.UP013.VestingRange.Signer
 open Composition (Prefix Running)
 open PlutusCore.ByteString (ByteString)
 open PlutusCore.Data (Data)
@@ -118,9 +118,9 @@ theorem search (c k needle xs) :
       simpa [cost, membership, eq] using
         joinPrefix (joinPrefix (prefixOfAdvance tested) (prefixOfAdvance (miss_advance c k needle h t))) ih
 
-end Formal.Universal.Properties.UP013.Tests.VestingRange.Signer
+end Formal.Universal.Properties.UP013.VestingRange.Signer
 
-namespace Formal.Universal.Properties.UP013.Tests.VestingRange.SearchBridge
+namespace Formal.Universal.Properties.UP013.VestingRange.SearchBridge
 open PlutusCore.ByteString (ByteString)
 open PlutusCore.UPLC.CekMachine (State Stack)
 open PlutusCore.UPLC.CekValue (Environment CekValue)
@@ -158,4 +158,4 @@ theorem searchAt {s : State} {key : ByteString} {xs : List ByteString}
     Prefix (cost key xs) s (result (continuation s) (membership key xs)) :=
   h ▸ Signer.search (captures (dropEnv 2 (environment s))) (continuation s) key xs
 
-end Formal.Universal.Properties.UP013.Tests.VestingRange.SearchBridge
+end Formal.Universal.Properties.UP013.VestingRange.SearchBridge

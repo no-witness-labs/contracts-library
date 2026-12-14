@@ -87,7 +87,7 @@ replacement is checked for the historical action families. [Domain checks](Tests
 On both pinned programs, the shared claim reduces to Claim and Cancel. Every
 other redeemer reaches explicit CEK error within 320 steps. An original with
 no signers reaches error within 1,200 steps for every datum and redeemer, so
-such a transaction cannot witness applicability. [Action reduction](Tests/SharedVesting.lean)
+such a transaction cannot witness applicability. [Action reduction](VestingRange/SharedVesting.lean)
 · [Unsigned originals](Tests/VestingUnsigned.lean)
 
 The active credential is the beneficiary on Claim and the locker on Cancel. If
@@ -95,7 +95,7 @@ its field has no decodable key, the original reaches error within 1,100 steps,
 even with arbitrary signers. If the decoded key is the first signer, the
 unbounded mutation reaches error within 1,100 steps on Claim and 933 on Cancel.
 This covers arbitrary raw datum tails, including missing or malformed schedule
-fields. [Credential proof](Tests/VestingCredentials.lean) · [First-signer proof](Tests/VestingFirstSigner.lean)
+fields. [Credential proof](VestingRange/Credentials.lean) · [First-signer proof](Tests/VestingFirstSigner.lean)
 
 For both compiled vesting programs, Lean proves the full shared UP-013 claim at
 1,000,000 CEK steps for arbitrary signer lists. The original and mutated
@@ -104,12 +104,14 @@ If the search fails, the original cannot reach unit. If it succeeds, whatever
 fuel suffices for original acceptance also suffices for explicit rejection of
 the mutation. This includes arbitrarily many preceding signers and all raw
 datum fields. Each artifact has independent, model-valid applicability evidence
-at its actual script hash. [Shared theorem and applicability](Tests/VestingRange/Universal.lean)
+at its actual script hash. [Shared theorem](VestingRange/Universal.lean)
 · [Later-signer controls](Tests/VestingResidual.lean)
 
-The installed pilot previously reported TIMEOUT on this shared component. The
-proof is available in the Lean test library; the default workflow still uses
-the search tactic described above.
+For the two admitted vesting programs the workflow selects the shared theorem
+by compiled bytes. Lean checks the decoded program and applies the theorem
+to the actual generated goal at the supplied script hash. The applicability
+module still establishes its own witness. Other programs use the general
+search. [Proof selection](Run.lean) · [Verified application](VestingRange/Verify.lean)
 
 ## Validation
 

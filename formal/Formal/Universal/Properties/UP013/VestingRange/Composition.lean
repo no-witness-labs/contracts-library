@@ -1,6 +1,6 @@
 import Formal.Universal.Support.Execution
 
-namespace Formal.Universal.Properties.UP013.Tests.VestingRange.Composition
+namespace Formal.Universal.Properties.UP013.VestingRange.Composition
 
 open PlutusCore.UPLC.CekMachine (State step runSteps cekExecuteProgram initialState applyParams)
 open PlutusCore.UPLC.Term (Term Program)
@@ -82,4 +82,4 @@ theorem program_rejection (p : Program) (original changed : List Term) (fuel : N
     have out := proof fuel accepted
     simp [rejectedWithin, out]
 
-end Formal.Universal.Properties.UP013.Tests.VestingRange.Composition
+end Formal.Universal.Properties.UP013.VestingRange.Composition

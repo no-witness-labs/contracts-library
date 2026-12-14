@@ -91,7 +91,7 @@ private theorem uniformPrefixError {A} (program : Program) (fuel prefixFuel : Na
     trivial
 
 open Lean Elab Tactic Meta in
-private def checkedResidual (attempt : Syntax) (expected : Name) : TacticM Bool := do
+def checkedResidual (attempt : Syntax) (expected : Name) : TacticM Bool := do
   let before ← saveState
   let found ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
     evalTactic attempt

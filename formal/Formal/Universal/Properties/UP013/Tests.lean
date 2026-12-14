@@ -1,4 +1,4 @@
-import Formal.Universal.Properties.UP013.Tests.VestingRange.Universal
+import Formal.Universal.Properties.UP013.VestingRange.Verify
 import Formal.Universal.Properties.UP013.Tests.VestingResidual
 import Formal.Universal.Properties.UP013.Tests.SharedActions
 import Formal.Universal.Properties.UP013.Tests.CandidateRouting
@@ -62,9 +62,12 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
       (mainJob.statement == s!"Formal.Universal.Properties.UP013.statement validScriptContext (accepts 1000000) (rejects 1000000) {ctx}" &&
        support.statement == s!"Formal.Universal.Properties.UP013.applicability validScriptContext (accepts 1000000) {ctx}")
     for (job, defn) in [(mainJob, "statement"), (support, "applicability")] do
-      check s!"{job.name} unfolds the native property definition"
-        (plan.modules.any fun m => m.name == job.moduleName && contains m.source
-          s!"theorem {job.name} :\n    {job.statement} := by\n  unfold Formal.Universal.Properties.UP013.{defn}\n  verifyUP013\n")
+      let useProof := profiles == allProfiles && name == "shared" && job.role == .property
+      let tactic := if useProof then "verifyVestingRange" else "verifyUP013"
+      check s!"{job.name} uses its intended proof and the native definition"
+        (plan.modules.any fun m => m.name == job.moduleName &&
+          contains m.source s!"theorem {job.name} :\n    {job.statement} := by\n  unfold Formal.Universal.Properties.UP013.{defn}\n  {tactic}\n" &&
+          contains m.source "import Formal.Universal.Properties.UP013.VestingRange.Verify" == useProof)
   let some types := plan.modules.find? (·.name == "Generated.UP013.Types")
     | throw (IO.userError "missing evaluator module")
   let hash ← IO.ofExcept (Preparation.Program.scriptHashHex target.compiledCode)

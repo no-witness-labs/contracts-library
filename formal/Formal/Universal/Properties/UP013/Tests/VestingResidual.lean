@@ -7,7 +7,8 @@ open CardanoLedgerApi.V3 (validScriptContext)
 open PlutusCore.ByteString (ByteString)
 open TxModels.TxM016 (Leaves candidates)
 open SharedVesting (Artifact shared start accepts rejects rejectsOfError acceptedAction)
-open VestingAuthorization (Action targetHash unitOfBool)
+open VestingAuthorization (targetHash unitOfBool)
+open VestingRange (Action)
 open VestingCredentials (activeKey? acceptedHasKey redeemer)
 open VestingFirstSigner (firstSignerRejects)
 open Support (ledgerFuel runFor)
@@ -85,5 +86,12 @@ theorem laterSignerWitnessRejects (a : Artifact) (action : Action) :
     rejects a ledgerFuel (withRange (shared (targetHash a) (witness action)) rangeAlways) := by
   apply rejectsOfError (n := 1500) _ (by decide)
   cases a <;> cases action <;> exact errorOfBool _ (by native_decide)
+
+/-- The published later-signer control supplies a separately checked applicable
+    shared transaction at each actual target hash. -/
+theorem sharedRangeApplicable (a : Artifact) :
+    applicability validScriptContext (accepts a ledgerFuel) (shared (targetHash a)) := by
+  obtain ⟨p, valid, accepted, changed⟩ := laterSignerApplicable a .claim
+  exact ⟨p.val, valid, accepted, changed⟩
 
 end Formal.Universal.Properties.UP013.Tests.VestingResidual

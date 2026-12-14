@@ -35,6 +35,11 @@ def run : PropertyRun := {
   components := fun _ => #[component .claim, component .cancel, component .shared]
   theoremPrefix := "unboundedRange"
   proofTactic := "verifyUP013"
+  proofFor := fun target job =>
+    if job.role == .property && job.component == some "shared" &&
+        job.txModelId == some "TxM-018" && TxModels.TxM018.admitsVesting target then
+      some ⟨"Formal.Universal.Properties.UP013.VestingRange.Verify", "verifyVestingRange"⟩
+    else none
   applicabilityFirst := fun _ => true
   fuel := 1000000
   scope := "Replace only the validity range with (-infinity, +infinity). " ++

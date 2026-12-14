@@ -2,7 +2,7 @@ import Formal.Universal.Properties.UP013.Definition
 import Formal.Universal.TxModels.Definitions.TxM018
 import Formal.Universal.Support.Execution
 
-namespace Formal.Universal.Properties.UP013.Tests.SharedVesting
+namespace Formal.Universal.Properties.UP013.SharedVesting
 
 open PlutusCore.Data (Data)
 open PlutusCore.ByteString (ByteString)
@@ -141,4 +141,4 @@ theorem applicabilityTwoActions (a : Artifact) (hash : ByteString) :
     · exact ⟨{p with redeemer := .Constr 0 []}, hv, ha, hm⟩
     · exact ⟨{p with redeemer := .Constr 1 []}, hv, ha, hm⟩
 
-end Formal.Universal.Properties.UP013.Tests.SharedVesting
+end Formal.Universal.Properties.UP013.SharedVesting

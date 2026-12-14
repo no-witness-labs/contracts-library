@@ -16,8 +16,9 @@ lake exe workflow_up013_tests
 From the directory of a built example run `plutus-upv run --check UP-013`.
 The reference vesting fixture and the rebuilt example exercise Claim, Cancel and
 shared spending as separate components of TxM-018. Each has a linked
-applicability witness. They share one 300-second pairing deadline. The workflow
-retains each completed component if the broad proof times out. Other admitted
+applicability witness. They share one 300-second pairing deadline. Both programs
+require a supported PASS for all three components, including the shared
+claim proved by the matching compiled vesting theorem. Other admitted
 spending targets exercise the shared component. A mint-only target skips the
 pairing at admission. The synthetic always-accepting control exercises a
 supported falsification of each component. `execution.json` and

@@ -1,4 +1,5 @@
-import Formal.Universal.Properties.UP013.Tests.VestingCredentials
+import Formal.Universal.Properties.UP013.VestingRange.Credentials
+import Formal.Universal.Properties.UP013.Tests.VestingAuthorization
 
 namespace Formal.Universal.Properties.UP013.Tests.VestingFirstSigner
 
@@ -7,7 +8,8 @@ open PlutusCore.Data (Data)
 open TxModels.TxM016 (Leaves)
 open SharedVesting (Artifact start shared rejects rejectsOfError)
 open Support (ledgerFuel runFor)
-open VestingAuthorization (Action keyFirstError)
+open VestingAuthorization (keyFirstError)
+open VestingRange (Action)
 open VestingCredentials (activeKey? redeemer keyShapeOf)
 
 set_option maxRecDepth 32768

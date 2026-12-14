@@ -1,11 +1,11 @@
-import Formal.Universal.Properties.UP013.Tests.VestingAuthorization
-import Formal.Universal.Properties.UP013.Tests.VestingRange.SignerSearch
+import Formal.Universal.Properties.UP013.VestingRange.Guard
+import Formal.Universal.Properties.UP013.VestingRange.SignerSearch
 
 /-! Compiled Claim with an arbitrary signer list. A checked equality of the
 own input references reaches the signer search. Both evaluations spend the
 same fuel there; the two membership results cover every remaining input. -/
 
-namespace Formal.Universal.Properties.UP013.Tests.VestingRange.Claim
+namespace Formal.Universal.Properties.UP013.VestingRange.Claim
 
 open CardanoLedgerApi.IsData.Class (toTerm)
 open PlutusCore.ByteString (ByteString)
@@ -156,4 +156,4 @@ theorem rawRejects (a : Artifact) (hash key : ByteString) (p : Leaves) (tag : In
   cases ep : a.program with
   | Program _ _ => simpa only [ep] using h
 
-end Formal.Universal.Properties.UP013.Tests.VestingRange.Claim
+end Formal.Universal.Properties.UP013.VestingRange.Claim

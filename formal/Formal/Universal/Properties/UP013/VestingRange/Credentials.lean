@@ -1,13 +1,13 @@
-import Formal.Universal.Properties.UP013.Tests.VestingAuthorization
+import Formal.Universal.Properties.UP013.VestingRange.Guard
 
-namespace Formal.Universal.Properties.UP013.Tests.VestingCredentials
+namespace Formal.Universal.Properties.UP013.VestingCredentials
 
 open PlutusCore.Data (Data)
 open PlutusCore.ByteString (ByteString)
 open Formal.Universal.TxModels.TxM016 (Leaves)
 open Support (runFor ledgerFuel)
 open SharedVesting (Artifact shared start accepts rejects rejectsOfError twoActions)
-open VestingAuthorization (Action)
+open VestingRange (Action)
 open CardanoLedgerApi.V3 (validScriptContext)
 
 set_option maxRecDepth 32768
@@ -176,4 +176,4 @@ theorem keyedActionsExact (pin : Artifact) (hash : ByteString) :
     exact ⟨fun p hv ha hm => claim p (acceptedHasKey _ _ _ .claim _ ha) hv ha hm,
             fun p hv ha hm => cancel p (acceptedHasKey _ _ _ .cancel _ ha) hv ha hm⟩
 
-end Formal.Universal.Properties.UP013.Tests.VestingCredentials
+end Formal.Universal.Properties.UP013.VestingCredentials

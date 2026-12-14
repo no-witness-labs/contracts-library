@@ -39,7 +39,7 @@ private def resultDirectory (result : Assessor.CheckResult) : IO System.FilePath
 
 private def vesting (blueprint : String) : IO System.FilePath := do
   startCase s!"UP013: vesting range components on {blueprint}"
-    "Claim and Cancel PASS with separate applicability; broad claim shares their deadline"
+    "Claim, Cancel and Shared PASS with separate applicability under one pairing deadline"
     "Catalogue.loadCheck -> App.Run.runWith -> Engine.verifyOne" 300000
   let run ← runApp blueprint Fixture.selector
   let #[selected] := run.validators[0]!.checks | throw (IO.userError "expected one UP013 pairing")
@@ -77,13 +77,8 @@ private def vesting (blueprint : String) : IO System.FilePath := do
        support.job.statement == s!"Formal.Universal.Properties.UP013.applicability validScriptContext (accepts 1000000) (spend .{part})")
     check s!"{part} retains its own accepted and model-valid witness"
       (support.observed == some .valid && support.status == .pass && support.evidenceComplete)
-    if part == "shared" && result.timedOut then
-      check "a timed-out broad claim remains unresolved and the pairing displays TIMEOUT"
-        (main.observed == some .inconclusive && main.status == .inconclusive && !main.evidenceComplete &&
-         result.status == .inconclusive && selected.displayStatus == "TIMEOUT")
-    else
-      check s!"{part} has a supported completed PASS"
-        (main.observed == some .valid && main.status == .pass && main.evidenceComplete)
+    check s!"{part} has a supported completed PASS"
+      (main.observed == some .valid && main.status == .pass && main.evidenceComplete)
     for row in #[main, support] do
       let #[record] := jobs.filter (fun record =>
         (record.getObjValAs? String "name").toOption == some row.job.name)
@@ -102,10 +97,9 @@ private def vesting (blueprint : String) : IO System.FilePath := do
          (record.getObjVal? "applicability").toOption == some link &&
          (record.getObjVal? "combinedCheck").toOption == some configured.context.binding.combinedCheck.toJson &&
          (record.getObjVal? "transactionModel").toOption == some configured.context.binding.txModel.toJson)
-  let broad := if result.timedOut then "TIMEOUT" else "PASS"
-  check "the app retains both pinned PASS verdicts alongside the broad verdict"
-    (selected.componentVerdicts == #[("claim", "PASS"), ("cancel", "PASS"), ("shared", broad)] &&
-     selected.displayStatus == (if result.timedOut then "TIMEOUT" else "PASS"))
+  check "the app retains all three vesting verdicts"
+    (selected.componentVerdicts == #[("claim", "PASS"), ("cancel", "PASS"), ("shared", "PASS")] &&
+     selected.displayStatus == "PASS" && !result.timedOut)
   let modules ← IO.ofExcept (manifest.getObjVal? "modules" >>= Json.getArr?)
   check "each vesting component executes in order with support before the linked claim"
     ((← modules.mapM (stringField · "name")) == moduleNames)
@@ -120,11 +114,13 @@ private def vesting (blueprint : String) : IO System.FilePath := do
   let modules ← sources.mapM fun source => stringField source "module"
   check "UP013 shared project snapshots are unique" (modules.toList.eraseDups.length == modules.size)
   for name in #[Fixture.model.moduleName,
-      "Formal.Universal.Properties.UP013.Definition", "Formal.Universal.Properties.UP013.Run"] do
+      "Formal.Universal.Properties.UP013.Definition", "Formal.Universal.Properties.UP013.Run",
+      "Formal.Universal.Properties.UP013.VestingRange.Universal"] do
     check s!"UP013 source index retains {name} exactly once" ((modules.filter (· == name)).size == 1)
   for source in sources do
     let name ← stringField source "module"
     let snapshot := run.directory / (← stringField source "source")
+    check "the run imports no test fixtures" (!(name.splitOn ".").contains "Tests")
     check "UP013 shared source snapshots compile successfully and retain their compiled files"
       ((← stringField source "state") == "compiled" &&
        (← (run.directory / (← stringField source "compiled")).pathExists))

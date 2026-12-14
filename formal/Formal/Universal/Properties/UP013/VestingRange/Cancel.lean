@@ -1,11 +1,11 @@
-import Formal.Universal.Properties.UP013.Tests.VestingAuthorization
-import Formal.Universal.Properties.UP013.Tests.VestingRange.SignerSearch
+import Formal.Universal.Properties.UP013.VestingRange.Guard
+import Formal.Universal.Properties.UP013.VestingRange.SignerSearch
 
 /-! Compiled Cancel with an arbitrary signer list. Both runs spend the same fuel
 in the key search; an accepted original leaves enough fuel for explicit rejection
 after replacing the validity range. -/
 
-namespace Formal.Universal.Properties.UP013.Tests.VestingRange.Cancel
+namespace Formal.Universal.Properties.UP013.VestingRange.Cancel
 
 open CardanoLedgerApi.IsData.Class (toTerm)
 open PlutusCore.ByteString (ByteString)
@@ -166,4 +166,4 @@ theorem rawRejects (a : Artifact) (hash key : ByteString) (p : Leaves) (tag : In
   cases ep : a.program with
   | Program _ _ => simpa only [ep] using h
 
-end Formal.Universal.Properties.UP013.Tests.VestingRange.Cancel
+end Formal.Universal.Properties.UP013.VestingRange.Cancel
