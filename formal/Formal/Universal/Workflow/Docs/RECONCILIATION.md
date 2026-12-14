@@ -79,8 +79,8 @@ UP-011 preserves the standalone Claim formula's five premises and
 1,000,000-step allowance. It changes only the first continuation's payment
 credential, preserving staking, value, and datum. Its redirect guard changes both
 address and datum and does not independently establish address reliance.
-TxM-008 Cancel has no continuation; the earlier generated Cancel check remains
-an expected false applicability diagnostic rather than a runnable combination.
+TxM-021 retains Claim separately from wider outputs. Its fixed-input Cancel
+profile proves the redirect guard unreachable.
 The [UP-011 guide](../../Properties/UP011/README.md) records
 that scope and the compiled address-ignoring control. This integration supplies
 neither a full-address rule nor general parity with PR #47's schema-generated
