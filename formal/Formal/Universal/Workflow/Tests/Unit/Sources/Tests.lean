@@ -58,6 +58,30 @@ private def successful : IO Unit := IO.FS.withTempDir fun directory => do
   expectFailure "editing a saved source fails closed" (Sources.prepare session input)
   ensure "tampering error retained" ((← manifest run).getObjValAs? String "error" |>.isOk)
 
+private def parallelDependencies : IO Unit := IO.FS.withTempDir fun directory => do
+  let options ← fixture directory
+  let run := directory / "run"
+  IO.FS.writeFile (directory / "Fixture/Left.lean") "import Fixture.Model\ndef left := modelValue + 1\n"
+  IO.FS.writeFile (directory / "Fixture/Right.lean") "import Fixture.Model\ndef right := modelValue + 2\n"
+  IO.FS.writeFile (directory / "Fixture/Join.lean")
+    "import Fixture.Left\nimport Fixture.Right\nexample : left + right = 17 := rfl\n"
+  let session ← Sources.create run options
+  let _ ← Sources.prepare session (plan "import Fixture.Join\n")
+  let saved ← entries run
+  ensure "each dependency completes once before the join"
+    (saved.size == 5 && saved.all fun entry =>
+      (entry.getObjValAs? String "state").toOption == some "compiled")
+  IO.FS.writeFile (directory / "Fixture/Bad.lean") "import Fixture.Model\ndef wrong : Nat := false\n"
+  IO.FS.writeFile (directory / "Fixture/Broken.lean") "import Fixture.Left\nimport Fixture.Bad\n"
+  let failed := directory / "failed"
+  let second ← Sources.create failed options
+  expectFailure "one branch fails" (Sources.prepare second (plan "import Fixture.Broken\n"))
+  let index ← entries failed
+  for (name, state) in [("Fixture.Left", "compiled"), ("Fixture.Bad", "failed"), ("Fixture.Broken", "captured")] do
+    ensure s!"{name} recorded as {state}" (index.any fun entry =>
+      (entry.getObjValAs? String "module").toOption == some name &&
+      (entry.getObjValAs? String "state").toOption == some state)
+
 private def failureCases : IO Unit := IO.FS.withTempDir fun directory => do
   let options ← fixture directory
   IO.FS.writeFile (directory / "Fixture/Bad.lean") "def broken : Nat := false\n"
@@ -91,5 +115,6 @@ end Formal.Universal.Workflow.Tests.Unit.Sources
 
 def main : IO Unit := do
   Formal.Universal.Workflow.Tests.Unit.Sources.successful
+  Formal.Universal.Workflow.Tests.Unit.Sources.parallelDependencies
   Formal.Universal.Workflow.Tests.Unit.Sources.failureCases
   IO.println "Source bundle tests passed"

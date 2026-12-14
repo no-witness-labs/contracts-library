@@ -197,6 +197,10 @@ filesystem components are encoded safely. Saved check results are compared to
 returned assessments before the index links them. An interrupted index can
 remain unfinished; completion is separate from proof success.
 
+The source compiler groups up to four independent modules at a time and waits
+for every module in a group before starting dependents. Each compiler receives
+the time remaining on the same preparation clock.
+
 Supporting-source capture/compilation has a separate budget of
 `max(timeoutMs, 30000)` per preparation call. Failure retains available sources,
 logs, and index records, produces INCONCLUSIVE, and records an app operational

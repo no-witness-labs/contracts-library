@@ -44,6 +44,7 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 | `applicabilityFirst` | Compile each linked applicability goal before its claim in separate modules. Components run in declaration order under one pairing deadline. |
 | `components` | Named property goals with optional applicability, context specialization and a target-specific exclusion |
 | `fuel` | Positive CEK-step bound used in `{fuel}` argument placeholders |
+| `proofFor` | Select an optional proof module and tactic for a specific target and job. The generated check imports it only where selected. |
 | `proofTactic` | Optional tactic identifier for the unfolded obligation. Defaults to `blaster`. UP-000 can prove existence by native reduction and record the checked candidate index. |
 | `theoremPrefix`, `theoremSuffix` | Generated obligation names; suffix defaults to the context-builder name |
 | `scope` | Shared explanation recorded with the generated jobs |

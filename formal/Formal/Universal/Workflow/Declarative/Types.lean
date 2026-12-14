@@ -29,6 +29,11 @@ structure ModelUse where
   limitations : Array String := #[]
   deriving Inhabited, BEq, Repr
 
+/-- An additional proof module and tactic selected for one generated obligation. -/
+structure ProofMethod where
+  moduleName : String
+  tactic : String
+
 /-- Property-owned instructions. Adding an existing model changes only `models`. -/
 structure PropertyRun where
   models : Array ModelUse
@@ -38,6 +43,8 @@ structure PropertyRun where
   components : Model → Array Component := fun _ => #[]
   /-- Tactic used after unfolding the property definition in a generated job. -/
   proofTactic : String := "blaster"
+  /-- Optional compiled-program proof. Its import is confined to the selected module. -/
+  proofFor : TargetDescription → CheckJob → Option ProofMethod := fun _ _ => none
   theoremPrefix : String
   fuel : Nat
   scope : String

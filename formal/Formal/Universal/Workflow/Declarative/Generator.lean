@@ -117,15 +117,27 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
     | some support => [support.moduleName, job.moduleName]
     | none => [job.moduleName]
   for group in groups.eraseDups do
-    let declarations := (goals.filter (fun (job, _) => job.moduleName == group)).map fun (job, definition) =>
-      s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {run.proofTactic}\n"
-    let checks := String.intercalate "\n" [
+    let mut proofImports := #[]
+    let mut declarations := #[]
+    for (job, definition) in goals do
+      if job.moduleName != group then continue
+      let mut tactic := run.proofTactic
+      if let some method := run.proofFor target job then
+        unless validModuleName method.moduleName && identifier method.tactic do
+          throw ⟨.invalidPlan, "invalid proof module or tactic name"⟩
+        unless proofImports.contains method.moduleName do
+          proofImports := proofImports.push method.moduleName
+        tactic := method.tactic
+      declarations := declarations.push
+        s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {tactic}\n"
+    let extraImports := proofImports.toList.map fun name => s!"import {name}"
+    let checks := String.intercalate "\n" ([
       "-- Generated from property-owned Run.lean and the selected native model.",
       "import Blaster", "import Formal.Universal.Support.Execution",
       s!"import {property.definitionModule}", s!"import {property.runModule}", s!"import {modulePrefix}.Types",
-      s!"import {modulePrefix}.Tx", "", "set_option Elab.async false", "",
+      s!"import {modulePrefix}.Tx"] ++ extraImports ++ ["", "set_option Elab.async false", "",
       s!"namespace {modulePrefix}", "open CardanoLedgerApi.V3 (validScriptContext)", "",
-      String.intercalate "\n" declarations.toList, s!"end {modulePrefix}", ""]
+      String.intercalate "\n" declarations.toList, s!"end {modulePrefix}", ""])
     modules := modules.push ⟨group, checks⟩
   return { targetName := target.name, modules, jobs, notes, skippedComponents }
 
