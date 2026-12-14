@@ -1,7 +1,6 @@
 # Property entries
 
-Use the [property-entry schema](property.schema.json). This guide adds no fields
-or categories.
+Use the [property-entry schema](property.schema.json).
 
 ## Authoring
 
@@ -13,8 +12,13 @@ Each entry requires `id`, `title`, `category`, `summary`, and `theorems`.
 The `id` identifies the property, not a validator. Give the property a descriptive
 title and summarize what it asserts.
 
+The optional `spec_refs` field lists clause IDs from the contract’s `spec.md`.
+Use distinct, nonblank strings in the order you want readers to see them.
+For example, a Settings property can cite `"spec_refs": ["A0", "A2", "A3", "I4", "R3"]`.
+Omit the field when no clauses apply.
+
 The `theorems` field lists fully qualified Lean theorem names. Use `[]` when none
-are available; do not invent theorem names. No other entry fields are allowed.
+are available. Do not invent theorem names.
 
 Copy this draft template and replace its example values:
 

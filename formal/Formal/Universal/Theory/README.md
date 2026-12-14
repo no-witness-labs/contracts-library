@@ -14,7 +14,8 @@ Reusable validator checks (`UP-*`) live in the separate
 
 ## Catalogue entries
 
-Each entry in `properties.json` has five required fields and no others:
+Each entry in `properties.json` has five required fields. The shared schema also
+allows `spec_refs` for properties that cite clauses in a contract’s `spec.md`.
 
 | Field | Meaning |
 | --- | --- |
