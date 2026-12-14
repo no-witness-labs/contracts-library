@@ -4,7 +4,7 @@ import Formal.Universal.TxModels.Definitions.TxM014
 import Formal.Universal.TxModels.Definitions.TxM015
 import Formal.Universal.TxModels.Artifacts.LinearVesting
 import Formal.Universal.TxModels.OrderActions
-import Formal.Universal.Workflow.Preparation.Program
+import Formal.Universal.TxModels.OutputAcceptance
 
 /-! Test-only first-output rules falsified by the frozen compiled validators.
 Each counterexample uses an accepted, rule-compliant original and an accepted
@@ -16,16 +16,10 @@ open CardanoLedgerApi.V3 (ScriptContext TxOut validScriptContext)
 open CardanoLedgerApi.IsData.Class (toTerm)
 open PlutusCore.UPLC.Term (Program)
 open PlutusCore.UPLC.CekMachine (State cekExecuteProgram)
-open PlutusCore.UPLC.ScriptEncoding.Internal
+open Formal.Universal.TxModels.OutputAcceptance (frozenTarget)
 open PlutusCore.ByteString (ByteString)
 open Formal.Universal.Support (ledgerFuel rejectedWithin)
 open Formal.Universal.TxModels
-
-def frozenTarget (code : String) : Lean.Elab.Term.TermElabM Lean.Expr := do
-  let .ok program := singleCborEncodedScriptFromHex? code | throwError "invalid frozen program"
-  let .ok hex := Workflow.Preparation.Program.scriptHashHex code | throwError "invalid script hash"
-  let some raw := hexStringToString hex.data [] | throwError "invalid hash encoding"
-  pure (Lean.toExpr (program, (⟨String.mk raw⟩ : ByteString)))
 
 private def key (n : Nat) : ByteString := ⟨String.mk (List.replicate 28 (Char.ofNat n))⟩
 

@@ -18,7 +18,7 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM020.lean
+    TxM021.lean
 ```
 
 | File | Contents |
@@ -26,7 +26,10 @@ TxModels/
 | [Index.lean](Index.lean) | Legacy metadata index and `Index.toJson` export |
 | [Common.lean](Common.lean) | Metadata fields, context assembly, and transaction builders |
 | [SpendingShape.lean](SpendingShape.lean) | Shared spending context with one script input, an optional fee input, and one or two outputs |
-| [OrderProfiles.lean](OrderProfiles.lean) | Exact program and action selection for UP-015 v2 |
+| [OrderProfiles.lean](OrderProfiles.lean) | Exact program and action selection for output checks |
+| [ContinuationProfiles.lean](ContinuationProfiles.lean) | Separate narrow and wider Claim profiles and the other seven spending actions |
+| [ContinuationGuards.lean](ContinuationGuards.lean) | Proofs that redirect rejection is unreachable on six restricted action families |
+| [OutputAcceptance.lean](OutputAcceptance.lean) | Acceptance for arbitrary output lists on fixed inputs |
 | [OrderActions.lean](OrderActions.lean) | Output-parametric Spend, Cancel, Update and Ratify inputs |
 | [Receipt.lean](Receipt.lean) | Two-payment receipt context and its pinned compiled program |
 | [VestingTypes.lean](VestingTypes.lean) | Types, encodings, and datum helpers for the experimental vesting models |
@@ -58,6 +61,7 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-018 | `TxM018.spend` | [TxM018.lean](Definitions/TxM018.lean) |
 | TxM-019 | `TxM019.context` | [TxM019.lean](Definitions/TxM019.lean) |
 | TxM-020 | `TxM020.spend` | [TxM020.lean](Definitions/TxM020.lean) |
+| TxM-021 | `TxM021.context` | [TxM021.lean](Definitions/TxM021.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.
