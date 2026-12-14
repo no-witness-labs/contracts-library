@@ -71,7 +71,7 @@ Historical Falsified/Valid observations remain the expected official FAIL, with
 both native expectations Valid. The compiled exact-asset enforcing control
 expects a test-only PASS with null official metadata and distinct retained input.
 The [UP-008 guide](../../Properties/UP008/README.md) records
-Cancel's exclusion, applicability qualification, and model/trust limits.
+the TxM-021 profiles, their applicability checks and the historical controls.
 This integration does not implement issue #29's configurable token-count limit
 or establish a vulnerability; #29 and #96 remain open.
 

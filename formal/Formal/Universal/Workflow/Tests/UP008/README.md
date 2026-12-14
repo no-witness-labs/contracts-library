@@ -1,6 +1,7 @@
 # UP-008 workflow scenarios
 
-The UP-008 scenarios preserve an expected official FAIL for guarded rejection
+The [historical Claim scenarios](../../../Properties/UP008/Tests/Historical.lean)
+preserve an expected official FAIL for guarded rejection
 after adding one unit of a fixed junk asset to the original linear-vesting Claim
 continuation. They use
 [UP008/Definition.lean](../../../Properties/UP008/Definition.lean),
@@ -18,13 +19,18 @@ lake exe workflow_up008_tests --control
 lake exe workflow_declarative_up008_tests
 ```
 
-The automated scenario invokes the app API. The public CLI is a separate check:
+The app API scenarios use the historical Claim fixture. The declarative suite
+also checks the current TxM-021 registration against the four examples and both
+vesting programs. It verifies that each profile gets a separate applicability
+check before its main obligation.
+
+The public CLI uses TxM-021. To check the reference vesting program, run
 
 ```sh
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-008 --timeout-ms 300000
 ```
 
-The reference expectation is Falsified for `junkToken_claim` and Valid for
+The historical test expects Falsified for `junkToken_claim` and Valid for
 `junkToken_claim_applies`, producing one official FAIL combination. Both native
 goals still expect Valid; the regression test requires the reference's actual
 Falsified observation and resulting FAIL. A passing regression suite therefore
@@ -33,10 +39,12 @@ fresh execution evidence. The
 [validation record](../../../Properties/UP008/VALIDATION.md)
 records the checked commands and their limits.
 
-The terminal's `Review` path links the `UP-008-v1-TxM-007` directory, containing
-`check-result.json`, execution records, and generated `Types.lean`, `Tx.lean`,
-and `Checks.lean`. Shared captured sources include the selected property and model
-modules. Generated output stays under ignored `formal/output/` folders.
+The CLI review links to `UP-008-v1-TxM-021`. On either vesting program it
+records `claim`, `claimWide` and `cancel` separately. The original Claim retains
+its symbolic script credential. The wider profile binds the program hash and
+allows two independent continuation outputs. Both versions save
+`check-result.json`, execution records and generated Lean sources.
+Generated output stays under ignored `formal/output/` folders.
 A zero app exit means orchestration and retention completed; the individual
 property remains FAIL when its qualified observations falsify the rule.
 
@@ -61,17 +69,22 @@ their datums. Rejection of that combined change does not independently prove
 reliance on either field or on asset composition. Rejection means an error or
 non-unit halt within 1,000,000 CEK steps; fuel exhaustion does not count.
 
-Cancel is not registered. TxM-008 supplies no continuation, making redirection
-the identity and its acceptance/rejection premises incompatible. The preserved
-standalone Cancel applicability is an expected falsification; its vacuous primary
-result provides no mutation coverage.
+The historical standalone Cancel family has no continuation, so redirection
+leaves the context unchanged. TxM-021 also checks Cancel with arbitrary output
+lists on fixed inputs. The compiled program accepts every such list, including
+the redirected one. Both families exclude the joint guards in their respective
+domains. An unreachable guard provides no mutation coverage.
 
 ## Admission and control
 
-The property admits only the original reference fixture. Its run declaration
+The historical TxM-007 binding admits only the original reference fixture. It
 skips the second vesting artifact recognized by native model admission. Native
 admission rejects the incompatible vault. Both paths generate no proof
-obligations and establish no passing property.
+obligations and establish no passing property. The current model instead admits
+the pinned programs for all four examples and the original vesting reference.
+Each profile requires its own evidence. A proved unreachable profile appears
+as not applicable. When every profile is unreachable the summary counts the
+pairing under SKIPPED, with the observations retained in its review.
 
 The enforcing control executes the frozen compiled
 [enforcing program](../../../Properties/UP008/Tests/Standalone/EnforcingControl.lean).
@@ -104,7 +117,7 @@ retained results. Use `--control` to run only the compiled enforcing control.
 ## Scope and earlier evidence
 
 The [property guide](../../../Properties/UP008/README.md) records
-the fixed model, symbolic script credential, original-artifact restriction, and
+the current model, the historical Claim restriction and the
 Blaster trust boundary. Falsification refutes this guarded fixed-asset rejection
 rule. It establishes neither a configurable token-count limit nor token flooding,
 locked funds, a vulnerability, arbitrary transaction coverage, or ledger
