@@ -28,7 +28,7 @@ TxModels/
 | [SpendingShape.lean](SpendingShape.lean) | Shared spending context with one script input, an optional fee input, and one or two outputs |
 | [OrderProfiles.lean](OrderProfiles.lean) | Exact program and action selection for output checks |
 | [ContinuationProfiles.lean](ContinuationProfiles.lean) | Separate narrow and wider Claim profiles and the other seven spending actions |
-| [ContinuationGuards.lean](ContinuationGuards.lean) | Proofs that redirect rejection is unreachable on six restricted action families |
+| [ContinuationGuards.lean](ContinuationGuards.lean) | Proofs that original acceptance and redirect rejection cannot both hold on six action families |
 | [OutputAcceptance.lean](OutputAcceptance.lean) | Acceptance for arbitrary output lists on fixed inputs |
 | [OrderActions.lean](OrderActions.lean) | Output-parametric Spend, Cancel, Update and Ratify inputs |
 | [Receipt.lean](Receipt.lean) | Two-payment receipt context and its pinned compiled program |
