@@ -1,7 +1,6 @@
 import Formal.Universal.TxModels.SpendingShape
 import Formal.Universal.Properties.UP012.SignerPosition
-import Formal.Universal.TxModels.Definitions.TxM018
-import Formal.Universal.TxModels.Definitions.TxM009
+import Formal.Universal.TxModels.Definitions.TxM020
 
 /-! An experimental spending family with one script input, an optional ADA fee input,
 and one or two outputs. Each action selects a layout before varying its leaves.
@@ -40,11 +39,7 @@ export Formal.Universal.TxModels.SpendingShape.Shape
   (mk script prevTx txId datum redeemer validFrom ownAda fee asset feeInput outputs)
 end Shape
 
-def singlePayout (p : TxM009.SpendLeaves) : Shape := {
-  script := p.script, prevTx := p.prevTx, txId := p.txId, validFrom := p.validFrom
-  ownAda := p.inputAda, fee := p.fee, datum := .Constr 0 [.B p.owner], redeemer := .Constr 0 []
-  outputs := .one (.key p.recipient) }
-
+export Formal.Universal.TxModels.TxM020 (singlePayout)
 export Formal.Universal.TxModels.TxM018 (vestingClaim vestingCancel)
 
 /-- Choosing the registered signer recovers the original context. Any other signer list
