@@ -91,7 +91,11 @@ results when a later module reaches the pairing deadline. A component whose own
 property module reaches that deadline shows **TIMEOUT**. The saved obligation has
 an INCONCLUSIVE assessment and `timed_out: true`.
 
-UP-015 v2 lists `baseline`, `permitted` and `forbidden`. **NOT APPLICABLE** on a reorder branch means its witness
+UP-012 reports the shared first-signer check and each applicable one-signer
+profile in a single TxM-020 pairing. The first key can be redundant on a wider
+transaction, so a shared FAIL can accompany a one-signer PASS.
+
+UP-015 v2 lists `baseline`, `permitted` and `forbidden` for each admitted action. **NOT APPLICABLE** on a reorder branch means its witness
 was proved unreachable. An inconclusive witness leaves the branch unresolved.
 A verified failure of the baseline remains a FAIL even when neither reorder
 branch has a witness. [UP-015 v2](../../Properties/UP015/README.md)
@@ -200,7 +204,7 @@ Repository examples from `formal/`:
 # Original vesting artifact: expected qualified FAIL for this experimental rule
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-008 --timeout-ms 300000
 
-# Reusable structural admission; other unsupported model pairings are skipped
+# Reusable key-datum admission alongside the shared spending profile
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json controller_gate.controller_gate --check UP-012 --timeout-ms 300000
 ```
 

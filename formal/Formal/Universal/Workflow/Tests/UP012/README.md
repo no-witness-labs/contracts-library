@@ -8,7 +8,21 @@ preserves the four claims from PR #55 at
 `f5cbda7df624f2496dd2e6fe354a0cd15365b923`. [Profile.lean](Profile.lean) composes
 these obligations with [shared test-only preparation](../Profiles/LinearVesting.lean),
 which owns the pinned artifact guard and imports the native types/models from Formal/Universal/TxModels.
-UP-015 reuses the same compiled validator input and native TxM-007 Claim model.
+The historical UP-015 fixture uses the same compiled validator and TxM-007 Claim model.
+
+## Shared profile evidence
+
+The current UP-012 v1 workflow uses TxM-020. On the frozen `never_accept`
+control the single-signer key datum and shared profiles each have a valid
+conditional and falsified applicability. Their combined assessment is
+INCONCLUSIVE. The Claim and Cancel profiles are excluded for this target.
+
+From `formal/`, run `lake exe workflow_up012_tests --check-shared-vacuity RUN_DIRECTORY`
+to recheck this result. The command selects either historical TxM-016 or
+current TxM-020 from the run index and verifies the generated sources, compiler
+observations and applicability links against the recorded assessment.
+
+## Legacy scenarios
 
 From `formal/`:
 

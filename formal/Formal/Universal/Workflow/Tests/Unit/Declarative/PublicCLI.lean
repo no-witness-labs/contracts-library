@@ -123,19 +123,19 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
     (purposeChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption) == #[some "TxM-017"])
   let signerChecks := entries.filter fun row =>
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-012"
-  check "the shared signer check retains all three specialised models"
+  check "default discovery selects only the merged signer model for UP-012"
     (signerChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption.getD "") ==
-      #["TxM-007", "TxM-008", "TxM-009", "TxM-016"])
+      #["TxM-020"])
   let rangeChecks := entries.filter fun row =>
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-013"
   check "default discovery selects only the merged range model for UP-013"
     (rangeChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption.getD "") ==
       #["TxM-018"])
   check "unapplied parameters skip every registered combination"
-    (results.size == 13 && results.all fun checkResult =>
+    (results.size == 10 && results.all fun checkResult =>
       (checkResult.getObjValAs? String "status").toOption == some "INCONCLUSIVE" &&
       (checkResult.getObjVal? "obligations" >>= Json.getArr?).toOption.any (·.isEmpty))
-  counts result "vault.vault" ["0", "0", "13", "0", "0"]
+  counts result "vault.vault" ["0", "0", "10", "0", "0"]
 
 private def declaredPurposes (root evidence : FilePath) : IO Unit := do
   let input ← json (root / "Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json")

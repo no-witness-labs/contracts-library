@@ -22,8 +22,8 @@
       "Removing the first signer preserves validScriptContext."
     ],
     "limitations": [
-      "TxM-007 and TxM-008 cover Claim and Cancel for two exact unparameterized Plutus V3 linear-vesting artifacts. TxM-009 admits an unparameterized spending validator with matching datum and redeemer schemas. These three families contain exactly one signer.",
-      "TxM-016 binds the own input to the supplied program hash. It allows a free signer list, inline datum and redeemer, one script input, an optional ADA key input, at most one additional asset, and one or two balanced outputs.",
+      "TxM-020 retains the one-signer Claim and Cancel families for two pinned vesting programs and the keyDatum family for compatible spending schemas. Each keeps its symbolic script credential and independent applicability witness.",
+      "The shared profile binds the own input to the supplied program hash. It allows a free signer list, inline datum and redeemer, one script input, an optional ADA key input, at most one additional asset, and one or two balanced outputs.",
       "An accepted original with a valid, accepted signer-removed transaction falsifies this universal rule. The removed key can be unrelated to authorization. That outcome alone does not establish a missing required signature.",
       "The check needs a reachable applicability witness for a qualified property verdict. A vacuous conditional or fuel exhaustion cannot establish the corresponding rejection result.",
       "Verdicts concern the selected model, compiled program and bound. Authorization policy, other transaction families and ledger inclusion require separate evidence."
@@ -41,6 +41,10 @@
     {
       "label": "Shared primary property definition and applicability predicate",
       "target": "formal/Formal/Universal/Properties/UP012/Definition.lean"
+    },
+    {
+      "label": "Shared spending and one-signer profiles",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM020.lean"
     },
     {
       "label": "Legacy comparison property and applicability generator",

@@ -25,6 +25,32 @@ def planFor (propertyId : String) (p : Declarative.Property) (blueprint : System
      t.plutusVersion == "v3" && t.declaredPurposes == #[.spend])
   IO.ofExcept ((Declarative.generate propertyId p model t "Generated").mapError toString)
 
+/-- Read one supported v1 pairing from the run index. Older runs can also
+    contain separate specialised checks for the same target. -/
+def recordedModel (root : System.FilePath) (propertyId mergedId : String) : IO String := do
+  let index ← IO.ofExcept (Json.parse (← IO.FS.readFile (root / "run.json")))
+  let validators ← IO.ofExcept (index.getObjValAs? (Array Json) "validators")
+  let #[target] := validators.filter (fun v =>
+      (v.getObjValAs? String "name").toOption == some selector)
+    | throw (IO.userError "expected one never_accept validator in the retained run index")
+  let checks ← IO.ofExcept (target.getObjValAs? (Array Json) "checks")
+  let supported := #["TxM-016", mergedId]
+  let rows := checks.filter fun row =>
+    let prop := row.getObjVal? "property"
+    (prop >>= (·.getObjValAs? String "id")).toOption == some propertyId &&
+    (prop >>= (·.getObjValAs? Nat "definition_version")).toOption == some 1 &&
+    (row.getObjValAs? String "tx_model").toOption.any supported.contains
+  let #[row] := rows | throw (IO.userError
+    s!"expected one shared {propertyId} v1 check (TxM-016 or {mergedId}); found {rows.size}")
+  let id ← stringField row "tx_model"
+  let expected := s!"validators/{selector}/{propertyId}-v1-{id}/check-result.json"
+  check "the index selects a completed shared-model check at its recorded path"
+    ((row.getObjValAs? String "result").toOption == some expected &&
+     (row.getObjVal? "error").toOption == some .null &&
+     (row.getObjValAs? Bool "timed_out").toOption == some false &&
+     (row.getObjVal? "not_run").toOption == some .null)
+  return id
+
 /-- Re-assess the declaration-scoped Lean output from a completed installed workflow run. -/
 def checkRun (propertyId : String) (property : Declarative.Property) (root : System.FilePath)
     (model : Declarative.Model := sharedSpending) : IO Unit := do
@@ -38,7 +64,13 @@ def checkRun (propertyId : String) (property : Declarative.Property) (root : Sys
   check "the assessment retains the eligibility exclusions from the native plan"
     (if plan.skippedComponents.isEmpty then (saved.getObjVal? "skipped_components").toOption.isNone
      else skipped.toOption == some plan.skippedComponents)
-  check "shared rejecting control completed both jobs inside the recorded budget"
+  let binding ← IO.ofExcept (saved.getObjVal? "check")
+  let identity ← IO.ofExcept (binding.getObjVal? "property")
+  check "the saved pairing has the selected model, property, version and target"
+    ((← stringField binding "tx_model") == modelId && (← stringField identity "id") == propertyId &&
+     (identity.getObjValAs? Nat "definition_version").toOption == some 1 &&
+     (← stringField (← IO.ofExcept (saved.getObjVal? "target")) "name") == selector)
+  check "shared rejecting control completed all jobs inside the recorded budget"
     ((manifest.getObjValAs? String "state").toOption == some "completed" &&
      (manifest.getObjValAs? Nat "budgetMs").toOption == some 300000 &&
      (manifest.getObjValAs? String "target").toOption == some selector &&
@@ -67,17 +99,19 @@ def checkRun (propertyId : String) (property : Declarative.Property) (root : Sys
     jobs := jobs ++ observed
     problems := problems ++ issues
   let a := Assessor.assessPlan plan { state := .completed, jobs, problems }
-  let #[claim, support] := a.rows | throw (IO.userError "missing scoped vacuity evidence")
-  check "never_accept has a valid conditional, falsified applicability, and an inconclusive result"
-    (problems.isEmpty && jobs.all (fun j => j.issues.isEmpty && j.evidenceComplete) &&
-     claim.observed == some .valid && support.observed == some .falsified &&
-     a.status == .inconclusive && a.rows.all (·.status == .inconclusive) &&
+  check "every never_accept conditional is valid with falsified applicability"
+    (!plan.jobs.isEmpty && a.problems.isEmpty && a.status == .inconclusive &&
+     a.rows.all (fun row => row.evidenceComplete && row.status == .inconclusive &&
+       row.observed == some (if row.job.role == .property then .valid else .falsified)) &&
      (saved.getObjValAs? String "status").toOption == some a.status.label)
   let raw ← IO.ofExcept (manifest.getObjVal? "jobs" >>= Json.getArr?)
   let assessed ← IO.ofExcept (saved.getObjVal? "obligations" >>= Json.getArr?)
   check "neither retained report loses or duplicates a vacuity obligation"
-    (raw.size == 2 && assessed.size == 2)
-  for ((job, expected), row) in (plan.jobs.zip #["valid", "falsified"]).zip assessed do
+    (raw.size == plan.jobs.size && assessed.size == plan.jobs.size)
+  for job in plan.jobs, row in assessed do
+    let expected := if job.role == .property then "valid" else "falsified"
+    let link := job.applicability.map (fun ref => Json.mkObj [
+      ("module", .str ref.moduleName), ("name", .str ref.name)]) |>.getD .null
     let some record := raw.find? (fun item =>
       (item.getObjValAs? String "name").toOption == some job.name &&
       (item.getObjValAs? String "module").toOption == some job.moduleName)
@@ -86,12 +120,13 @@ def checkRun (propertyId : String) (property : Declarative.Property) (root : Sys
       check s!"{job.name}: retained job matches scoped evidence"
         ((← stringField item "name") == job.name && (← stringField item "module") == job.moduleName &&
          (← stringField item "role") == job.role.label && (← stringField item "statement") == job.statement &&
+         (item.getObjVal? "applicability").toOption == some link &&
          (← stringField item "observed") == expected && (item.getObjValAs? Bool "evidenceComplete").toOption == some true)
     check s!"{job.name}: retained component matches the generated obligation"
       (#[record, row].all fun item => (item.getObjValAs? String "component").toOption == job.component)
     check s!"{job.name}: shared-model scope and inconclusive row retained"
       ((← stringField record "txModelId") == modelId && (← stringField record "property") == propertyId &&
        (← stringField row "status") == "INCONCLUSIVE")
-  IO.println "Shared never_accept readback passed: valid conditional, falsified applicability, inconclusive check."
+  IO.println s!"{propertyId} {modelId} never_accept readback passed on {plan.jobs.size} obligations."
 
 end Formal.Universal.Workflow.Tests.VacuityControl

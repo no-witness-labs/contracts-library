@@ -1,6 +1,6 @@
 import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.Properties.UP012.Definition
-import Formal.Universal.TxModels.Definitions.TxM016
+import Formal.Universal.TxModels.Definitions.TxM020
 
 namespace Formal.Universal.Properties.UP012
 
@@ -54,6 +54,38 @@ theorem premises_apply {A : Type} (valid : ScriptContext → Bool)
     applicability valid accepts context :=
   ⟨p, hv, ha, hs, hm⟩
 
+/-- Search an open two-payment subfamily only for positive evidence.
+    The first signer is distinct from the payment model's existing signer. -/
+private structure Payment where
+  ownAda : Int
+  fee : Int
+  validFrom : Int
+  firstAda : Int
+
+private def Payment.leaves (p : Payment) : Leaves :=
+  let base := TxModels.TxM016.twoKeyPayments p.ownAda p.fee p.validFrom p.firstAda
+  { base with signers := key 1 :: base.signers }
+
+private def payment (ctx : Leaves → ScriptContext) (p : Payment) := ctx p.leaves
+
+private theorem paymentApplies (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
+    (ctx : Leaves → ScriptContext) :
+    applicability valid accepts (payment ctx) → applicability valid accepts ctx :=
+  fun ⟨p, guards⟩ => ⟨p.leaves, guards⟩
+
+private def surviving (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
+    (ctx : Payment → ScriptContext) : Prop :=
+  ∃ p, valid (ctx p) = true ∧ accepts (ctx p) ∧ signatoriesOf (ctx p) ≠ [] ∧
+    valid (withoutFirstSigner (ctx p)) = true ∧ accepts (withoutFirstSigner (ctx p))
+
+private theorem paymentRefutes (program : Program) (fuel : Nat) (valid : ScriptContext → Bool)
+    (ctx : Leaves → ScriptContext)
+    (w : surviving valid (fun c => cekExecuteProgram program [toTerm c] fuel = .Halt (.VCon .Unit)) (payment ctx)) :
+    ¬ statement valid (fun c => cekExecuteProgram program [toTerm c] fuel = .Halt (.VCon .Unit))
+      (fun c => rejectedWithin program [toTerm c] fuel) ctx := by
+  obtain ⟨p, hv, ha, hs, hm, hb⟩ := w
+  exact acceptedRemoval_refutes _ _ _ _ p.leaves hv ha hs hm hb
+
 private theorem vacuousClaim {A : Type} (program : Program) (fuel : Nat)
     (valid : ScriptContext → Bool) (rejects : ScriptContext → Prop) (ctx : A → ScriptContext)
     (h : noRawUnit program fuel) :
@@ -73,7 +105,7 @@ private def tryVacuity (isMain : Bool) : TacticM Bool := do
     `(tactic| refine (iff_false_intro (noApplicability _ _ _ _ (by unfold noRawUnit; intro d; blaster))).2 ?_)
   let found ← trySolverCertificate attempt (if isMain then ``True else ``False)
     "UP-012 auxiliary nonacceptance proof"
-  if found then logInfo "UP-012 TxM-016 proved no serialized input can reach unit"
+  if found then logInfo "UP-012 shared proved no serialized input can reach unit"
   return found
 
 open Lean Elab Tactic Meta in
@@ -101,12 +133,21 @@ elab "verifyUP012" : tactic => do
           let expected := if isMain then mkConst ``False else mkConst ``True
           unless ← isDefEq (← getMainTarget) expected do throwError "incomplete UP-012 witness"
         if found then
-          if isMain then logInfo m!"UP-012 TxM-016 checked accepted signer removal {n}"
-          else logInfo m!"UP-012 TxM-016 checked applicability witness {n}"
+          if isMain then logInfo m!"UP-012 shared checked accepted signer removal {n}"
+          else logInfo m!"UP-012 shared checked applicability witness {n}"
           evalTactic (← `(tactic| blaster))
           return
+      let probe ← if isMain then
+        `(tactic| refine (iff_false_intro (paymentRefutes _ _ _ _ (by unfold surviving; blaster))).2 ?_)
+      else
+        `(tactic| refine (iff_true_intro (paymentApplies _ _ _ (by unfold applicability; blaster))).2 ?_)
+      if ← trySolverCertificate probe (if isMain then ``False else ``True) "UP-012 auxiliary payment proof" then
+        if isMain then logInfo "UP-012 shared proved an accepted removal on symbolic payments"
+        else logInfo "UP-012 shared proved applicability on symbolic payments"
+        evalTactic (← `(tactic| blaster))
+        return
       unless ← tryVacuity isMain do
-        logInfo "UP-012 TxM-016 searching the original full model"
+        logInfo "UP-012 shared searching the original full model"
   evalTactic (← `(tactic| blaster))
 
 end Formal.Universal.Properties.UP012

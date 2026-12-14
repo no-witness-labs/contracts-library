@@ -169,27 +169,7 @@ def run : IO Unit := do
 /-- Regenerate the historic shared declaration or the merged shared component
     using the model identity in the recorded run. -/
 def checkSharedVacuity (root : System.FilePath) : IO Unit := do
-  let index ← IO.ofExcept (Json.parse (← IO.FS.readFile (root / "run.json")))
-  let validators ← IO.ofExcept (index.getObjValAs? (Array Json) "validators")
-  let #[target] := validators.filter (fun v =>
-      (v.getObjValAs? String "name").toOption == some VacuityControl.selector)
-    | throw (IO.userError "expected one never_accept validator in the retained run index")
-  let checks ← IO.ofExcept (target.getObjValAs? (Array Json) "checks")
-  let supported := #["TxM-016", Fixture.merged.modelId]
-  let rows := checks.filter fun row =>
-    let prop := row.getObjVal? "property"
-    (prop >>= (·.getObjValAs? String "id")).toOption == some "UP-013" &&
-    (prop >>= (·.getObjValAs? Nat "definition_version")).toOption == some 1 &&
-    (row.getObjValAs? String "tx_model").toOption.any supported.contains
-  let #[row] := rows | throw (IO.userError
-    s!"expected one shared UP-013 v1 check (TxM-016 or {Fixture.merged.modelId}); found {rows.size}")
-  let id ← stringField row "tx_model"
-  let expected := s!"validators/{VacuityControl.selector}/UP-013-v1-{id}/check-result.json"
-  check "the index selects a completed shared-model check at its recorded path"
-    ((row.getObjValAs? String "result").toOption == some expected &&
-     (row.getObjVal? "error").toOption == some .null &&
-     (row.getObjValAs? Bool "timed_out").toOption == some false &&
-     (row.getObjVal? "not_run").toOption == some .null)
+  let id ← VacuityControl.recordedModel root "UP-013" Fixture.merged.modelId
   if id == Fixture.merged.modelId then
     VacuityControl.checkRun "UP-013" Fixture.property root Fixture.model
   else

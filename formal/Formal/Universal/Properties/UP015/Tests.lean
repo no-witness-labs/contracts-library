@@ -6,7 +6,7 @@ import Formal.Universal.Properties.UP015.Run
 import Formal.Universal.Properties.UP015.Unrestricted
 import Formal.Universal.Properties.UP015.Tests.Controls
 import Formal.Universal.Properties.UP015.Tests.BaselinePolicyControl
-import Formal.Universal.Properties.UP012.Run
+import Formal.Universal.Properties.UP012.Tests.Historical
 import Formal.Universal.TxModels.Definitions.TxM007
 import Formal.Universal.TxModels.Definitions.TxM012
 import Formal.Universal.TxModels.Definitions.TxM013
@@ -301,13 +301,14 @@ def unit : IO Unit := do
   match Generator.generateOne configured vault.target "Generated.Unsupported" with
   | .error error => check "the existing model admission boundary remains" (error.kind == .unsupported)
   | .ok _ => throw (IO.userError "UP-015 admitted the unsupported vault/model combination")
+  let signerRun := UP012.Tests.Historical.run
   let other : Property := {
-    run := { UP012.run with models := UP012.run.models.filter (·.id == "TxM-007") }
+    run := { signerRun with models := signerRun.models.filter (·.id == "TxM-007") }
     runModule := "Formal.Universal.Properties.UP012.Run"
     definitionModule := "Formal.Universal.Properties.UP012.Definition"
     metadataPath := "Formal/Universal/Properties/UP012/metadata.json" }
   let together ← IO.ofExcept (← Catalogue.load #[other, Historical.property] Historical.models)
-  check "different property signatures share the same model and generic catalogue"
+  check "historical property signatures share the same model and generic catalogue"
     (together.checks == #[{ oldId with propertyId := "UP-012", definitionVersion := 1 }] ++ catalogue.checks)
   let source ← IO.FS.readFile "Formal/Universal/Properties/UP015/Run.lean"
   check "the property run file needs no direct model imports"

@@ -9,8 +9,8 @@ UPV installed, run it from this directory against the included
 plutus-upv run
 ```
 
-UP-012 removes the sole signer from the Claim (TxM-007) and Cancel (TxM-008)
-models. UP-015 checks Claim with the continuation and payout reversed, and
+UP-012 removes the sole signer on Claim and Cancel and checks the same rule
+with a variable signer list on the shared profile of TxM-020. UP-015 checks Claim with the continuation and payout reversed, and
 Cancel with an arbitrary output list and fixed recovery inputs. Inspect the terminal's `Review` path for the
 model bounds, applicability and individual results.
 [UP-012](../../../../Properties/UP012/README.md) · [UP-015](../../../../Properties/UP015/README.md)
