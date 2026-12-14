@@ -1,4 +1,5 @@
 import Formal.Universal.Properties.UP007.Run
+import Formal.Universal.Properties.UP007.Tests.Historical
 import Formal.Universal.TxModels.Definitions.TxM007
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
@@ -16,7 +17,7 @@ def selection : Array CheckId := #[
 
 def catalogue : IO Catalogue := do
   IO.ofExcept (← Catalogue.load #[{
-    run := Formal.Universal.Properties.UP007.run
+    run := Formal.Universal.Properties.UP007.Tests.Historical.run
     runModule := "Formal.Universal.Properties.UP007.Run"
     definitionModule := "Formal.Universal.Properties.UP007.Definition"
     metadataPath := "Formal/Universal/Properties/UP007/metadata.json" }] #[

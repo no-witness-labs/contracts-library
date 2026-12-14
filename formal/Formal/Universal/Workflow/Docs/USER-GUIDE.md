@@ -91,6 +91,11 @@ results when a later module reaches the pairing deadline. A component whose own
 property module reaches that deadline shows **TIMEOUT**. The saved obligation has
 an INCONCLUSIVE assessment and `timed_out: true`.
 
+UP-007 checks each eligible continuation profile in TxM-021. A pairing
+whose profiles all prove **NOT APPLICABLE** appears under SKIPPED with
+recorded obligations. An unsupported program has no obligations.
+[UP-007 profiles](../../Properties/UP007/README.md)
+
 UP-012 reports the shared first-signer check and each applicable one-signer
 profile in a single TxM-020 pairing. The first key can be redundant on a wider
 transaction, so a shared FAIL can accompany a one-signer PASS.

@@ -1,6 +1,9 @@
 import Formal.Universal.Properties.UP007.Tests.StakePreservation
 import Formal.Universal.Properties.UP007.Tests.Domains
 import Formal.Universal.Properties.UP007.Run
+import Formal.Universal.Properties.UP007.Tests.Historical
+import Formal.Universal.Properties.UP007.Tests.Examples
+import Formal.Universal.TxModels.Definitions.TxM021
 import Formal.Universal.Properties.UP007.Tests.Parity
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
@@ -10,11 +13,11 @@ namespace Formal.Universal.Properties.UP007.Tests
 
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal.Universal.Workflow.Tests.Support
 
-private def models : Array Model := #[
+private def historicalModels : Array Model := #[
   { moduleName := "Formal.Universal.TxModels.Definitions.TxM007", runnable := TxModels.TxM007.runnable },
   { moduleName := "Formal.Universal.TxModels.Definitions.TxM008", runnable := TxModels.TxM008.runnable }]
 
-private def property (run : PropertyRun := UP007.run) : Property := {
+private def property (run : PropertyRun := Historical.run) : Property := {
   run
   runModule := "Formal.Universal.Properties.UP007.Run"
   definitionModule := "Formal.Universal.Properties.UP007.Definition"
@@ -28,13 +31,13 @@ private def expectError (label : String) (kind : Generator.ErrorKind)
   | .error error => check label (error.kind == kind)
   | .ok _ => throw (IO.userError s!"FAIL: {label}: generated an unexpected plan")
 
-def unit : IO Unit := do
-  let catalogue ← IO.ofExcept (← Catalogue.load #[property] models)
+private def checkHistorical : IO Unit := do
+  let catalogue ← IO.ofExcept (← Catalogue.load #[property] historicalModels)
   let id : CheckId := { propertyId := "UP-007", definitionVersion := 1, modelId := "TxM-007" }
-  check "UP-007 registers exactly Claim" (catalogue.checks == #[id])
+  check "historical UP-007 registers exactly Claim" (catalogue.checks == #[id])
   check "the rejection check keeps the original bound, names, and applicability"
-    (UP007.run.fuel == 1000000 && UP007.run.theoremPrefix == "continuationStake" &&
-     UP007.run.applicability.isSome)
+    (Historical.run.fuel == 1000000 && Historical.run.theoremPrefix == "continuationStake" &&
+     Historical.run.applicability.isSome)
   let metadata ← IO.ofExcept (← PropertyDefinition.readRecord (property).metadataPath)
   check "metadata identifies the native UP-007 definition"
     (metadata.id? == some "UP-007" && metadata.version? == some 1 &&
@@ -66,9 +69,9 @@ def unit : IO Unit := do
     (alternate.target.compiledCode == TxModels.Artifacts.LinearVesting.aiken1121CompiledCode &&
      alternate.target.compiledCode != input.target.compiledCode)
   let configured ← IO.ofExcept (catalogue.loadCheck id)
-  let some selected := UP007.run.models.find? (·.id == id.modelId)
+  let some selected := Historical.run.models.find? (·.id == id.modelId)
     | throw (IO.userError "missing selected model")
-  let some model := models.find? (·.runnable.metadata.id == id.modelId)
+  let some model := historicalModels.find? (·.runnable.metadata.id == id.modelId)
     | throw (IO.userError "missing native model")
   let nativeMetadata ← IO.ofExcept (TransactionModel.parse model.runnable.metadata.toJson)
   let binding := configured.context.binding
@@ -153,7 +156,7 @@ def unit : IO Unit := do
         binding := { binding with combinedCheck := malformed } } }
     expectError "inconsistent binding identity stops before execution" .invalidPlan
       (Generator.generateOne bad input.target "Generated.Malformed")
-  let some cancelModel := models.find? (·.runnable.metadata.id == "TxM-008")
+  let some cancelModel := historicalModels.find? (·.runnable.metadata.id == "TxM-008")
     | throw (IO.userError "missing Cancel model fixture")
   let cancelMetadata ← IO.ofExcept (TransactionModel.parse cancelModel.runnable.metadata.toJson)
   let mismatched : Generator.ConfiguredCheck := { configured with
@@ -166,14 +169,82 @@ def unit : IO Unit := do
   expectError "Cancel cannot bypass selection through direct generation" .unsupported
     (Formal.Universal.Workflow.Declarative.generate "UP-007" property cancelModel input.target "Generated.Cancel")
   for invalid in [
-      { UP007.run with models := #[{ id := "TxM-999" }] },
-      { UP007.run with models := #[{ id := "TxM-007" }, { id := "TxM-007" }] },
-      { UP007.run with statement := { UP007.run.statement with definition := ``Nat.add } }] do
+      { Historical.run with models := #[{ id := "TxM-999" }] },
+      { Historical.run with models := #[{ id := "TxM-007" }, { id := "TxM-007" }] },
+      { Historical.run with statement := { Historical.run.statement with definition := ``Nat.add } }] do
     check "unknown models, duplicate selections, and mismatched definitions are rejected"
-      (← Catalogue.load #[property invalid] models).toOption.isNone
+      (← Catalogue.load #[property invalid] historicalModels).toOption.isNone
   check "duplicate model exports are rejected"
-    (← Catalogue.load #[property] (models.push model)).toOption.isNone
-  IO.println "Declarative UP-007 unit checks passed: Claim registration, parity, applicability links, bindings, and admission controls."
+    (← Catalogue.load #[property] (historicalModels.push model)).toOption.isNone
+
+private def checkProfiles (configured : Generator.ConfiguredCheck) (target : TargetDescription)
+    (profiles : Array String) : IO Unit := do
+  let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated").mapError toString)
+  let expected := profiles.flatMap fun profile =>
+    #[s!"Generated.Applicability_{profile}", s!"Generated.Checks_{profile}"]
+  check s!"{target.name} generates only eligible profiles, each applicability before its claim"
+    (plan.modules.map (·.name) == #["Generated.Types", "Generated.Tx"] ++ expected &&
+     plan.jobs.size == profiles.size * 2 && plan.skippedComponents.isEmpty &&
+     plan.propertyDefinition == some configured.context.propertyDefinition &&
+     plan.jobs.all fun job => job.propertyId == "UP-007" && job.txModelId == some "TxM-021" &&
+       job.binding == some configured.context.binding && job.expected == .valid)
+  check "the selected program supplies both the evaluator and the model hash"
+    (plan.modules.any (fun m => m.name == "Generated.Types" && contains m.source (reprStr target.compiledCode)) &&
+     plan.modules.any (fun m => m.name == "Generated.Tx" &&
+       contains m.source "abbrev context := Formal.Universal.TxModels.TxM021.context targetScriptHash"))
+  for profile in profiles do
+    let #[main, support] := plan.jobs.filter (·.component == some profile)
+      | throw (IO.userError s!"expected one check and one support for {profile}")
+    let name := s!"continuationStake_context_{profile}"
+    let args := s!"validScriptContext (accepts 1000000) (rejects 1000000) (context .{profile})"
+    check s!"{profile} retains the guarded statement and independent support at the registered bound"
+      (main.name == name && support.name == name ++ "_applies" &&
+       main.role == .property && support.role == .applicability &&
+       main.optionalBranch && !support.optionalBranch && main.branchGroup.isNone &&
+       main.moduleName == s!"Generated.Checks_{profile}" &&
+       support.moduleName == s!"Generated.Applicability_{profile}" &&
+       main.applicability == some ⟨support.moduleName, support.name⟩ && support.applicability.isNone &&
+       main.statement == s!"{``statement} {args}" && support.statement == s!"{``applicability} {args}")
+    for (job, defn) in [(main, ``statement), (support, ``applicability)] do
+      check s!"{job.name} verifies the selected proposition"
+        (plan.modules.any fun m => m.name == job.moduleName &&
+          contains m.source "import Formal.Universal.Properties.UP007.Verify" &&
+          contains m.source s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {defn}\n  verifyUP007\n")
+
+private def checkCurrent : IO Unit := do
+  let model : Model := ⟨"Formal.Universal.TxModels.Definitions.TxM021", TxModels.TxM021.runnable⟩
+  let catalogue ← IO.ofExcept (← Catalogue.load #[property UP007.run] #[model])
+  let id : CheckId := ⟨"UP-007", 1, "TxM-021"⟩
+  check "one v1 registration preserves the bound and cannot silently substitute for TxM-007"
+    (catalogue.checks == #[id] && UP007.run.fuel == 1000000 &&
+     (catalogue.loadCheck {id with modelId := "TxM-007"}).toOption.isNone)
+  let configured ← IO.ofExcept (catalogue.loadCheck id)
+  let vesting := #["claim", "claimWide", "cancel"]
+  let reference ← IO.ofExcept ((← Input.read "Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json"
+    "linear_vesting.linear_vesting").mapError toString)
+  checkProfiles configured reference.target vesting
+  for (project, profiles) in [("vault", #["spend"]), ("linear-vesting", vesting),
+      ("distribution-receipt", #["indexed", "unordered"]),
+      ("quorum-certificate", #["update", "ratify", "rotate"])] do
+    let name := project.replace "-" "_"
+    let input ← IO.ofExcept ((← Input.read s!"Formal/Universal/Workflow/Tests/Projects/{project}/plutus.json"
+      s!"{name}.{name}").mapError toString)
+    checkProfiles configured input.target profiles
+    checkProfiles configured {input.target with name := "renamed.target"} profiles
+  let target := reference.target
+  let some spend := target.handlers.find? (·.purpose == some .spend)
+    | throw (IO.userError "missing spend handler")
+  let parameter : ArgumentDescription := {schema := .null, title := none, description := none}
+  for other in [{target with compiledCode := target.compiledCode ++ "00"}, {target with plutusVersion := "v2"},
+      {target with handlers := #[]}, {target with parameters := some #[parameter]},
+      {target with handlers := target.handlers.push {spend with purpose := some .mint}}] do
+    expectError "continuation checks require an exact unparameterized spending pin" .unsupported
+      (Generator.generateOne configured other "Generated.Unsupported")
+
+def unit : IO Unit := do
+  checkHistorical
+  checkCurrent
+  IO.println "UP-007 historical Claim and current continuation profile checks passed."
 
 end Formal.Universal.Properties.UP007.Tests
 

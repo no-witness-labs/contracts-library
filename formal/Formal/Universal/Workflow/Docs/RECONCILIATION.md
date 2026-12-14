@@ -56,7 +56,9 @@ applicability, and 1,000,000-step allowance. It changes only the first
 continuation's staking credential. The expected main Falsified and applicability
 Valid observations produce official FAIL; native expectations remain Valid.
 The compiled stake-enforcing control expects two Valid observations and a
-test-only PASS, with no official binding. Cancel stays standalone only. The
+test-only PASS, with no official binding. TxM-021 preserves Claim and adds
+a separate wider Claim. Its Cancel profile proves the redirect guard unreachable
+on fixed recovery inputs for both pinned vesting programs. The
 [UP-007 guide](../../Properties/UP007/README.md) explains why this
 guarded rejection result establishes neither a vulnerability nor full
 staking-credential preservation.
