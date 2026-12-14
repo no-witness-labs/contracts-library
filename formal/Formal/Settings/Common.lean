@@ -151,6 +151,23 @@ theorem settingsOutputDatum_eq_some {policy : ScriptHash} {name : TokenName} {o 
   | NoOutputDatum => simp [hd] at h
   | OutputDatumHash _ => simp [hd] at h
 
+/-- P3 and A4 preserve the spent address and non-ADA value and allow an ADA top-up. -/
+theorem continuationDatum_eq_some {own : TxOut} {info : TxInfo} {outIx : Int}
+    {raw : Data} (h : continuationDatum own info outIx = some raw) :
+    ∃ o, outputAt info.txInfoOutputs outIx = some o ∧
+      o.txOutAddress = own.txOutAddress ∧
+      o.txOutDatum = .OutputDatum raw ∧ o.txOutReferenceScript = none ∧
+      withoutLovelace o.txOutValue = withoutLovelace own.txOutValue ∧
+      lovelaceOf own.txOutValue ≤ lovelaceOf o.txOutValue := by
+  cases ho : outputAt info.txInfoOutputs outIx with
+  | none => simp [continuationDatum, ho] at h
+  | some o =>
+    refine ⟨o, rfl, ?_⟩
+    cases hd : o.txOutDatum <;> cases hr : o.txOutReferenceScript <;>
+      simp [continuationDatum, ho, hd, hr] at h
+    obtain ⟨⟨⟨haddr, hassets⟩, hada⟩, rfl⟩ := h
+    exact ⟨haddr, rfl, rfl, hassets, hada⟩
+
 /-! ## The spend endpoint
 
 Each spend theorem starts from `hown : ownInputOf ctx = some own`: the script spends

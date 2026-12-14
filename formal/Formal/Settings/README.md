@@ -48,12 +48,22 @@ about transaction submission and ledger inclusion.
 
 The decisions above record catalogue acceptance. For a completed proof, record the checked theorem, its assumptions and bounds, and the commands and results for the controls. For compiled claims, link the artifact and a direct proof or checked agreement with the model. Record build and axiom checks.
 
+## Which proofs use the compiled script?
+
+[Apply](Apply.lean), [Propose](Propose.lean), and the [linked transactions](MultiTx.lean)
+prove properties of the Lean model. [Compiled Apply](ApplyCompiled.lean) and the
+Burn proofs use the [same pinned program](Script.lean) with different parameters.
+
+[Burn soundness](BurnSound.lean) and [completeness](BurnComplete.lean) cover
+one minting policy with zero to two token entries, synthetic parameters, and a
+100,000-step limit. The full Close and Burn lifecycle in `SET-008` remains open.
+
 ## How do we run the compiled fixture?
 
 From `formal/`, use Lean 4.24.0 and Z3 4.15.2.
 
 ```sh
-lake build +Formal.Settings.Apply
+lake build +Formal.Settings.Settings
 lake env lean --run Formal/Settings/ApplyFixture.lean
 ```
 
@@ -83,7 +93,7 @@ a finite lower bound at or after its deadline, and the exact promoted datum with
 both pending fields cleared. Those conditions also suffice. The pending value,
 deadline, typed validity interval and raw inline output datum vary independently.
 The bound is 100,000 CEK steps. Ledger admission and execution-unit costs are
-outside the claim. [Settings spec §6.c](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L366-L379) · [Shared lemma and model agreement](Apply.lean)
+outside the claim. [Settings spec §6.c](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L366-L379) · [Shared lemma and model agreement](ApplyCompiled.lean)
 
 The catalogue links `requires_deadline` for SET-001 and `promotes_pending` for
 SET-002. Both follow from `acceptance_iff`. The axiom reports include

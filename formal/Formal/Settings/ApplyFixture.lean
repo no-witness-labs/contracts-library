@@ -1,21 +1,16 @@
-import Lean.Data.Json
 import Formal.Settings.Spec
-import PlutusCore.Crypto.Hash
-import PlutusCore.UPLC.ScriptEncoding
+import Formal.Settings.Script
 
 namespace Formal.Settings.ApplyFixture
 
-open Lean (Json)
 open CardanoLedgerApi.IsData.Class (IsData toTerm)
 open CardanoLedgerApi.V1.Time (after)
 open CardanoLedgerApi.V1.Value (lovelaceValue singleton)
 open CardanoLedgerApi.V3
 open Formal.Settings.Spec
 open PlutusCore.ByteString (ByteString)
-open PlutusCore.Crypto.Hash (blake2b_224)
 open PlutusCore.Data (Data)
 open PlutusCore.UPLC.CekMachine (State applyParams initialState step)
-open PlutusCore.UPLC.ScriptEncoding.Internal (hexStringToString singleCborEncodedScriptFromHex?)
 open PlutusCore.UPLC.Term (Program)
 
 private def repeatedByte (count byte : Nat) : ByteString :=
@@ -81,36 +76,12 @@ def context (policy : ScriptHash) (deadline lowerBound : Int) (pending promoted 
 private def require (ok : Bool) (message : String) : IO Unit :=
   unless ok do throw (IO.userError message)
 
-private def fromHex (hex : String) : IO ByteString := do
-  let some bytes := hexStringToString hex.toList []
-    | throw (IO.userError "Invalid fixture hex")
-  pure ⟨String.mk bytes⟩
-
-private def decodeScript (source : String) : IO Program := do
-  let metadata ← IO.ofExcept (Json.parse source)
-  for (key, expected) in [
-      ("validator_name", "settings"),
-      ("source_commit", "edf462893d0b766640fe80b8e1ca6726b3dd1708"),
-      ("plutus_version", "v3"),
-      ("cbor_format", "single_cbor_hex"),
-      ("parameterization_state", "unapplied")] do
-    let actual ← IO.ofExcept (metadata.getObjValAs? String key)
-    require (actual == expected) s!"Unexpected Settings metadata field: {key}"
-  let applied ← IO.ofExcept (metadata.getObjValAs? (Array Json) "applied_parameters")
-  require applied.isEmpty "Expected the unapplied Settings script"
-  let hex ← IO.ofExcept (metadata.getObjValAs? String "cbor_hex")
-  let bytes ← fromHex hex
-  let expectedHash ← fromHex "53144f7ba6c636513744648c13e9b737dba21c7b9a1045bbbeb9e12b"
-  require (blake2b_224 (ByteString.cons 3 bytes) == expectedHash) "Unexpected Settings script bytes"
-  IO.ofExcept (singleCborEncodedScriptFromHex? hex)
-
-/-- Unapplied program decoded from the hash-checked Settings metadata. -/
-def referenceScript : Program := by_elab
-  return Lean.toExpr (← decodeScript (include_str "validator-metadata.json"))
+/-- The same pinned, unapplied program used by the Burn proofs. -/
+abbrev referenceScript := Formal.Settings.Script.referenceScript
 
 /-- Payment script hash and NFT policy for the five fixture parameters. -/
 def policy : ScriptHash := by_elab
-  return Lean.toExpr (← fromHex policyHex)
+  return Lean.toExpr (← Script.fromHex policyHex)
 
 /-- Exhaustion leaves the evaluator without a terminal result. -/
 private def runFor : State → Nat → Option State
@@ -126,7 +97,7 @@ def evaluate (program : Program) (ctx : ScriptContext) : Option State :=
   runFor (initialState (applyParams applied [toTerm ctx])) fuel
 
 def check : IO Unit := do
-  let program ← decodeScript (← IO.FS.readFile "Formal/Settings/validator-metadata.json")
+  let program ← Script.decodeScript (← IO.FS.readFile "Formal/Settings/validator-metadata.json")
   let paramData := paramsData parameters
   let expectedParams : List Data :=
     [ .Constr 0 [.B (repeatedByte 32 0x11), .I 0]
