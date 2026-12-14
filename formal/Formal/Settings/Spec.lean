@@ -9,18 +9,14 @@ accept the script context `ctx`. It takes the same inputs as the compiled valida
 the parameters and the script context. The redeemer and the datum are read from
 the context.
 
-The spec follows `spec.md` §4–§6.c. Each check has the name of its clause
-(M1–M5, P0–P4, A0–A5, C1–C3).
-
-Decisions that are not in `spec.md`:
+The model makes two decoding assumptions.
 
 - A spend is rejected when the datum is missing or does not decode, for all
   redeemers, also for `Close` (see SET-016).
 - A redeemer that does not decode is rejected.
 
 `Propose` uses the finite upper validity bound and checks
-`next_apply ≥ upper + apply_delay`. The model leaves `apply_delay` unconstrained
-(`spec.md` §6.a).
+`next_apply ≥ upper + apply_delay`. The model leaves `apply_delay` unconstrained.
 -/
 
 namespace Formal.Settings.Spec
@@ -35,7 +31,7 @@ open CardanoLedgerApi.V3.Contexts
 
 /-! ## Parameters -/
 
-/-- The validator parameters (§3.b). `validateDatum` is not a script parameter:
+/-- The validator parameters. `validateDatum` is not a script parameter:
 each validator (`settings`, `settings_typed`) has its own. -/
 structure Params where
   seedUtxo      : TxOutRef
@@ -64,7 +60,7 @@ def validateTyped : Data → Bool
 
 /-! ## Datum -/
 
-/-- The datum of the Settings UTxO (§4.a). -/
+/-- The datum of the Settings UTxO. -/
 structure SettingsDatum where
   current   : Data
   next      : Option Data
@@ -98,13 +94,13 @@ def datumOfData : Data → Option SettingsDatum
 
 /-! ## Redeemers -/
 
-/-- The redeemer of the spend endpoint (§3.d). -/
+/-- The redeemer of the spend endpoint. -/
 inductive SpendRedeemer where
   | propose (outIx : Int)
   | apply   (outIx : Int)
   | close
 
-/-- The redeemer of the mint endpoint (§3.d). -/
+/-- The redeemer of the mint endpoint. -/
 inductive MintRedeemer where
   | mint (outIx : Int)
   | burn
@@ -162,7 +158,7 @@ def validityLowerBound (range : Data) : Option LowerBound :=
   | some r => some r.ivFrom
   | none => none
 
-/-- `now` (§5): the lower bound of the validity range, if it is finite. -/
+/-- `now`: the lower bound of the validity range, if it is finite. -/
 def nowOf (info : TxInfo) : Option Int :=
   match validityLowerBound info.txInfoValidRange with
   | some (.FiniteLowerBound t _) => some t
@@ -199,12 +195,12 @@ def mintedUnder (policy : ScriptHash) (mint : List (Data × Data)) : List (Data 
   | _ => []
 
 /-- The value has the NFT `(policy, name)` with quantity 1, and no other asset
-except ADA (§4.a). -/
+except ADA. -/
 def holdsOnlyNft (policy : ScriptHash) (name : TokenName) (v : List (Data × Data)) : Bool :=
   v.filter (fun e => e.1 != Data.B "") ==
     [(Data.B policy, Data.Map [(Data.B name, Data.I 1)])]
 
-/-- The datum of the launch output, if the output has the necessary form (M3):
+/-- The launch output must have
 only the NFT and ADA, an inline datum, and no reference script. The address is
 not checked here. -/
 def settingsOutputDatum (policy : ScriptHash) (name : TokenName) (o : TxOut) : Option Data :=
@@ -212,7 +208,7 @@ def settingsOutputDatum (policy : ScriptHash) (name : TokenName) (o : TxOut) : O
   | .OutputDatum d, none => if holdsOnlyNft policy name o.txOutValue then some d else none
   | _, _ => none
 
-/-- The inline datum of the selected continuation (P3, A4). The output preserves
+/-- The inline datum of the selected continuation. The output preserves
 the full input address and exact non-ADA value, carries at least the input's
 lovelace, and has no reference script. The value helpers assume canonical values. -/
 def continuationDatum (own : TxOut) (info : TxInfo) (outIx : Int) : Option Data := do
@@ -226,21 +222,16 @@ def continuationDatum (own : TxOut) (info : TxInfo) (outIx : Int) : Option Data 
       else none
   | _, _ => none
 
-/-! ## The checks for each redeemer (§6.c) -/
+/-! ## The checks for each redeemer -/
 
-/-- `Mint` (launch): M1–M5. -/
+/-- Check the mint, seed input, initial output and applier authorization at launch. -/
 def mintOk (p : Params) (policy : ScriptHash) (info : TxInfo) (outIx : Int) : Bool :=
-  -- M5
   authorized p.applyAuth info &&
-  -- M1
   mintedUnder policy info.txInfoMint == [(Data.B p.tokenName, Data.I 1)] &&
-  -- M2
   (resolveInput p.seedUtxo info.txInfoInputs).isSome &&
   match outputAt info.txInfoOutputs outIx with
   | some o =>
-      -- M3
       o.txOutAddress.addressCredential == .ScriptCredential policy &&
-      -- M3, M4
       match settingsOutputDatum policy p.tokenName o with
       | some raw =>
           match datumOfData raw with
@@ -249,18 +240,16 @@ def mintOk (p : Params) (policy : ScriptHash) (info : TxInfo) (outIx : Int) : Bo
       | none => false
   | none => false
 
-/-- `Burn`: one pair under the policy, with quantity -1 (§5.d). -/
+/-- `Burn`: one pair under the policy, with quantity -1. -/
 def burnOk (policy : ScriptHash) (info : TxInfo) : Bool :=
   match mintedUnder policy info.txInfoMint with
   | [(_, Data.I q)] => q == -1
   | _ => false
 
-/-- `Propose`: P1, P3, P4. P0 is in `spendOk`. -/
+/-- Check a proposal using the finite upper bound from `spendOk`. -/
 def proposeOk (p : Params) (d : SettingsDatum) (own : TxOut) (info : TxInfo)
     (upper outIx : Int) : Bool :=
-  -- P1
   authorized p.proposeAuth info &&
-  -- P3, P4
   match continuationDatum own info outIx with
   | some raw =>
       match datumOfData raw with
@@ -270,29 +259,22 @@ def proposeOk (p : Params) (d : SettingsDatum) (own : TxOut) (info : TxInfo)
       | _ => false
   | none => false
 
-/-- `Apply`: A1–A5. A0 is in `spendOk`. -/
+/-- Check an application using the finite lower bound from `spendOk`. -/
 def applyOk (p : Params) (d : SettingsDatum) (own : TxOut) (info : TxInfo)
     (now outIx : Int) : Bool :=
-  -- A1
   authorized p.applyAuth info &&
-  -- A2
   match d.next, d.nextApply with
   | some next, some t =>
-      -- A3
       decide (now ≥ t) &&
-      -- A4, A5
       p.validateDatum next &&
       continuationDatum own info outIx == some (datumData ⟨next, none, none⟩)
   | _, _ => false
 
-/-- `Close`: C1–C3. The spend side asks for a negative quantity (§5.d). -/
+/-- The spend side of `Close` requires a negative quantity. -/
 def closeOk (p : Params) (own : TxOut) (info : TxInfo) : Bool :=
-  -- C1
   authorized p.applyAuth info &&
-  -- C3
   match scriptHashOf own with
   | some h =>
-      -- C2
       match mintedUnder h info.txInfoMint with
       | [(_, Data.I q)] => decide (q < 0)
       | _ => false
@@ -305,12 +287,10 @@ def spendOk (p : Params) (d : SettingsDatum) (r : SpendRedeemer) (own : TxOut)
     (info : TxInfo) : Bool :=
   match r with
   | .propose outIx =>
-      -- P0
       match upperOf info with
       | some upper => proposeOk p d own info upper outIx
       | none => false
   | .apply outIx =>
-      -- A0
       match nowOf info with
       | some now => applyOk p d own info now outIx
       | none => false

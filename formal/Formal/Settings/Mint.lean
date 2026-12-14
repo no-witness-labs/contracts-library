@@ -5,7 +5,7 @@ import Formal.Settings.Common
 /-!
 # Settings: Mint (launch)
 
-Theorems on the spec for the `Mint` redeemer of the mint endpoint (`spec.md` §5.a).
+Theorems on the spec for the `Mint` redeemer of the mint endpoint.
 Plain Lean, no Blaster, true for every script context.
 
 Each theorem has the same two hypotheses: the script runs as the minting policy
@@ -61,9 +61,9 @@ theorem mintOk_eq_true {info : TxInfo} (h : mintOk p policy info outIx = true) :
           exact ⟨o, raw, c, rfl, haddr, hsd, hd, hrest⟩
         all_goals simp [hsd, hd] at hrest
 
-/-! ## Must-reject (`spec.md` §6.d) -/
+/-! ## Must-reject -/
 
-/-- M5, R2, SET-006: an accepted launch has the applier's authorization. -/
+/-- SET-006: an accepted launch has the applier's authorization. -/
 theorem mint_requires_authorization
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
     (hr : mintRedeemerOf ctx = some (.mint outIx))
@@ -71,7 +71,7 @@ theorem mint_requires_authorization
     AuthorizedBy p.applyAuth ctx.scriptContextTxInfo :=
   (authorized_iff _ _).mp (mintOk_eq_true (mint_parts hsi hr h)).1
 
-/-- M1, R11, SET-007: an accepted launch mints exactly one token under the own
+/-- SET-007: an accepted launch mints exactly one token under the own
 policy: the Settings NFT, with quantity 1. -/
 theorem mint_requires_one_token
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
@@ -81,7 +81,7 @@ theorem mint_requires_one_token
       [(Data.B p.tokenName, Data.I 1)] :=
   (mintOk_eq_true (mint_parts hsi hr h)).2.1
 
-/-- M2, R10, SET-007: an accepted launch spends the seed UTxO. -/
+/-- SET-007: an accepted launch spends the seed UTxO. -/
 theorem mint_requires_seed
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
     (hr : mintRedeemerOf ctx = some (.mint outIx))
@@ -89,7 +89,7 @@ theorem mint_requires_seed
     ∃ i, resolveInput p.seedUtxo ctx.scriptContextTxInfo.txInfoInputs = some i :=
   (mintOk_eq_true (mint_parts hsi hr h)).2.2.1
 
-/-- M3, M4, SET-007: the output at `out_ix` of an accepted launch is at the script,
+/-- SET-007: the output at `out_ix` of an accepted launch is at the script,
 holds only the NFT and ADA, has no reference script, and has the inline datum
 `(current, None, None)` with a valid `current`. -/
 theorem mint_requires_output
@@ -107,7 +107,7 @@ theorem mint_requires_output
   refine ⟨o, c, ho, haddr, hnft, hor, ?_, hv⟩
   rw [hod, datumOfData_eq hd]
 
-/-- R2: a launch without the applier's authorization is rejected. -/
+/-- A launch without the applier's authorization is rejected. -/
 theorem reject_mint_unauthorized
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
     (hr : mintRedeemerOf ctx = some (.mint outIx))
@@ -115,7 +115,7 @@ theorem reject_mint_unauthorized
     specAccepts p ctx = false :=
   Bool.eq_false_iff.mpr fun h => ha (mint_requires_authorization hsi hr h)
 
-/-- R10: a launch that does not spend the seed UTxO is rejected. So, after the seed
+/-- A launch that does not spend the seed UTxO is rejected. So, after the seed
 is spent, no launch is possible. -/
 theorem reject_mint_no_seed
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
@@ -126,7 +126,7 @@ theorem reject_mint_no_seed
     obtain ⟨i, hi⟩ := mint_requires_seed hsi hr h
     rw [hs] at hi; cases hi
 
-/-- R11: a launch that does not mint exactly the Settings NFT, with quantity 1,
+/-- A launch that does not mint exactly the Settings NFT, with quantity 1,
 under the own policy is rejected. -/
 theorem reject_mint_bad_mint
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
@@ -136,7 +136,7 @@ theorem reject_mint_bad_mint
     specAccepts p ctx = false :=
   Bool.eq_false_iff.mpr fun h => hm (mint_requires_one_token hsi hr h)
 
-/-- R7: a launch whose initial value is refused by `validateDatum` is rejected. -/
+/-- A launch whose initial value is refused by `validateDatum` is rejected. -/
 theorem reject_mint_invalid_value {o : TxOut} {c : Data}
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
     (hr : mintRedeemerOf ctx = some (.mint outIx))
@@ -153,9 +153,9 @@ theorem reject_mint_invalid_value {o : TxOut} {c : Data}
     rw [hv] at hv'
     cases hv'
 
-/-! ## Must-accept (`spec.md` §6.c) -/
+/-! ## Must-accept -/
 
-/-- M1–M5, SET-007: a launch is accepted when the applier has authorized it, it
+/-- SET-007: a launch is accepted when the applier has authorized it, it
 mints exactly the Settings NFT, it spends the seed, and the output at `out_ix` is at
 the script, holds only the NFT and ADA, has no reference script, and has the inline
 datum `(current, None, None)` with a valid `current`. -/

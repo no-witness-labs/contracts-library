@@ -151,7 +151,7 @@ theorem settingsOutputDatum_eq_some {policy : ScriptHash} {name : TokenName} {o 
   | NoOutputDatum => simp [hd] at h
   | OutputDatumHash _ => simp [hd] at h
 
-/-- P3 and A4 preserve the spent address and non-ADA value and allow an ADA top-up. -/
+/-- Continuations preserve the spent address and non-ADA value and allow an ADA top-up. -/
 theorem continuationDatum_eq_some {own : TxOut} {info : TxInfo} {outIx : Int}
     {raw : Data} (h : continuationDatum own info outIx = some raw) :
     ∃ o, outputAt info.txInfoOutputs outIx = some o ∧
