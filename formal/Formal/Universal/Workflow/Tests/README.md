@@ -117,7 +117,8 @@ UP007, UP008, UP011 and UP014 register TxM-007 Claim and exclude the second vest
 artifact through their property-owned skip rules. UP000 and UP004 use TxM-016.
 UP013 runs the TxM-018 shared profile on both vesting artifacts alongside its
 pinned Claim and Cancel profiles. Public CLI runs remain separate from these automated app scenarios.
-UP015 reuses the same original fixture and TxM-007.
+The legacy UP015 v1 scenario reuses the original fixture and TxM-007.
+The active UP-015 v2 suite qualifies all eight TxM-019 actions.
 
 UP007 and UP008 preserve their native goals' Valid expectations while requiring
 each reference run to record main Falsified and applicability Valid, yielding

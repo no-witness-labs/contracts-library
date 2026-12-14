@@ -20,10 +20,10 @@
       "A reorder branch requires a policy-compliant accepted original with a valid nonidentity reversal that enters that branch."
     ],
     "limitations": [
-      "TxM-007 covers the two pinned vesting Claim artifacts. Its model permits either order of the continuation and payout outputs.",
-      "TxM-012 and TxM-013 cover the pinned distribution receipt actions and their two payments of 3 and 2 ADA. Indexed requires the primary named key in the first output. Unordered permits both orders.",
-      "TxM-014 covers the pinned quorum Rotate action with the B-to-D rotation and all four required signers fixed. The proposed successor committee, payout key, lovelace split and order of the two outputs vary. Both output orders are permitted.",
-      "TxM-015 fixes the owner-signed vault input, fee and redeemer and varies the entire output list. The order rule permits any reversal.",
+      "TxM-019 selects actions by the pinned compiled program. Each action has its own order policy, baseline and reversal witnesses.",
+      "Vault Spend, vesting Cancel, quorum Update and Ratify vary arbitrary output lists with fixed spending inputs, authorisations and timing.",
+      "Vesting Claim retains the two outputs, one signer, one vested asset and symbolic script credential. Both pinned vesting programs admit both actions.",
+      "Indexed requires the primary recipient first. Unordered permits both orders of the two key payments. Rotate permits either order of its proposed successor and key payout with committee, rotation and signatures fixed.",
       "Each check uses output reversal with a fixed redeemer and a 1,000,000-step CEK bound. Arbitrary permutations, other transaction families and ledger reachability need separate evidence."
     ]
   },
@@ -35,6 +35,10 @@
     {
       "label": "Order policy, component equivalence and branch applicability",
       "target": "formal/Formal/Universal/Properties/UP015/OrderPolicy.lean"
+    },
+    {
+      "label": "Action-indexed spending model",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM019.lean"
     },
     {
       "label": "Receipt model ordering rules",

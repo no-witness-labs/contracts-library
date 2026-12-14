@@ -2,9 +2,11 @@ import Formal.Universal.Properties.UP015.OrderPolicy
 import Formal.Universal.Properties.Tests.ContinuationFamilies
 import Formal.Universal.TxModels.Definitions.TxM014
 import Formal.Universal.TxModels.Definitions.TxM015
+import Formal.Universal.TxModels.Artifacts.LinearVesting
+import Formal.Universal.TxModels.OrderActions
 import Formal.Universal.Workflow.Preparation.Program
 
-/-! Two test-only first-output rules falsified by the frozen compiled validators.
+/-! Test-only first-output rules falsified by the frozen compiled validators.
 Each counterexample uses an accepted, rule-compliant original and an accepted
 reversal which the imposed rule forbids. -/
 
@@ -19,7 +21,7 @@ open PlutusCore.ByteString (ByteString)
 open Formal.Universal.Support (ledgerFuel rejectedWithin)
 open Formal.Universal.TxModels
 
-private def frozenTarget (code : String) : Lean.Elab.Term.TermElabM Lean.Expr := do
+def frozenTarget (code : String) : Lean.Elab.Term.TermElabM Lean.Expr := do
   let .ok program := singleCborEncodedScriptFromHex? code | throwError "invalid frozen program"
   let .ok hex := Workflow.Preparation.Program.scriptHashHex code | throwError "invalid script hash"
   let some raw := hexStringToString hex.data [] | throwError "invalid hash encoding"
@@ -114,6 +116,39 @@ theorem wrongOrder : Refuted target.1 (TxM014.rotate target.2) successorFirst :=
 
 end Rotate
 
+namespace Payments
+
+/-- The imposed policy requires the witness's first recipient to remain first.
+    Cancel pays the locker; Update and Ratify pay the same two keys as Spend. -/
+private def wrongOrder (target : Program × ByteString) (action : OrderActions.Action)
+    (recipient : ByteString) : Prop :=
+  Refuted target.1 (OrderActions.spend target.2 action)
+    (fun os => os.head?.any fun o => o.txOutAddress.addressCredential == .PubKeyCredential recipient)
+
+local elab "referenceVesting%" : term => frozenTarget Artifacts.LinearVesting.referenceCompiledCode
+local elab "exampleVesting%" : term => frozenTarget Artifacts.LinearVesting.aiken1121CompiledCode
+
+theorem cancel :
+    wrongOrder referenceVesting% .cancel (key 4) ∧ wrongOrder exampleVesting% .cancel (key 4) := by
+  constructor <;> unfold wrongOrder <;>
+    apply refuteAt _ _ _ (OrderActions.orderWitness .cancel) <;>
+    first | exact unitAccepted _ _ (by native_decide) | native_decide
+
+theorem update : wrongOrder Rotate.target .update (key 7) := by
+  unfold wrongOrder
+  apply refuteAt _ _ _ (OrderActions.orderWitness .update) <;>
+    first | exact unitAccepted _ _ (by native_decide) | native_decide
+
+theorem ratify : wrongOrder Rotate.target .ratify (key 7) := by
+  unfold wrongOrder
+  apply refuteAt _ _ _ (OrderActions.orderWitness .ratify) <;>
+    first | exact unitAccepted _ _ (by native_decide) | native_decide
+
+end Payments
+
+#print axioms Payments.cancel
+#print axioms Payments.update
+#print axioms Payments.ratify
 #print axioms Vault.wrongOrder
 #print axioms Rotate.wrongOrder
 

@@ -1,4 +1,7 @@
 import Formal.Universal.Properties.UP015.Tests.Domains
+import Formal.Universal.Properties.UP015.Tests.OrderActions
+import Formal.Universal.Properties.UP015.Tests.OrderFamilies
+import Formal.Universal.Properties.UP015.Tests.Historical
 import Formal.Universal.Properties.UP015.Run
 import Formal.Universal.Properties.UP015.Tests.Controls
 import Formal.Universal.Properties.UP015.Tests.BaselinePolicyControl
@@ -19,23 +22,12 @@ namespace Formal.Universal.Properties.UP015.Tests
 
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal.Universal.Workflow.Tests.Support
 
-private def model : Model := {
-  moduleName := "Formal.Universal.TxModels.Definitions.TxM007"
-  runnable := TxModels.TxM007.runnable }
+private def merged : Model := {
+  moduleName := "Formal.Universal.TxModels.Definitions.TxM019"
+  runnable := TxModels.TxM019.runnable }
 
-private def models : Array Model := #[model,
-  ⟨"Formal.Universal.TxModels.Definitions.TxM012", TxModels.TxM012.runnable⟩,
-  ⟨"Formal.Universal.TxModels.Definitions.TxM013", TxModels.TxM013.runnable⟩,
-  ⟨"Formal.Universal.TxModels.Definitions.TxM014", TxModels.TxM014.runnable⟩,
-  ⟨"Formal.Universal.TxModels.Definitions.TxM015", TxModels.TxM015.runnable⟩]
-
-private def property : Property := {
-  run := UP015.run
-  runModule := "Formal.Universal.Properties.UP015.Run"
-  definitionModule := "Formal.Universal.Properties.UP015.Definition"
-  metadataPath := "Formal/Universal/Properties/UP015/metadata.json" }
-
-private def id : CheckId := { propertyId := "UP-015", definitionVersion := 2, modelId := "TxM-007" }
+private def property : Property := { Historical.property with run := UP015.run }
+private def id : CheckId := { Historical.id with modelId := "TxM-019" }
 private def fixture := "Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json"
 
 example {A : Type} (accepts : Nat → CardanoLedgerApi.V3.ScriptContext → Prop)
@@ -96,35 +88,94 @@ private def receiptExecutions (code hashHex : String) : IO Unit := do
     | some .Error => check s!"{action}: reversed spend explicitly rejected" (!preserves)
     | _ => throw (IO.userError s!"{action}: unexpected reversed spend outcome")
 
-private def componentPairs (plan : GenerationPlan) (action : String) (policy : Lean.Name)
-    (binding : CheckBinding) : IO Unit := do
+private def componentPairs (plan : GenerationPlan) (action : String) (policyName : Lean.Name)
+    (binding : CheckBinding) (current := false) : IO Unit := do
   let conditions := "validScriptContext (accepts 1000000)"
-  check s!"{action}: generate three named properties with their own supports" (plan.jobs.size == 6)
+  let context := if current then s!"(context .{action})" else action
+  let policy := if current then s!"({policyName} .{action})" else policyName.toString
+  let candidate := if current then
+      match action with
+      | "spend" => some s!"({``TxModels.OrderActions.orderWitness} .vault)"
+      | "cancel" | "update" | "ratify" => some s!"({``TxModels.OrderActions.orderWitness} .{action})"
+      | _ => none
+    else if action == "spend" then some (``TxModels.TxM015.orderWitness).toString else none
   for component in #["baseline", "permitted", "forbidden"] do
-    let name := s!"orderPolicy_{action}_{component}"
-    let some main := plan.jobs.find? (·.name == name) | throw (IO.userError s!"missing {name}")
-    let some support := plan.jobs.find? (·.name == name ++ "_applies")
-      | throw (IO.userError s!"missing support for {name}")
-    check s!"{action} {component}: independently linked and bound"
-      (main.role == .property && support.role == .applicability &&
-       main.component == some component && support.component == main.component &&
-       main.optionalBranch == (component != "baseline") &&
+    let label := if current then s!"{action}_{component}" else component
+    let suffix := if current then "context" else action
+    let name := s!"orderPolicy_{suffix}_{label}"
+    let #[main, support] := plan.jobs.filter (·.component == some label)
+      | throw (IO.userError s!"expected one claim and one support for {name}")
+    let group := if current && component != "baseline" then some action else none
+    if current then
+      check s!"{label} retains distinct claim and support modules"
+        (main.moduleName == s!"Generated.Order.Checks_{label}" &&
+         support.moduleName == s!"Generated.Order.Applicability_{label}")
+    check s!"{action} {component} independently linked and bound"
+      (main.name == name && support.name == name ++ "_applies" &&
+       main.role == .property && support.role == .applicability &&
+       main.optionalBranch == (component != "baseline") && !support.optionalBranch &&
+       main.branchGroup == group && support.branchGroup.isNone && support.applicability.isNone &&
        main.applicability == some ⟨support.moduleName, support.name⟩ &&
        main.binding == some binding && support.binding == main.binding)
-    let candidate := (``TxModels.TxM015.orderWitness).toString
     let (expectedMain, expectedSupport) := if component == "baseline" then
-      let witness := if action == "spend" then s!"{``OrderPolicy.baselineWitnessWithCandidate} {candidate}"
-        else (``OrderPolicy.baselineWitness).toString
-      (s!"{``OrderPolicy.baseline} {policy} {conditions} {action}", s!"{witness} {conditions} {action}")
+      let witness := match candidate with
+        | some c => s!"{``OrderPolicy.baselineWitnessWithCandidate} {c}"
+        | none => (``OrderPolicy.baselineWitness).toString
+      (s!"{``OrderPolicy.baseline} {policy} {conditions} {context}", s!"{witness} {conditions} {context}")
     else
       let flag := if component == "permitted" then "true" else "false"
       let args := s!"{``reversal} {policy} {flag} {conditions}"
-      let witness := if action == "spend" && component == "permitted" then
-        s!"{``OrderPolicy.applicabilityWithCandidate} {candidate}"
-      else (``OrderPolicy.applicability).toString
-      (s!"{``OrderPolicy.reorderBranch} {args} (rejects 1000000) {action}", s!"{witness} {args} {action}")
-    check s!"{action} {component}: generate the exact policy and support formulas"
+      let witness := match component, candidate with
+        | "permitted", some c => s!"{``OrderPolicy.applicabilityWithCandidate} {c}"
+        | _, _ => (``OrderPolicy.applicability).toString
+      (s!"{``OrderPolicy.reorderBranch} {args} (rejects 1000000) {context}", s!"{witness} {args} {context}")
+    check s!"{action} {component} uses the exact policy and support formulas"
       (main.statement == expectedMain && support.statement == expectedSupport)
+
+private def mergedPlan (configured : Generator.ConfiguredCheck) (target : TargetDescription)
+    (actions : Array String) : IO Unit := do
+  let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated.Order").mapError toString)
+  let labels := actions.flatMap fun action =>
+    #["baseline", "permitted", "forbidden"].map fun part => s!"{action}_{part}"
+  let expected := labels.flatMap fun label =>
+    #[s!"Generated.Order.Applicability_{label}", s!"Generated.Order.Checks_{label}"]
+  check "only admitted actions generate jobs, each support before its linked claim"
+    (plan.modules.map (·.name) == #["Generated.Order.Types", "Generated.Order.Tx"] ++ expected &&
+     plan.jobs.size == 6 * actions.size && plan.skippedComponents.isEmpty &&
+     plan.jobs.all fun j => j.txModelId == some id.modelId && j.propertyId == id.propertyId &&
+       j.expected == .valid && j.binding == some configured.context.binding)
+  check "the merged context receives the selected program hash"
+    (plan.modules.any fun m => m.name == "Generated.Order.Tx" &&
+      (m.source.splitOn "\n").contains "abbrev context := Formal.Universal.TxModels.TxM019.context targetScriptHash")
+  for action in actions do
+    componentPairs plan action ``TxModels.TxM019.outputOrderAllowed configured.context.binding true
+
+private def currentChecks (reference : TargetDescription) : IO Unit := do
+  let catalogue ← IO.ofExcept (← Catalogue.load #[property] #[merged])
+  check "one registered UP-015 v2 model at the original fuel"
+    (catalogue.checks == #[id] && UP015.run.fuel == 1000000)
+  for previous in Historical.models do
+    check "retired bindings cannot silently run the merged domain"
+      ((catalogue.loadCheck { id with modelId := previous.runnable.metadata.id }).toOption.isNone)
+  let configured ← IO.ofExcept (catalogue.loadCheck id)
+  mergedPlan configured reference #["claim", "cancel"]
+  for (project, actions) in [("vault", #["spend"]), ("linear-vesting", #["claim", "cancel"]),
+      ("distribution-receipt", #["indexed", "unordered"]),
+      ("quorum-certificate", #["update", "ratify", "rotate"])] do
+    let name := project.replace "-" "_"
+    let input ← IO.ofExcept ((← Input.read s!"Formal/Universal/Workflow/Tests/Projects/{project}/plutus.json"
+      s!"{name}.{name}").mapError toString)
+    mergedPlan configured input.target actions
+    mergedPlan configured {input.target with name := "renamed.target"} actions
+  let some handler := reference.handlers.find? (·.purpose == some .spend)
+    | throw (IO.userError "missing vesting spend handler")
+  let parameter : ArgumentDescription := {schema := .null, title := none, description := none}
+  for target in #[{reference with compiledCode := "480100002221200101"}, {reference with plutusVersion := "v2"},
+      {reference with handlers := #[]}, {reference with parameters := some #[parameter]},
+      {reference with handlers := reference.handlers.push {handler with purpose := some .mint}}] do
+    match Generator.generateOne configured target "Generated.Other" with
+    | .error e => check "unsupported target rejected at admission" (e.kind == .unsupported)
+    | .ok _ => throw (IO.userError "UP-015 admitted an unsupported target")
 
 private def pinnedTarget (name program expectedHash : String) : IO TargetDescription := do
   let hash ← IO.ofExcept (Preparation.Program.scriptHashHex program)
@@ -136,8 +187,9 @@ private def pinnedTarget (name program expectedHash : String) : IO TargetDescrip
 
 private def pinnedPlan (catalogue : Catalogue) (target : TargetDescription) (otherProgram : String)
     (modelId action : String) (policy : Lean.Name) : IO Unit := do
-  let configured ← IO.ofExcept (catalogue.loadCheck { id with modelId })
+  let configured ← IO.ofExcept (catalogue.loadCheck { Historical.id with modelId })
   let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated.Pinned").mapError toString)
+  check "historical plan contains three supported components" (plan.jobs.size == 6)
   componentPairs plan action policy configured.context.binding
   check s!"{action}: generated context binds the selected target hash"
     (plan.modules.any fun m => m.name == "Generated.Pinned.Tx" &&
@@ -205,19 +257,22 @@ private def rotateChecks (catalogue : Catalogue) : IO Unit := do
 def unit : IO Unit := do
   let reviewed ← IO.ofExcept (← CombinedCheck.read "Formal/Universal/Properties/UP015/Tests/Expected/combined-checks.json")
   let [expected] := reviewed.toList | throw (IO.userError "missing reviewed combination fixture")
-  let catalogue ← IO.ofExcept (← Catalogue.load #[property] models)
-  check "UP-015 registers using only its property-owned declaration"
-    (catalogue.checks == #[id, {id with modelId := "TxM-012"}, {id with modelId := "TxM-013"},
-      {id with modelId := "TxM-014"}, {id with modelId := "TxM-015"}])
-  let configured ← IO.ofExcept (catalogue.loadCheck id)
+  let catalogue ← IO.ofExcept (← Catalogue.load #[Historical.property] Historical.models)
+  let oldId := Historical.id
+  check "the historical v2 registry retains all five models"
+    (catalogue.checks == #[oldId, {oldId with modelId := "TxM-012"}, {oldId with modelId := "TxM-013"},
+      {oldId with modelId := "TxM-014"}, {oldId with modelId := "TxM-015"}])
+  let configured ← IO.ofExcept (catalogue.loadCheck oldId)
   let previous ← IO.ofExcept (← Formal.Universal.Workflow.Tests.Legacy.Candidates.Catalogue.loadCheck "UP-015" 1 "TxM-007")
   let input ← IO.ofExcept ((← Input.read fixture "linear_vesting.linear_vesting").mapError toString)
+  currentChecks input.target
   let generated ← IO.ofExcept ((Generator.generateOne configured input.target "Generated.UP015").mapError toString)
   let old ← IO.ofExcept ((Generator.generateOne previous input.target "Generated.UP015").mapError toString)
   check "legacy Claim retains the v1 identity, limitations and raw reversal claim"
     (previous.context.binding.combinedCheck == expected &&
      old.jobs.map (·.name) == #["reverseOutputs_claim", "reverseOutputs_claim_applies"] &&
      old.jobs[0]?.any (·.statement.startsWith "Formal.Universal.Properties.UP015.statement "))
+  check "historical Claim has three supported components" (generated.jobs.size == 6)
   componentPairs generated "claim" ``TxModels.TxM007.outputOrderAllowed configured.context.binding
   check "the model's existing context builder is imported automatically"
     (generated.modules.any fun source => source.name.endsWith ".Tx" &&
@@ -236,9 +291,9 @@ def unit : IO Unit := do
     runModule := "Formal.Universal.Properties.UP012.Run"
     definitionModule := "Formal.Universal.Properties.UP012.Definition"
     metadataPath := "Formal/Universal/Properties/UP012/metadata.json" }
-  let together ← IO.ofExcept (← Catalogue.load #[other, property] models)
+  let together ← IO.ofExcept (← Catalogue.load #[other, Historical.property] Historical.models)
   check "different property signatures share the same model and generic catalogue"
-    (together.checks == #[{ id with propertyId := "UP-012", definitionVersion := 1 }] ++ catalogue.checks)
+    (together.checks == #[{ oldId with propertyId := "UP-012", definitionVersion := 1 }] ++ catalogue.checks)
   let source ← IO.FS.readFile "Formal/Universal/Properties/UP015/Run.lean"
   check "the property run file needs no direct model imports"
     (!(source.splitOn "\n").any (·.startsWith "import Formal.Universal.TxModels.Definitions."))
@@ -246,9 +301,10 @@ def unit : IO Unit := do
 
 def negativeControl : IO Unit := do
   let input ← IO.ofExcept ((← Input.read fixture "linear_vesting.linear_vesting").mapError toString)
+  let some model := Historical.models[0]? | throw (IO.userError "missing historical Claim model")
   let control : Property := {
-    property with
-    run := { UP015.run with
+    Historical.property with
+    run := { Historical.run with
       components := fun _ => #[]
       applicability := some ⟨``applicability, #["validScriptContext", "(accepts {fuel})"]⟩
       statement := {

@@ -15,11 +15,14 @@ same slot and preserve the other two slots. [Validator source](validators/quorum
 
 ### Expected UP-015 v2 results
 
-| Action and model | Baseline | Permitted reversal | Forbidden reversal |
+| TxM-019 action | Baseline | Permitted reversal | Forbidden reversal |
 | --- | --- | --- | --- |
-| Rotate (TxM-014) | PASS | PASS | NOT APPLICABLE |
+| Update | PASS | PASS | NOT APPLICABLE |
+| Ratify | PASS | PASS | NOT APPLICABLE |
+| Rotate | PASS | PASS | NOT APPLICABLE |
 
-TxM-014 fixes the committee, the rotation and all four signers. It varies the
+Update and Ratify vary all outputs with their approvals fixed. For Rotate,
+TxM-019 fixes the committee, rotation and four signers. It varies the
 proposed successor members, payout key, ADA split and output order. A
 valid successor can appear before or after the key payout because the validator
 finds it by address. The check uses a bound of 1,000,000 CEK steps.

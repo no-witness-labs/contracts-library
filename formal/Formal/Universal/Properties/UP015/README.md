@@ -6,34 +6,44 @@ the redeemer and every other context field fixed. It uses model-valid spending
 contexts and a bound of 1,000,000 CEK steps. [Statement](OrderPolicy.lean) ·
 [Registration](Run.lean) · [Scope](metadata.json)
 
-| Model | Action | Order policy |
-| --- | --- | --- |
-| TxM-007 | Vesting Claim | Allows either order of the continuation and payout. |
-| TxM-012 | Distribution receipt, Indexed (tag 0) | The first output must pay the primary key named in the datum. |
-| TxM-013 | Distribution receipt, Unordered (tag 1) | Allows either order of the two payments. |
-| TxM-014 | Quorum certificate, Rotate (tag 2) | Allows either order of the successor output at the spent address and the key payout. |
-| TxM-015 | Vault Spend | Allows any output order on a fixed owner-signed spend. |
+TxM-019 selects the actions belonging to the pinned compiled program. Each
+action gets its own baseline and two reversal branches under the same
+300-second pairing deadline. A reachable branch for one action cannot qualify
+another. [Model](../../TxModels/Definitions/TxM019.lean) ·
+[Family and policy equivalences](Tests/OrderFamilies.lean)
 
-The receipt models use two key payments of 3 ADA and 2 ADA. The named recipients,
+| Action | Output family | Order policy |
+| --- | --- | --- |
+| Vault Spend | Arbitrary list with fixed owner-signed input | Any order |
+| Vesting Claim | Continuation and payout with symbolic script hash | Either order |
+| Vesting Cancel | Arbitrary list after locker-authorised recovery | Any order |
+| Receipt Indexed | Two payments | Primary recipient first |
+| Receipt Unordered | Two payments | Either order |
+| Quorum Update and Ratify | Arbitrary list with two or three approvals respectively | Any order |
+| Quorum Rotate | Successor and key payout | Either order |
+
+The four arbitrary-list actions fix all fields outside the outputs. Cancel
+uses a fixed vesting position, the locker’s signature and a time after recovery.
+Update and Ratify use the same three-member committee with the respective
+approvals fixed. Their applicability searches try two different outputs before
+searching the full list family. Lean checks both directions of the witness
+formulation, and the original existential remains available when a proposed
+candidate fails. [Spending inputs](../../TxModels/OrderActions.lean) ·
+[Uniform acceptance and witnesses](Tests/OrderActions.lean)
+
+The receipt actions use two key payments of 3 ADA and 2 ADA. The named recipients,
 actual payees, output order and signers vary independently. The compiled receipt
 hash binds the spending input. The model supplies its order policy from the
 [action specification](../../Workflow/Tests/Projects/distribution-receipt/README.md).
 [Receipt context](../../TxModels/Receipt.lean) · [Receipt order policies](../../TxModels/ReceiptOrderPolicy.lean)
 
-The Rotate model fixes committee `[A, B, C]`, rotation `B → D` and signatures
+The Rotate action fixes committee `[A, B, C]`, rotation `B → D` and signatures
 from all four keys. One script input funds a successor at the spent full
 address, one payout to a key and a fee. The three proposed committee members
 in the successor datum vary independently of the input committee and redeemer.
 The payout key, ADA split and output order also vary. The validator identifies
 its successor by full address, so the model permits both positions.
 [Rotate context](../../TxModels/Definitions/TxM014.lean) · [Validator](../../Workflow/Tests/Projects/quorum-certificate/validators/quorum_certificate.ak)
-
-The vault model fixes the owner datum and signature, one 5.2 ADA script input,
-a 0.2 ADA fee and the redeemer. The entire output list varies. The vault checks
-the owner signature. For reachability the model supplies a candidate paying distinct
-keys 2 ADA and 3 ADA. The solver checks the candidate and retains the full
-existential over output lists. An unsuitable candidate cannot disprove reachability.
-[Vault context](../../TxModels/Definitions/TxM015.lean) · [Validator](../../Workflow/Tests/Projects/vault/validators/vault.ak)
 
 ## Each component has its own applicability evidence
 
@@ -46,12 +56,13 @@ existential over output lists. An unsuitable candidate cannot disprove reachabil
 An accepted baseline that violates its policy falsifies the baseline component,
 even if neither reorder branch has a witness. A proved-unreachable reorder branch
 is **NOT APPLICABLE**. Missing evidence or a timeout leaves that branch unresolved.
-The overall check can pass when the baseline and a reachable reorder branch pass
-and evidence proves the other branch unreachable. The accepted baseline alone cannot
+The pairing requires a passing baseline and at least one reachable reorder branch
+for every action. Every reachable branch must pass. The accepted baseline alone cannot
 establish a positive reorder verdict. [Equivalent decomposition](OrderPolicy.lean)
 
-The vesting Claim model admits two pinned, unparameterized Plutus V3 programs
-and covers one signer and one vested asset. The receipt, quorum and vault models each admit their pinned Aiken 1.1.21 program. These checks cover the selected action, output
+The two pinned vesting programs exercise both Claim and Cancel. Claim covers one
+signer and one vested asset. Receipt, quorum and vault each admit their pinned
+Aiken 1.1.21 program. These checks cover the selected action, output
 family and bound. General payment correctness, wider transaction shapes and
 permutations that require redeemer updates need separate evidence.
 [Vesting artifacts](../../TxModels/Artifacts/LinearVesting.lean) ·
@@ -64,13 +75,19 @@ Inspect UP-015 v2 under **Verdicts by component** and in the
 printed review. The applicability witnesses for Indexed and Unordered reach opposite
 reorder branches.
 
+For an unrestricted order policy, reflexivity proves baseline compliance
+and a forbidden reversal contradicts the policy. Lean checks these reductions
+before reporting the result via Blaster. The former TxM-007 and TxM-012
+through TxM-015 registrations are retained as [historical test fixtures](Tests/Historical.lean).
+
 ### Replay the counterexamples
 
 The test-only vault policy requires the 2 ADA payment to its named recipient first.
 The test-only Rotate policy requires the script successor first. The frozen programs
 accept the distinct, model-valid reversals of these spends. Each reversal therefore
 falsifies the forbidden-reversal requirement under the imposed policy.
-The receipt controls also exercise an Indexed spend that rejects a reversal and an
+The additional controls impose a first-key requirement on Cancel, Update and
+Ratify, and each admits a distinct valid reversal. The receipt controls exercise an Indexed spend that rejects a reversal and an
 Unordered spend whose accepted baseline violates an imposed primary-first rule.
 
 From `formal/`, run:

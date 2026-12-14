@@ -1,4 +1,4 @@
-import Formal.Universal.Properties.UP015.Run
+import Formal.Universal.Properties.UP015.Tests.Historical
 import Formal.Universal.Properties.UP015.Tests.OrderCounterexamples
 import Formal.Universal.TxModels.Definitions.TxM013
 import Formal.Universal.Workflow.Declarative.Generator
@@ -31,7 +31,7 @@ private def runControl (model : Model) (checkId targetName compiledCode : String
     IO Assessor.PlanAssessment := do
   let modelId := model.runnable.metadata.id
   let property : Property := {
-    run := { UP015.run with models := #[⟨modelId, #[]⟩] }
+    run := { Historical.run with models := #[⟨modelId, #[]⟩] }
     runModule := "Formal.Universal.Properties.UP015.Run"
     definitionModule := "Formal.Universal.Properties.UP015.OrderPolicy"
     metadataPath := "Formal/Universal/Properties/UP015/metadata.json" }

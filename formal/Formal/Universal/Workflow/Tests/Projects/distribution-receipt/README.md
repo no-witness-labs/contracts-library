@@ -13,13 +13,13 @@ pay 2 ADA to the secondary key. `Indexed` requires the primary payment first.
 
 ### Expected UP-015 v2 results
 
-| Action and model | Baseline | Permitted reversal | Forbidden reversal |
+| TxM-019 action | Baseline | Permitted reversal | Forbidden reversal |
 | --- | --- | --- | --- |
-| Indexed (TxM-012) | PASS | NOT APPLICABLE | PASS |
-| Unordered (TxM-013) | PASS | PASS | NOT APPLICABLE |
+| Indexed | PASS | NOT APPLICABLE | PASS |
+| Unordered | PASS | PASS | NOT APPLICABLE |
 
 Reversing the two payments moves the primary payment out of the first slot.
-The models check both actions on a single spending input at a bound of
+TxM-019 checks both actions on a single spending input at a bound of
 1,000,000 CEK steps. [UP-015 v2](../../../../Properties/UP015/README.md)
 
 To rebuild the blueprint, use Aiken v1.1.21 and the locked stdlib v3.0.0.

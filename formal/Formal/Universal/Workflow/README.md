@@ -56,7 +56,7 @@ requirement. Input requires embedded compiled code and an explicit Plutus
 version. Current adapters accept absent/empty parameters; applying nonempty
 parameter lists, standalone CBOR intake, and function targets remain separate work.
 
-The catalogue contains 10 experimental properties and 17 pairings over 10 currently selected
+The catalogue contains 10 experimental properties and 13 pairings over 7 currently selected
 models. Many pairings admit fixed artifacts or transaction shapes. Registration
 and successful tests do not establish general applicability. Read the selected
 [property guide](../Properties/README.md) before interpreting a result.
