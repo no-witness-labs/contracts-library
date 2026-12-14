@@ -20,7 +20,7 @@ plutus-upv run --check UP-013
 | [Vault Spend](../../Workflow/Tests/Projects/vault/validators/vault.ak) | The owner must sign. The action imposes no time condition. | Acceptance after removing the bounds is expected. |
 | [Receipt Indexed and Unordered](../../Workflow/Tests/Projects/distribution-receipt/validators/distribution_receipt.ak) | Check the payees, amounts and action-specific output order. | Both actions admit a valid payment with the fully unbounded range. |
 | [Quorum Update, Ratify and Rotate](../../Workflow/Tests/Projects/quorum-certificate/validators/quorum_certificate.ak) | Check approvals and, on Rotate, the successor. | Each action admits a correctly authorised transaction with the fully unbounded range. |
-| [Vesting Claim and Cancel](../../Workflow/Tests/Projects/linear-vesting/lib/vesting/linear.ak) | Claim reads a finite start. Cancel requires the interval to be after recovery. | Explicit rejection is intended for both actions. A broad-model timeout leaves that proof open. |
+| [Vesting Claim and Cancel](../../Workflow/Tests/Projects/linear-vesting/lib/vesting/linear.ak) | Claim reads a finite start. Cancel requires the interval to be after recovery. | Explicit rejection is intended for both actions. The shared proof covers arbitrary signer lists on both pinned programs. |
 
 In these six failing actions the changed transaction reaches unit within the bound.
 More generally, a violation of bounded explicit rejection can also involve an
@@ -97,12 +97,19 @@ unbounded mutation reaches error within 1,100 steps on Claim and 933 on Cancel.
 This covers arbitrary raw datum tails, including missing or malformed schedule
 fields. [Credential proof](Tests/VestingCredentials.lean) · [First-signer proof](Tests/VestingFirstSigner.lean)
 
-The full shared claim is equivalent to checking the remaining accepted,
-model-valid Claim and Cancel spends whose first signer differs from the active
-key. The model permits that key to occur later or to be absent. On both compiled
-programs, each action has a valid accepted example in the remaining family
-whose mutation is valid and reaches explicit error. The universal over the
-remaining family is open. [Exact reduction and examples](Tests/VestingResidual.lean)
+For both compiled vesting programs, Lean proves the full shared UP-013 claim at
+1,000,000 CEK steps for arbitrary signer lists. The original and mutated
+transactions spend the same number of steps searching for the action key.
+If the search fails, the original cannot reach unit. If it succeeds, whatever
+fuel suffices for original acceptance also suffices for explicit rejection of
+the mutation. This includes arbitrarily many preceding signers and all raw
+datum fields. Each artifact has independent, model-valid applicability evidence
+at its actual script hash. [Shared theorem and applicability](Tests/VestingRange/Universal.lean)
+· [Later-signer controls](Tests/VestingResidual.lean)
+
+The installed pilot previously reported TIMEOUT on this shared component. The
+proof is available in the Lean test library; the default workflow still uses
+the search tactic described above.
 
 ## Validation
 

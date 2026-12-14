@@ -8,7 +8,7 @@ open TxModels.TxM016 (Leaves)
 open SharedVesting (Artifact start shared rejects rejectsOfError)
 open Support (ledgerFuel runFor)
 open VestingAuthorization (Action keyFirstError)
-open VestingCredentials (activeKey? redeemer)
+open VestingCredentials (activeKey? redeemer keyShapeOf)
 
 set_option maxRecDepth 32768
 set_option maxHeartbeats 24000000
@@ -80,52 +80,6 @@ theorem rawCancelError (a : Artifact) (hash key : ByteString) (p : Leaves)
       cases r <;> try (clearKey <;> cases h : decide (s < e) <;> vesting_guard h <;> rfl)
       case I r =>
         exact keyFirstError a hash .cancel ⟨p, key, tag, other, assets, cs, tail, s, e, r⟩
-
-private def KeyShape (action : Action) (d : Data) (key : ByteString) : Prop :=
-  match action with
-  | .claim => ∃ t cs tail, d = .Constr t (.Constr 0 (.B key :: cs) :: tail)
-  | .cancel => ∃ t first cs tail, d = .Constr t (first :: .Constr 0 (.B key :: cs) :: tail)
-
--- Introduce the shape of a credential before distinguishing its location.
-private theorem invertCredential (c : Data) (key : ByteString)
-    (h : activeKey? .claim (.Constr 0 [c]) = some key) :
-    ∃ cs, c = .Constr 0 (.B key :: cs) := by
-  cases c with
-  | Map _ | List _ | B _ | I _ => cases h
-  | Constr t args =>
-    cases t with
-    | negSucc _ => cases h
-    | ofNat n =>
-      cases n with
-      | succ _ => cases h
-      | zero =>
-        cases args with
-        | nil => cases h
-        | cons field tail =>
-          cases field with
-          | Constr _ _ | Map _ | List _ | I _ => cases h
-          | B actual =>
-            have same : actual = key := Option.some.inj h
-            exact ⟨tail, by rw [same]; rfl⟩
-
-private theorem keyShapeOf (action : Action) (d : Data) (key : ByteString)
-    (present : activeKey? action d = some key) : KeyShape action d key := by
-  cases d with
-  | Map _ | List _ | B _ | I _ => cases action <;> cases present
-  | Constr t fields =>
-    cases fields with
-    | nil => cases action <;> cases present
-    | cons first tail =>
-      cases action with
-      | claim =>
-        obtain ⟨cs, h⟩ := invertCredential first key present
-        exact ⟨t, cs, tail, by rw [h]⟩
-      | cancel =>
-        cases tail with
-        | nil => cases present
-        | cons cred rest =>
-          obtain ⟨cs, h⟩ := invertCredential cred key present
-          exact ⟨t, first, cs, rest, by rw [h]⟩
 
 /-- If the decoded action key occurs first, the fully unbounded mutation explicitly
     rejects, including for incomplete or malformed fields after the credential. -/
