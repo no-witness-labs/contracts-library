@@ -61,13 +61,13 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
   let applicabilityFirst := run.applicabilityFirst model
   let scope := run.scope ++ " Model: " ++ model.runnable.metadata.description
   let pair (moduleName name context : String) (component : Option String) (optionalBranch : Bool)
-      (statement : Goal) (support : Option Goal) : Array (CheckJob × Lean.Name) := Id.run do
+      (branchGroup : Option String) (statement : Goal) (support : Option Goal) : Array (CheckJob × Lean.Name) := Id.run do
     let supportModule := if applicabilityFirst then
       component.map (fun part => s!"{appliesModule}_{part}") |>.getD appliesModule
       else moduleName
     let main : CheckJob := {
       propertyId, name, moduleName, statement := renderGoal statement run context
-      expected := .valid, scope, txModelId := some modelId, component, optionalBranch
+      expected := .valid, scope, txModelId := some modelId, component, optionalBranch, branchGroup
       applicability := support.map fun _ => { moduleName := supportModule, name := name ++ "_applies" } }
     let jobs := #[(main, statement.definition)]
     let some goal := support | return jobs
@@ -80,12 +80,13 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
   let mut skippedComponents := #[]
   let mut notes := #[scope]
   if components.isEmpty then
-    goals := pair defaultModule name context none false run.statement run.applicability
+    goals := pair defaultModule name context none false none run.statement run.applicability
   else
     let names := components.toList.map (·.name)
     unless names.all identifier && names.eraseDups.length == names.length do
       throw ⟨.invalidPlan, "invalid or duplicate component name"⟩
     for part in components do
+      unless part.appliesTo target do continue
       if let some reason := part.skipReason target then
         skippedComponents := skippedComponents.push part.name
         notes := notes.push reason
@@ -94,7 +95,7 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
         let group := if applicabilityFirst || part.applicability.isNone then
           s!"{defaultModule}_{part.name}" else defaultModule
         goals := goals ++ pair group (name ++ "_" ++ part.name) ctx (some part.name) part.optionalBranch
-          part.statement part.applicability
+          part.branchGroup part.statement part.applicability
   if goals.isEmpty then
     return { targetName := target.name, modules := #[], jobs := #[], notes, skippedComponents }
   let names := goals.toList.map (fun (job, _) => job.name)

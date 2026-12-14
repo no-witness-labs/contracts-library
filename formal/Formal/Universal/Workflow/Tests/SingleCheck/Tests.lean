@@ -204,12 +204,42 @@ private def componentAssessmentChecks (target : TargetDescription) : IO Unit := 
   let empty := assess #[.valid, .valid, .valid, .falsified, .valid, .falsified]
   ensure "baseline success alone cannot qualify a reorder verdict"
     (empty.status == .inconclusive && empty.notRun == some .notApplicable)
+  let actionJobs : String → Array CheckJob := fun group =>
+    jobs.map fun job => { job with
+      name := group ++ "_" ++ job.name
+      component := job.component.map (group ++ "_" ++ ·)
+      applicability := job.applicability.map fun ref => { ref with name := group ++ "_" ++ ref.name }
+      branchGroup := if job.optionalBranch then some group else none }
+  let grouped := { plan with jobs := actionJobs "first" ++ actionJobs "second" }
+  let groupedResults := fun (first second : Assessor.CheckResult) =>
+    (grouped.jobs.zip (first.obligations ++ second.obligations)).map fun (job, row) =>
+      observation job (row.observed.getD .inconclusive)
+  let assessGroups := fun results => Assessor.assessOne target context grouped (execution context results)
+  let mixed := assessGroups (groupedResults matched empty)
+  ensure "an applicable branch in one group cannot qualify an empty group"
+    (mixed.status == .inconclusive && mixed.notRun.isNone &&
+     mixed.reasons.contains "no applicable branch in group second")
+  ensure "all groups empty retains the single-group skip"
+    ((assessGroups (groupedResults empty empty)).notRun == some .notApplicable)
+  let qualified := groupedResults matched matched
+  let both := assessGroups qualified
+  let groupRows ← IO.ofExcept (both.toJson.getObjValAs? (Array Json) "obligations")
+  ensure "each group has an applicable branch with its own saved group label"
+    (both.status == .pass &&
+     groupRows[2]?.any (fun row => (row.getObjValAs? String "branch_group").toOption == some "first") &&
+     groupRows[8]?.any (fun row => (row.getObjValAs? String "branch_group").toOption == some "second"))
+  let moved := qualified.map fun row =>
+    if row.job.name == "second_permitted" then {row with job := {row.job with branchGroup := some "first"}}
+    else row
+  ensure "changed execution branch group cannot qualify a result" ((assessGroups moved).status == .inconclusive)
   let badOriginal := assess #[.falsified, .valid, .valid, .falsified, .valid, .falsified]
   ensure "an accepted policy-violating baseline independently falsifies the combination"
     (badOriginal.status == .fail && badOriginal.notRun.isNone &&
       badOriginal.obligations[0]?.any (·.status == .fail))
   let badChange := assess #[.valid, .valid, .falsified, .valid, .valid, .falsified]
   ensure "a witnessed violation on one reorder branch fails the combination" (badChange.status == .fail)
+  ensure "a supported failure survives an empty sibling group"
+    ((assessGroups (groupedResults empty badChange)).status == .fail)
   let conflict := assess #[.valid, .valid, .falsified, .falsified, .valid, .falsified]
   ensure "a falsified branch and an impossible guard are conflicting evidence"
     (conflict.status == .inconclusive && conflict.notRun.isNone &&

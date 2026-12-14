@@ -53,7 +53,8 @@ private def sameMetadata (left right : CheckJob) : Bool :=
     left.expected == right.expected && left.statement == right.statement && left.scope == right.scope &&
     left.role == right.role && left.applicability == right.applicability &&
     left.txModelId == right.txModelId && left.binding == right.binding &&
-    left.component == right.component && left.optionalBranch == right.optionalBranch
+    left.component == right.component && left.optionalBranch == right.optionalBranch &&
+    left.branchGroup == right.branchGroup
 
 private def matchesRef (reference : JobRef) (job : CheckJob) : Bool :=
   reference.moduleName == job.moduleName && reference.name == job.name
@@ -160,6 +161,12 @@ def assessPlan (plan : GenerationPlan) (execution : Executor.Result) : PlanAsses
   let branches := rows.filter (·.job.optionalBranch)
   let allBranchesInapplicable := !branches.isEmpty && branches.all (·.inapplicable) &&
     rows.all (fun row => row.inapplicable || row.status == .pass) && problems.isEmpty
+  -- A reachable branch for one action cannot qualify a different action.
+  if branches.any (fun row => !row.inapplicable) then
+    for group in (branches.toList.map (·.job.branchGroup)).eraseDups do
+      let members := branches.filter (·.job.branchGroup == group)
+      if members.all (·.inapplicable) then
+        problems := problems.push s!"no applicable branch in group {group.getD "default"}"
   let status := if rows.any (·.status == .fail) then Status.fail
     else if !problems.isEmpty || rows.isEmpty || allBranchesInapplicable ||
         rows.any (fun row => row.status == .inconclusive && !row.inapplicable) then .inconclusive
@@ -215,6 +222,9 @@ def CheckResult.toJson (result : CheckResult) : Json :=
       ("applicability", row.job.applicability.map (fun reference => Json.mkObj [
         ("module", .str reference.moduleName), ("name", .str reference.name)]) |>.getD .null)]
     let obj := if row.timedOut then obj.setObjVal! "timed_out" (.bool true) else obj
+    let obj := match row.job.branchGroup with
+      | some group => obj.setObjVal! "branch_group" (.str group)
+      | none => obj
     match row.job.component with
     | some name => obj.setObjVal! "component" (.str name)
     | none => obj

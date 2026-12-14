@@ -56,6 +56,8 @@ structure CheckJob where
   component : Option String := none
   /-- A proved empty guard can make this property branch inapplicable. -/
   optionalBranch : Bool := false
+  /-- Optional branches with no group retain the original single-group semantics. -/
+  branchGroup : Option String := none
 
 inductive GenerationStatus where
   | ready | noObligations
@@ -79,6 +81,9 @@ def GenerationPlan.validateBindings (plan : GenerationPlan) : Except String Unit
         plan.jobs.any (·.component == some component) then
       throw s!"invalid skipped component: {component}"
   for job in plan.jobs do
+    if let some group := job.branchGroup then
+      if !job.optionalBranch || group.trim.isEmpty then
+        throw s!"invalid optional branch group for {job.name}"
     if job.optionalBranch && (job.role != .property || job.component.isNone ||
         job.applicability.isNone || job.expected != .valid) then
       throw s!"invalid optional branch metadata for {job.name}"

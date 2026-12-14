@@ -18,8 +18,12 @@ structure Component where
   statement : Goal
   applicability : Option Goal := none
   optionalBranch : Bool := false
+  /-- At least one optional branch in each group must be applicable for a PASS. -/
+  branchGroup : Option String := none
   /-- Apply the model's context function to this argument for the component's jobs. -/
   contextArgument : Option String := none
+  /-- Select the components belonging to the target's action family. -/
+  appliesTo : TargetDescription → Bool := fun _ => true
   /-- Record an excluded component without generating a proof obligation for it. -/
   skipReason : TargetDescription → Option String := fun _ => none
 

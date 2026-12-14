@@ -65,6 +65,11 @@ expected outcomes, and fuel stable unless a semantic change is explicitly agreed
 Avoid importing concrete model implementations in Run files: those imports would
 be real preparation dependencies even when their models are not selected.
 
+An action-indexed component can use `appliesTo` to select its program family
+before generation. Within a family, `skipReason` retains an excluded case.
+Set `branchGroup` on optional branches of one action to require a reachable
+branch for that action even when another action has already passed.
+
 ## Discovery and retained evidence
 
 [Discovery](Discovery.lean) scans conventional paths and metadata IDs, applies

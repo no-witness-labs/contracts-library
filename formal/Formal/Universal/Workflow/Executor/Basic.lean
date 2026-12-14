@@ -70,6 +70,9 @@ private def manifest (plan : GenerationPlan) (options : Options) (result : Resul
       ("observed", .str (observedText item.observed)), ("evidenceComplete", .bool item.evidenceComplete),
       ("issues", toJson item.issues),
       ("diagnostics", .arr diagnostics)]
+    let row := match item.job.branchGroup with
+      | some group => row.setObjVal! "branchGroup" (.str group)
+      | none => row
     match item.job.component with
     | some component => (row.setObjVal! "component" (.str component)).setObjVal!
         "optionalBranch" (.bool item.job.optionalBranch)
