@@ -100,6 +100,15 @@ for (const [field, value] of [
   });
 }
 
+test("property entries can optionally cite distinct specification clauses", () => {
+  const valid = (spec_refs) =>
+    validators["properties.json"]([{ ...sample[0], spec_refs }]);
+  assert(valid(["A0", "A2", "A3", "I4", "R3"]));
+  for (const refs of ["A0", [42], [""], ["  "], ["A0", "A0"]]) {
+    assert.equal(valid(refs), false);
+  }
+});
+
 test("property schema permits empty theorem lists and unchanged string rules", () => {
   assert(validators["properties.json"]([]));
   assert(validators["properties.json"]([{ ...sample[0], title: "" }]));

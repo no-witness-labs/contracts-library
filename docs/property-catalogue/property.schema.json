@@ -14,6 +14,11 @@
         "minLength": 1
       },
       "summary": { "type": "string" },
+      "spec_refs": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": { "type": "string", "pattern": "\\S" }
+      },
       "theorems": { "type": "array", "items": { "type": "string" } }
     }
   }
