@@ -3,6 +3,7 @@ import Formal.Universal.Properties.UP015.Tests.OrderActions
 import Formal.Universal.Properties.UP015.Tests.OrderFamilies
 import Formal.Universal.Properties.UP015.Tests.Historical
 import Formal.Universal.Properties.UP015.Run
+import Formal.Universal.Properties.UP015.Unrestricted
 import Formal.Universal.Properties.UP015.Tests.Controls
 import Formal.Universal.Properties.UP015.Tests.BaselinePolicyControl
 import Formal.Universal.Properties.UP012.Run
@@ -131,6 +132,20 @@ private def componentPairs (plan : GenerationPlan) (action : String) (policyName
       (s!"{``OrderPolicy.reorderBranch} {args} (rejects 1000000) {context}", s!"{witness} {args} {context}")
     check s!"{action} {component} uses the exact policy and support formulas"
       (main.statement == expectedMain && support.statement == expectedSupport)
+
+    if current then
+      for job in #[main, support] do
+        let tactic := match action, component, job.role with
+          | "indexed", _, _ => "blaster"
+          | _, "baseline", .property => "orderBaseline"
+          | _, "forbidden", .property => "orderForbidden"
+          | _, "forbidden", .applicability => "orderForbiddenWitness"
+          | _, _, _ => "blaster"
+        let some source := plan.modules.find? (·.name == job.moduleName)
+          | throw (IO.userError s!"missing module {job.moduleName}")
+        check s!"{job.name} selects only the intended proof method"
+          ((source.source.splitOn s!"\n  {tactic}\n").length == 2 &&
+           ((source.source.splitOn "import Formal.Universal.Properties.UP015.Unrestricted").length == 2) == (tactic != "blaster"))
 
 private def mergedPlan (configured : Generator.ConfiguredCheck) (target : TargetDescription)
     (actions : Array String) : IO Unit := do

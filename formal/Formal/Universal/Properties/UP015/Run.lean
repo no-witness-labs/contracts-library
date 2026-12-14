@@ -1,4 +1,3 @@
-import Blaster
 import Formal.Universal.Properties.UP015.OrderPolicy
 import Formal.Universal.Workflow.Declarative.Types
 import Formal.Universal.TxModels.OrderProfiles
@@ -8,24 +7,6 @@ namespace Formal.Universal.Properties.UP015
 open Formal.Universal.Workflow.Declarative (Model Component Goal)
 
 open TxModels.TxM019 (Action actions profiles)
-
--- For a constant allow-all policy the baseline follows by reflexivity, and a
--- forbidden order is contradictory. Reduce only a fully proved case to True
--- or False. All other obligations go to Blaster in their original form.
-macro "verifyOrderPolicy" : tactic =>
-  `(tactic| (
-    first
-    | (refine (iff_true_intro ?_).2 ?_
-       · intro p _ _
-         rfl)
-    | (refine (iff_true_intro ?_).2 ?_
-       · intro p _ _ _ _ h
-         cases h)
-    | (refine (iff_false_intro ?_).2 ?_
-       · rintro ⟨p, _, _, _, _, _, h⟩
-         cases h)
-    | skip
-    blaster))
 
 /-- Baseline and two separate guarded branches of the same order policy. -/
 def policyChecks (allowed : String) (candidate : Option String) : Array Component := Id.run do
@@ -73,7 +54,16 @@ def run : Formal.Universal.Workflow.Declarative.PropertyRun := {
     "Each action requires its own accepted baseline and a reachable nonidentity reversal."] }]
   statement := { definition := ``OrderPolicy.statement, arguments := #[] }
   components := fun model => profiles.flatMap fun (_, family) => family.flatMap (actionChecks model)
-  proofTactic := "verifyOrderPolicy"
+  proofFor := fun target job => Id.run do
+    let proofs := "Formal.Universal.Properties.UP015.Unrestricted"
+    for action in actions target do
+      if action == .indexed then continue
+      if job.component == some (action.name ++ "_baseline") && job.role == .property then
+        return some ⟨proofs, "orderBaseline"⟩
+      if job.component == some (action.name ++ "_forbidden") then
+        let tactic := if job.role == .property then "orderForbidden" else "orderForbiddenWitness"
+        return some ⟨proofs, tactic⟩
+    return none
   applicabilityFirst := fun _ => true
   theoremPrefix := "orderPolicy"
   fuel := 1000000
