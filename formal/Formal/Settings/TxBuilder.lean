@@ -1,5 +1,5 @@
 import CardanoLedgerApi.V3
-import PlutusCore.UPLC
+import Formal.Common
 import Formal.Settings.Spec
 import Formal.Settings.Script
 
@@ -8,7 +8,6 @@ import Formal.Settings.Script
 
 The connection between the spec and the compiled validator:
 
-- `validatorAccepts`: a validator accepts a script context.
 - `fixedParams`: the typed parameters of the spec. `fixedParams_data` checks that
   they encode to the `Data` that `Script.lean` applies to the validator.
 - `Sound` and `Complete`: agreement between a validator and the spec.
@@ -26,27 +25,10 @@ open PlutusCore.Data (Data)
 open PlutusCore.Integer (Integer)
 open PlutusCore.UPLC.Term (Program)
 open CardanoLedgerApi.V1.Value (CurrencySymbol TokenName)
-open PlutusCore.UPLC.CekMachine (cekExecuteProgram)
-open PlutusCore.UPLC.Utils (isSuccessful)
-open CardanoLedgerApi.IsData.Class (toTerm)
 open CardanoLedgerApi.V3 (ScriptContext TxInfo)
+open Formal.Common (validatorAccepts)
 open Formal.Settings.Spec
 open Formal.Settings.Script (fixedParamsData)
-
-/-! ## Running a validator -/
-
-/-- The maximum number of CEK steps for one run. A run that needs more steps does
-not count as an acceptance. -/
-def stepLimit : Nat := 100000
-
-/-- `validator` accepts `ctx`: run with the context as its argument, it halts
-without an error within `stepLimit` steps. -/
-def validatorAccepts (ctx : ScriptContext) (validator : Program) : Prop :=
-  isSuccessful (cekExecuteProgram validator [toTerm ctx] stepLimit)
-
-/-- `validator` rejects `ctx`. -/
-def validatorRejects (ctx : ScriptContext) (validator : Program) : Prop :=
-  ¬ validatorAccepts ctx validator
 
 /-! ## Parameters -/
 
@@ -77,19 +59,39 @@ def Complete (validator : Program) (ctx : ScriptContext) : Prop :=
 def Agrees (validator : Program) (ctx : ScriptContext) : Prop :=
   Sound validator ctx ∧ Complete validator ctx
 
+/-! ## Values -/
+
+/-- One entry of a value or a mint: the tokens `tokens` (name and quantity) under
+the policy `cs`. -/
+def assetEntry (cs : CurrencySymbol) (tokens : List (TokenName × Integer)) : Data × Data :=
+  (Data.B cs, Data.Map (tokens.map fun t => (Data.B t.1, Data.I t.2)))
+
+/-- An entry with one token, under another policy. -/
+structure OtherAsset where
+  policy : CurrencySymbol
+  name   : TokenName
+  qty    : Integer
+
+def OtherAsset.entry (a : OtherAsset) : Data × Data :=
+  assetEntry a.policy [(a.name, a.qty)]
+
 /-! ## Burn -/
 
 /-- A burn: the mint endpoint runs as the policy `policy` with the redeemer `Burn`.
-The mint has one entry, under `policy`, with the tokens `tokens` (name and
-quantity). Everything else comes from `rest`, since burn does not read it. -/
+The mint has the entries `before`, then the entry under `policy` with the tokens
+`tokens` (name and quantity), then the entries `after`. Everything else comes from
+`rest`, since burn does not read it. -/
 structure BurnTx where
   policy : CurrencySymbol
   tokens : List (TokenName × Integer)
+  before : List OtherAsset
+  after  : List OtherAsset
   rest   : TxInfo
 
-/-- The mint of a burn: one entry, under the policy. -/
+/-- The mint of a burn. -/
 def BurnTx.mint (tx : BurnTx) : List (Data × Data) :=
-  [(Data.B tx.policy, Data.Map (tx.tokens.map fun t => (Data.B t.1, Data.I t.2)))]
+  tx.before.map OtherAsset.entry ++ [assetEntry tx.policy tx.tokens] ++
+    tx.after.map OtherAsset.entry
 
 def BurnTx.ctx (tx : BurnTx) : ScriptContext :=
   { scriptContextTxInfo := { tx.rest with txInfoMint := tx.mint }
