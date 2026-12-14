@@ -14,12 +14,12 @@ any length, and proved in plain Lean, without Blaster.
 
 ## Main theorems (one for each property)
 
-- `nft_stays_at_launch_address` (`spec.md` I3, §6.a): from a launch, every Settings
+- `nft_stays_at_launch_address`: from a launch, every Settings
   UTxO in the chain has the full address of the launch output, and holds only the
   NFT and ADA.
-- `datum_always_wellformed` (I5): from a launch, every datum in the chain is well
+- `datum_always_wellformed`: from a launch, every datum in the chain is well
   formed.
-- `apply_uses_latest_proposal` (I4, I7, §5.b): an apply installs the value of the
+- `apply_uses_latest_proposal`: an apply installs the value of the
   propose just before it, at or after its deadline.
 
 The section "Lemmas" has the steps of the proofs.
@@ -30,13 +30,12 @@ Two facts about the ledger enter as assumptions, not as proofs (`Links`,
 `LaunchLinks`): each spend uses the continuation of the transaction before it, and
 the datum that a spend receives is the inline datum of the output that it spends.
 
-## Not here: I2 ("at most one Settings NFT can ever exist")
+## NFT supply
 
 A chain follows one UTxO, so it cannot show that no other transaction mints a
 second NFT. `Mint.reject_mint_no_seed` shows that a launch must spend the seed.
 With the ledger fact "an input is spent only once", no second launch is possible.
-A full proof of I2 needs a ledger model with NFT conservation. This is to be
-decided.
+A proof of unique supply requires a ledger model with NFT conservation.
 -/
 
 namespace Formal.Settings.MultiTx
@@ -107,7 +106,7 @@ def LaunchLinks (l : Launch) (s : Step) : Prop :=
     s.own.txOutDatum = .OutputDatum (datumData s.d)
 
 /-- A datum is well formed when `next` and `next_apply` are both present or both
-absent (§4.a, I5). -/
+absent. -/
 def WellFormed (d : SettingsDatum) : Prop :=
   d.next.isSome = d.nextApply.isSome
 
@@ -129,7 +128,7 @@ theorem link_cases (hl : Links s s') :
     simp [Step.cont, hr] at hc
 
 /-- Each continuation preserves the full address, the non-ADA value and at least
-the lovelace of the spent output (P3, A4). -/
+the lovelace of the spent output. -/
 theorem link_continuation (hs : s.Accepted p) (hl : Links s s') :
     s'.own.txOutAddress = s.own.txOutAddress ∧
     withoutLovelace s'.own.txOutValue = withoutLovelace s.own.txOutValue ∧
@@ -278,7 +277,7 @@ theorem launch_output {l : Launch} {s₀ : Step} (hl : l.Accepted p) (hlink : La
 
 /-! ## Main theorems -/
 
-/-- I3, §6.a: in a chain that starts from a launch, every Settings UTxO has the full
+/-- In a chain that starts from a launch, every Settings UTxO has the full
 address of the launch output (staking part too), is at the script of the launch
 policy, and holds only the NFT and ADA. -/
 theorem nft_stays_at_launch_address {l : Launch} {s₀ : Step} {rest : List Step}
@@ -292,7 +291,7 @@ theorem nft_stays_at_launch_address {l : Launch} {s₀ : Step} {rest : List Step
   have haddr := chain_address_fixed h s hs
   exact ⟨haddr, by rw [haddr]; exact haddr₀, chain_holds_nft h hnft₀ s hs⟩
 
-/-- I5: in a chain that starts from a launch, every datum is well formed: `next` and
+/-- In a chain that starts from a launch, every datum is well formed: `next` and
 `next_apply` are both present or both absent. -/
 theorem datum_always_wellformed {l : Launch} {s₀ : Step} {rest : List Step}
     (hl : l.Accepted p) (hlink : LaunchLinks l s₀) (h : Chain p (s₀ :: rest)) :
@@ -303,7 +302,7 @@ theorem datum_always_wellformed {l : Launch} {s₀ : Step} {rest : List Step}
   · simp [WellFormed, hn₀, ht₀]
   · exact chain_wellformed h s hs
 
-/-- I4, I7, §5.b. Apply installs the preceding proposal's value at or after its
+/-- Apply installs the preceding proposal's value at or after its
 stored deadline, which is at least the proposal's upper bound plus the delay. -/
 theorem apply_uses_latest_proposal {s s' : Step} {j : Int}
     (hs : s.Accepted p) (hs' : s'.Accepted p)

@@ -5,14 +5,14 @@ import Formal.Settings.Common
 /-!
 # Settings: Propose
 
-Theorems on the spec for the `Propose` redeemer of the spend endpoint (`spec.md` §5.b).
+Theorems on the spec for the `Propose` redeemer of the spend endpoint.
 Plain Lean, no Blaster, true for every script context.
 
 Each theorem has the same three hypotheses: the script spends the UTxO `own`, which
 is among the inputs (`hown`), the datum decodes to `d` (`hd`), and the redeemer
 decodes to `Propose { out_ix }` (`hr`).
 
-The pending pair of `d` is not read: a new proposal replaces it (§5.b).
+The pending pair of `d` is not read: a new proposal replaces it.
 -/
 
 namespace Formal.Settings.Propose
@@ -67,9 +67,9 @@ theorem proposeOk_eq_true {info : TxInfo} {upper : Int}
         subst h1
         exact ⟨raw, next, t, rfl, hdd, h2, h3, h4⟩
 
-/-! ## Must-reject (`spec.md` §6.d) -/
+/-! ## Must-reject -/
 
-/-- P1, R1, I1, SET-006: an accepted propose has the proposer's authorization. -/
+/-- SET-006: an accepted propose has the proposer's authorization. -/
 theorem propose_requires_authorization (hown : ownInputOf ctx = some own)
     (hd : spendDatumOf ctx = some d) (hr : spendRedeemerOf ctx = some (.propose outIx))
     (h : specAccepts p ctx = true) :
@@ -77,7 +77,7 @@ theorem propose_requires_authorization (hown : ownInputOf ctx = some own)
   obtain ⟨_, _, hok⟩ := propose_parts hown hd hr h
   exact (authorized_iff _ _).mp (proposeOk_eq_true hok).1
 
-/-- P0: an accepted propose has a finite validity upper bound. -/
+/-- An accepted propose has a finite validity upper bound. -/
 theorem propose_requires_time (hown : ownInputOf ctx = some own)
     (hd : spendDatumOf ctx = some d) (hr : spendRedeemerOf ctx = some (.propose outIx))
     (h : specAccepts p ctx = true) :
@@ -85,7 +85,7 @@ theorem propose_requires_time (hown : ownInputOf ctx = some own)
   obtain ⟨upper, hupper, _⟩ := propose_parts hown hd hr h
   exact ⟨upper, hupper⟩
 
-/-- P3, I3, I9, SET-003, SET-009. The continuation keeps the full address and
+/-- SET-003, SET-009. The continuation keeps the full address and
 non-ADA value, carries at least the spent lovelace, and has an inline datum
 and no reference script. -/
 theorem propose_requires_continuation (hown : ownInputOf ctx = some own)
@@ -101,7 +101,7 @@ theorem propose_requires_continuation (hown : ownInputOf ctx = some own)
   obtain ⟨o, ho⟩ := continuationDatum_eq_some hc
   exact ⟨o, raw, ho⟩
 
-/-- P4, I6, I7, SET-004, SET-005. Propose keeps `current` and writes a valid,
+/-- SET-004, SET-005. Propose keeps `current` and writes a valid,
 different `next`. The deadline is at least `upper + apply_delay`. -/
 theorem propose_writes_pending (hown : ownInputOf ctx = some own)
     (hd : spendDatumOf ctx = some d) (hr : spendRedeemerOf ctx = some (.propose outIx))
@@ -116,14 +116,14 @@ theorem propose_writes_pending (hown : ownInputOf ctx = some own)
   refine ⟨upper, next, t, o, hupper, ho, ?_, hdelay, hv, hne⟩
   rw [hod, datumOfData_eq hdd]
 
-/-- R1: a propose without the proposer's authorization is rejected. -/
+/-- A propose without the proposer's authorization is rejected. -/
 theorem reject_propose_unauthorized (hown : ownInputOf ctx = some own)
     (hd : spendDatumOf ctx = some d) (hr : spendRedeemerOf ctx = some (.propose outIx))
     (ha : ¬ AuthorizedBy p.proposeAuth ctx.scriptContextTxInfo) :
     specAccepts p ctx = false :=
   Bool.eq_false_iff.mpr fun h => ha (propose_requires_authorization hown hd hr h)
 
-/-- P0: a propose without a finite validity upper bound is rejected. -/
+/-- A propose without a finite validity upper bound is rejected. -/
 theorem reject_propose_no_time (hown : ownInputOf ctx = some own)
     (hd : spendDatumOf ctx = some d) (hr : spendRedeemerOf ctx = some (.propose outIx))
     (hn : upperOf ctx.scriptContextTxInfo = none) :
@@ -132,7 +132,7 @@ theorem reject_propose_no_time (hown : ownInputOf ctx = some own)
     obtain ⟨upper, hupper⟩ := propose_requires_time hown hd hr h
     rw [hn] at hupper; cases hupper
 
-/-- R5. A proposal fails if the selected inline datum cannot preserve `current`
+/-- A proposal fails if the selected inline datum cannot preserve `current`
 and contain a complete pending pair with a sufficiently late deadline. -/
 theorem reject_propose_tampered {upper : Int} (hown : ownInputOf ctx = some own)
     (hd : spendDatumOf ctx = some d) (hr : spendRedeemerOf ctx = some (.propose outIx))
@@ -146,7 +146,7 @@ theorem reject_propose_tampered {upper : Int} (hown : ownInputOf ctx = some own)
     rw [hupper] at hupper'; cases hupper'
     exact ht o ho next t hdelay hod
 
-/-- R6, I6: a propose of the current value is rejected. -/
+/-- A propose of the current value is rejected. -/
 theorem reject_propose_noop {o : TxOut} {t : Option Int} (hown : ownInputOf ctx = some own)
     (hd : spendDatumOf ctx = some d) (hr : spendRedeemerOf ctx = some (.propose outIx))
     (ho : outputAt ctx.scriptContextTxInfo.txInfoOutputs outIx = some o)
@@ -161,7 +161,7 @@ theorem reject_propose_noop {o : TxOut} {t : Option Int} (hown : ownInputOf ctx 
     injection hnext with hnext
     exact hne hnext.symm
 
-/-- R7: a propose of a value that `validateDatum` refuses is rejected. -/
+/-- A propose of a value that `validateDatum` refuses is rejected. -/
 theorem reject_propose_invalid_value {o : TxOut} {c next : Data} {t : Option Int}
     (hown : ownInputOf ctx = some own)
     (hd : spendDatumOf ctx = some d) (hr : spendRedeemerOf ctx = some (.propose outIx))
@@ -179,9 +179,9 @@ theorem reject_propose_invalid_value {o : TxOut} {c next : Data} {t : Option Int
     rw [← hnext, hv] at hv'
     cases hv'
 
-/-! ## Must-accept (`spec.md` §6.c) -/
+/-! ## Must-accept -/
 
-/-- P0–P4. An authorized proposer may set any deadline at or after the delay
+/-- An authorized proposer may set any deadline at or after the delay
 floor. The continuation preserves the active setting, address and non-ADA value,
 carries at least the spent lovelace and stages a valid change. -/
 theorem propose_accepts {upper t : Int} {next : Data} {o : TxOut}

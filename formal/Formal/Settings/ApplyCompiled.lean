@@ -16,7 +16,7 @@ def accepts (pending : Option Data) (deadline : Option Int) (range : POSIXTimeRa
   let ctx := contextWithState policy pending deadline (IsData.toData range) out
   evaluate referenceScript ctx = some (.Halt (.VCon .Unit))
 
-/-- The input and output requirements in Settings §6.c (A0, A2, A3 and A5). -/
+/-- The pending pair, deadline and continuation datum required by this Apply fixture. -/
 def requirements (pending : Option Data) (deadline : Option Int) (range : POSIXTimeRange)
     (out : Data) : Prop :=
   match range.ivFrom, pending, deadline with
