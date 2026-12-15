@@ -79,7 +79,10 @@ the finite intervals unverified.
 
 The [proof tactic](WitnessSearch.lean) checks candidate transactions on
 the supplied program. For `timed`, the blueprint can supply additional
-[examples](../SpendingSearch.lean). A valid accepted original with a valid
+[examples](../SpendingSearch.lean). This profile also tries the bounded
+record suggestions used by UP-000, including four-field datums and
+constructors with up to two supported arguments. Both jobs check their
+own premises on the compiled program. A valid accepted original with a valid
 changed context witnesses applicability. If the program also accepts the
 change, the same example refutes the claim. A rejected sample cannot
 establish a universal PASS.

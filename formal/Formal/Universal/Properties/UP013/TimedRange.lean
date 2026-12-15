@@ -52,8 +52,8 @@ open Lean Elab Tactic in
 elab "verifyTimedRange" tags:num* : tactic => do
   let hints := tags.toList.map (·.getNat)
   let inputs := quote hints
-  checkRange true (SpendingSearch.candidates hints).length (fun n => do
+  checkRange true (SpendingSearch.acceptanceCandidates hints).length (fun n => do
     let i := Syntax.mkNumLit (toString n)
-    `(term| (SpendingSearch.candidates $inputs)[$i]'(by decide))) tryOpenError
+    `(term| (SpendingSearch.acceptanceCandidates $inputs)[$i]'(by decide))) tryOpenError
 
 end Formal.Universal.Properties.UP013
