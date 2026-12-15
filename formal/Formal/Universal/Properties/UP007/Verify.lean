@@ -14,11 +14,11 @@ open TxModels.ContinuationGuards (Unreachable)
 variable {A : Type} (program : Program) (fuel : Nat) (valid : ScriptContext → Bool)
     (ctx : A → ScriptContext)
 
-private theorem vacuous (h : Unreachable program fuel ctx) :
+theorem vacuous (h : Unreachable program fuel ctx) :
     statement valid (accepts program fuel) (rejects program fuel) ctx :=
   fun p _ _ ha hr => False.elim (h p ha hr)
 
-private theorem excluded (h : Unreachable program fuel ctx) :
+theorem excluded (h : Unreachable program fuel ctx) :
     ¬ applicability valid (accepts program fuel) (rejects program fuel) ctx :=
   fun ⟨p, _, _, ha, hr, _⟩ => h p ha hr
 
@@ -38,12 +38,12 @@ private abbrev guards (p : A) : Prop :=
   (firstContinuation? (ctx p)).any (fun o => o.txOutAddress.addressStakingCredential == stake) = false ∧
   valid (changed (ctx p)) = true
 
-private theorem witnessed (p : A) (h : guards program fuel valid ctx p) :
+theorem witnessed (p : A) (h : guards program fuel valid ctx p) :
     applicability valid (accepts program fuel) (rejects program fuel) ctx := by
   obtain ⟨v, a, r, _, d, m⟩ := h
   exact ⟨p, stake, v, unitSound _ a, errorSound _ _ _ r, d, m⟩
 
-private theorem refuted (p : A) (h : guards program fuel valid ctx p ∧
+theorem refuted (p : A) (h : guards program fuel valid ctx p ∧
     isUnit (cekExecuteProgram program [toTerm (changed (ctx p))] fuel) = true) :
     ¬ statement valid (accepts program fuel) (rejects program fuel) ctx := by
   obtain ⟨⟨v, a, r, _, d, m⟩, b⟩ := h

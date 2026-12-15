@@ -66,8 +66,8 @@ independently establish reliance on either field or on asset composition.
 
 ## Action families
 
-[Run.lean](Run.lean) checks the same [TxM-021 profiles](../UP007/README.md#action-families-and-interpretation)
-as UP-007. Each profile checks its own four premises within a shared 300-second
+[Run.lean](Run.lean) checks the [pinned TxM-021 profiles](../UP007/README.md#action-families-and-interpretation).
+Each profile checks its own four premises within a shared 300-second
 deadline per pairing. A supported failure on one profile refutes the rule on
 the union. When all profiles have unreachable guards the terminal counts the
 pairing as SKIPPED. The recorded obligations distinguish proved inapplicability

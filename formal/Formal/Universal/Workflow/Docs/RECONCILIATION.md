@@ -48,7 +48,7 @@ terminal distinguishes ERROR from TIMEOUT.
 The default selection covers all logical validators and ten properties, each
 with one registered model. UP-000 and UP-004 share TxM-016. UP-001 uses TxM-017,
 UP-013 uses TxM-018, UP-015 v2 uses TxM-019 and UP-012 uses TxM-020.
-UP-007, UP-008, UP-011 and UP-014 share TxM-021. A registration can include
+UP-008, UP-011 and UP-014 share TxM-021. UP-007 uses TxM-022. A registration can include
 several actions, each with its own eligibility and applicability evidence.
 See the [property bank](../../Properties/README.md) for individual claims and limits.
 
@@ -57,8 +57,9 @@ applicability, and 1,000,000-step allowance. It changes only the first
 continuation's staking credential. The expected main Falsified and applicability
 Valid observations produce official FAIL; native expectations remain Valid.
 The compiled stake-enforcing control expects two Valid observations and a
-test-only PASS, with no official binding. TxM-021 preserves Claim and adds
-a separate wider Claim. Its Cancel profile proves the redirect guard unreachable
+test-only PASS on the historical Claim. TxM-022 retains the original and
+wider Claim profiles. It also supplies the TxM-016 shared spending family to
+programs outside the exact spending pins. Its Cancel profile proves the redirect guard unreachable
 on fixed recovery inputs for both pinned vesting programs. The
 [UP-007 guide](../../Properties/UP007/README.md) explains why this
 guarded rejection result establishes neither a vulnerability nor full

@@ -33,9 +33,13 @@ independently establish reliance on staking credentials.
 
 ## Action families and interpretation
 
-[Run.lean](Run.lean) selects one [TxM-021](../../TxModels/Definitions/TxM021.lean)
-pairing per admitted program. Every profile has its own applicability check
-and implication under one 300-second deadline for the pairing.
+[Run.lean](Run.lean) selects one [TxM-022](../../TxModels/Definitions/TxM022.lean)
+pairing per unparameterized Plutus V3 program with a spending handler.
+Every profile checks its own applicability and implication. All profiles
+in a pairing share a 300-second executor deadline.
+
+For the five pinned spending programs, TxM-022 keeps every
+[TxM-021](../../TxModels/Definitions/TxM021.lean) profile below.
 
 | Profiles | Scope |
 | --- | --- |
@@ -51,6 +55,31 @@ If every profile is inapplicable, the CLI counts the pairing as SKIPPED and the
 saved obligations explain why. Unsupported compiled programs have no generated
 obligations. A timeout or missing observation leaves the affected claim open.
 
+### Other spending programs
+
+The `shared` profile uses [TxM-016](../../TxModels/Definitions/TxM016.lean).
+It binds the script input and matching outputs to the supplied program hash.
+It varies raw datum and redeemer data, signers, the validity start, values
+and destinations. It permits one optional fee input, one or two balanced
+outputs and at most one asset in addition to ADA. The result covers the
+program on this family. It gives no separate verdict for each redeemer tag.
+
+The [shared verifier](SharedVerify.lean) first tries a single script return.
+That example can establish applicability or refute the implication.
+For a positive result, a [sufficient condition](FirstStake.lean) proves
+explicit rejection for two kinds of first output. The first pays a key.
+The second returns to the script with a staking credential. An error
+within 1,024 steps persists to the original 1,000,000-step bound.
+The positive verdict still requires an independent applicability witness.
+
+Alternatively, [output independence](../../TxModels/SharedOutputs.lean) proves
+that replacing the output list preserves acceptance. This rules out the
+redirect guard. The proof covers both possible input counts. When a proof
+attempt misses, the full goal remains available under the same deadline.
+A timeout leaves the result unresolved.
+
+### Reading the result
+
 A supported FAIL on any profile refutes the rule on the union. The
 [example replays](Tests/Examples.lean) compare the same staking change on a
 single Rotate output and on two continuations. The former explicitly rejects
@@ -59,7 +88,8 @@ narrower universal open. The [stake-preservation rule](StakePreservation.lean)
 in [issue #28](https://github.com/no-witness-labs/contracts-library/issues/28)
 separately compares each selected return with the spent input.
 
-The [profile proofs](Tests/ContinuationFamilies.lean) preserve earlier
+The [routing proofs](Tests/SharedProfiles.lean) preserve the chosen context
+and applicability per profile. The [pinned proofs](Tests/ContinuationFamilies.lean) preserve earlier
 transactions, the redirect and every staking change. The [proof method](Verify.lean)
 checks concrete evidence on the actual program and falls back to the full
 formula if it cannot establish the required result. Native checks trust Lean's
@@ -92,7 +122,12 @@ expected primary and applicability observations are both Valid, producing a
 test-only PASS. The control retains its actual compiled input and script hash
 under a distinct test identity, with official property/binding metadata cleared.
 It does not add another official UP-007 combination.
-Use `--control` to run this compiled control separately.
+Use `--control` to run the historical Claim test. To exercise TxM-022 on
+the same compiled fixture from `formal/`, run the shared check.
+
+```sh
+./plutus-upv run Formal/Universal/Properties/UP007/Tests/Standalone/Inputs/control.json --check UP-007
+```
 
 The standalone guide preserves the original formulas, attribution, dependency
 pins, and measured results. Those historical observations do not establish a

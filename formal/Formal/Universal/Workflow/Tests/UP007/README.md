@@ -19,11 +19,11 @@ lake exe workflow_declarative_up007_tests
 ```
 
 The app API scenarios use the historical Claim fixture. The declarative suite
-also checks the current TxM-021 registration against the four examples and both
+also checks the current TxM-022 registration against the four examples and both
 vesting programs. It verifies that each profile gets a separate applicability
 check before its main obligation.
 
-The public CLI uses TxM-021. To check the reference vesting program, run
+The public CLI uses TxM-022. To check the reference vesting program, run
 
 ```sh
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-007 --timeout-ms 300000
@@ -38,7 +38,7 @@ do not replace fresh execution evidence. The
 [validation record](../../../Properties/UP007/VALIDATION.md)
 records the checked commands and their limits.
 
-The CLI review links to `UP-007-v1-TxM-021`. On either vesting program it
+The CLI review links to `UP-007-v1-TxM-022`. On either vesting program it
 records `claim`, `claimWide` and `cancel` separately. The original Claim retains
 its symbolic script credential. The wider profile binds the program hash and
 allows two independent continuation outputs. Both versions save
@@ -64,7 +64,7 @@ does not independently prove reliance on staking credentials. Rejection means an
 error or non-unit halt within 1,000,000 CEK steps; fuel exhaustion does not count.
 
 The historical standalone Cancel family has no continuation, so redirection
-leaves the context unchanged. TxM-021 also checks Cancel with arbitrary output
+leaves the context unchanged. TxM-022 retains the TxM-021 Cancel check with arbitrary output
 lists on fixed inputs. The compiled program accepts every such list, including
 the redirected one. Both families exclude the joint guards in their respective
 domains. An unreachable guard provides no mutation coverage.
@@ -75,7 +75,8 @@ The historical TxM-007 binding admits only the original reference fixture. It
 skips the second vesting artifact recognized by native model admission. Native
 admission rejects the incompatible vault. Both paths generate no proof
 obligations and establish no passing property. The current model instead admits
-the pinned programs for all four examples and the original vesting reference.
+all four examples and the original vesting reference on their pinned profiles.
+Other unparameterized V3 spending programs use a single `shared` profile.
 Each profile requires its own evidence. A proved unreachable profile appears
 as not applicable. When every profile is unreachable the summary counts the
 pairing under SKIPPED, with the observations retained in its review.

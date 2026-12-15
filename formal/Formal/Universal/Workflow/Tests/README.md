@@ -114,7 +114,7 @@ lake exe workflow_review_tests
 The UP001/UP012 scenario harnesses preserve the old report contract through the internal legacy fixture driver.
 UP000, UP004, UP007, UP008, UP011, UP013, and UP014 use the native catalogue and app with `UP012/Inputs/plutus.json`.
 The historical UP007, UP008, UP011 and UP014 scenarios retain TxM-007 Claim
-and the original compiler exclusion. The current [TxM-021 selection tests](../../Properties/Tests/ContinuationSelection.lean)
+and the original compiler exclusion. The [continuation selection tests](../../Properties/Tests/ContinuationSelection.lean)
 cover all four validator examples and both vesting programs. UP000 and UP004 use TxM-016.
 UP013 runs the TxM-018 shared profile on both vesting artifacts alongside its
 pinned Claim and Cancel profiles. Public CLI runs remain separate from these automated app scenarios.
