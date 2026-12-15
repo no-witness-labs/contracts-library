@@ -175,9 +175,10 @@ elab "verifyUP004" args:num* : tactic => do
     logInfo "UP-004 TxM-023 verified explicit rejection without an accepted baseline"
     logInfo m!"UP-004 TxM-023 verified native witness {searchPairs.length}"
     return
-  logInfo "UP-004 TxM-023 searching the full model"
   if ← tryUniformUnit then
     logInfo "UP-004 TxM-023 proved unit on every spend for both upper-bound shapes"
+  else
+    logInfo "UP-004 TxM-023 searching the full model"
   evalTactic (← `(tactic| blaster))
 
 end Formal.Universal.Properties.UP004

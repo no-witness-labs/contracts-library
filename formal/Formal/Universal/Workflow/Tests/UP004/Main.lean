@@ -67,16 +67,17 @@ private def checkObservation (manifest : Json) (observation : Executor.ObservedR
   let native := messages.filter (·.startsWith "UP-004 TxM-023 verified native witness ")
   let paired := messages.filter (·.startsWith "UP-004 TxM-023 verified accepted baseline and same-action rejection ")
   let full := "UP-004 TxM-023 searching the full model"
+  let uniform := "UP-004 TxM-023 proved unit on every spend for both upper-bound shapes"
   if observation == .valid then
     check "the reference vesting spend has a checked accepted Claim and its same-action rejection"
       ((← stringField job "observed") == "valid" &&
        native == #["UP-004 TxM-023 verified native witness 1"] &&
        paired == #["UP-004 TxM-023 verified accepted baseline and same-action rejection 1"] &&
-       !messages.contains full)
+       !messages.contains full && !messages.contains uniform)
   else
     check "the complete family was falsified on the permissive vault"
       ((← stringField job "observed") == "falsified" && native.isEmpty && paired.isEmpty &&
-       messages.contains full && messages.contains "❌ Falsified")
+       messages.contains uniform && !messages.contains full && messages.contains "❌ Falsified")
 
 private def executed (blueprint selector : String) (status : Assessor.Status)
     (observation : Executor.ObservedResult) : IO System.FilePath := do
