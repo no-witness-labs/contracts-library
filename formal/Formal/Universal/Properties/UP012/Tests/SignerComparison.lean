@@ -85,4 +85,44 @@ theorem exampleCancel : comparison TxM008.cancel cancel .exampleCancel :=
 theorem referenceCancel : comparison TxM008.cancel cancel .referenceCancel :=
   ofMatched _ _ _ 1 (fun _ => rfl) (by native_decide)
 
+/-- The three committee actions use the same program and hash. Only the
+    supplied builder chooses the action, including its original approvals. -/
+def quorumComparison (build : ByteString → α → ScriptContext) (point : α) : Prop :=
+  let (program, hash) := Case.update.target
+  let family := build hash
+  statement validScriptContext (accepts program ledgerFuel) (rejects program ledgerFuel) family ∧
+    comparison family (fun _ => point) .update
+
+private theorem quorumOfError (build : ByteString → α → ScriptContext) (point : α)
+    (width : Nat)
+    (count : ∀ p, (signatoriesOf (build Case.update.target.2 p)).length = width)
+    (control : matched (build Case.update.target.2) (fun _ => point) .update = true)
+    (reject : ∀ p, errors Case.update.target.1 ledgerFuel
+      (withoutFirstSigner (build Case.update.target.2 p)) = true)
+    (positive : width ≠ 0 := by decide) : quorumComparison build point := by
+  refine ⟨?_, ofMatched _ _ _ width count control positive⟩
+  intro p _ _ _ _
+  exact errorSound _ _ _ (reject p)
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 6000000 in
+/-- The original Update claim holds for every output list. -/
+theorem update : quorumComparison (fun hash => OrderActions.spend hash .update)
+    (OrderActions.orderWitness .update) :=
+  quorumOfError _ _ 2 (fun _ => rfl) (by native_decide) (fun _ => rfl)
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 6000000 in
+/-- The original Ratify claim holds for every output list. -/
+theorem ratify : quorumComparison (fun hash => OrderActions.spend hash .ratify)
+    (OrderActions.orderWitness .ratify) :=
+  quorumOfError _ _ 3 (fun _ => rfl) (by native_decide) (fun _ => rfl)
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 6000000 in
+/-- Rotate varies the successor, payout, continuation amount and payment order. -/
+theorem rotate : quorumComparison TxM014.rotate
+    ⟨bytes 28 3, bytes 28 6, bytes 28 5, bytes 28 8, 2500000, false⟩ :=
+  quorumOfError _ _ 4 (fun _ => rfl) (by native_decide) (fun _ => rfl)
+
 end Formal.Universal.Properties.UP012.Tests.SignerWidth
