@@ -121,7 +121,7 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-001"
   check "default discovery selects only the merged purpose model for UP-001"
     (purposeChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption) == #[some "TxM-017"])
-  for (property, model) in [("UP-007", "TxM-022"), ("UP-008", "TxM-021"),
+  for (property, model) in [("UP-007", "TxM-022"), ("UP-008", "TxM-022"),
       ("UP-011", "TxM-021"), ("UP-014", "TxM-021")] do
     let checks := entries.filter fun row =>
       (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some property

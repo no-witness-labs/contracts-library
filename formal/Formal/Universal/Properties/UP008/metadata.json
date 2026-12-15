@@ -13,17 +13,18 @@
   },
   "scope": {
     "relevance_conditions": [
-      "TxM-021 covers the pinned vault, two vesting programs, distribution receipt and quorum certificate. A profile needs its own applicability witness.",
+      "TxM-022 preserves the TxM-021 profiles for the pinned programs. Other admitted programs use the shared TxM-016 spending family. Each profile needs independent evidence of applicability.",
       "The property requires rejection after a combined address-and-datum redirection. That guard does not independently prove reliance on a continuation's value or rejection of extra assets."
     ],
     "preconditions": [
-      "The target is an unparameterized Plutus V3 spending program whose compiled bytes select the profile.",
+      "The target is an unparameterized Plutus V3 program with a spending handler.",
       "The original modeled context satisfies validScriptContext.",
       "The supplied program accepts the original context within 1,000,000 CEK steps.",
       "The supplied program explicitly rejects redirectContinuations of the original context within the same bound.",
       "The context changed by addJunkFrom still satisfies validScriptContext."
     ],
     "limitations": [
+      "The shared baseline binds the target script hash. It varies raw datum and redeemer data, signers, an optional fee input and one or two balanced outputs with at most one non-ADA asset. The result covers the program on this family without a verdict for each named action.",
       "Claim preserves the historical TxM-007 family on the reference artifact and the frozen vesting build. Its script credential p.script remains symbolic. One asset, one signer and two outputs are modeled. The unstaked continuation comes before the key payout.",
       "Wider Claim and Rotate bind the target hash. They allow one or two balanced outputs with independent inline datums and optional stake keys on script outputs. A result on this family can differ from a narrower result.",
       "Spend, Cancel, Update and Ratify vary all output lists on fixed inputs. Indexed and Unordered use two key payments. An unreachable redirect guard excludes the profile from mutation coverage.",
@@ -32,7 +33,7 @@
       "The redirect guard instead changes every matching output's entire address to keyAddr attackerKey and removes its datum. The fixed attackerKey bytes remain 61747461636b6572. Rejection after these combined changes does not independently prove reliance on continuation value or rejection of extra assets.",
       "The primary statement retains exactly the original four premises. Applicability separately requires a context, input reference r, and lovelace amount a satisfying all four. The changed-context validity guard controls admissible references, values, and transaction bookkeeping; no new guard or configurable token-count policy is added.",
       "The historical original Claim result is Falsified rejection with Valid applicability. Both native obligations still expect Valid, so reproducing that pair yields an official FAIL. That artifact/model result does not by itself establish token flooding, locked funds, a vulnerability, or a configurable token-count limit.",
-      "The frozen compiled enforcing control remains test-only. It checks that the first continuation contains zero units of exactly zzzzjunk/zzzzjunk, not the number of token entries. Its checks preserve the complete Claim model, fixed mutation, all four guards, symbolic script credential, and fuel while changing only the evaluated program. It is not admitted by this native binding.",
+      "The historical enforcing control checks for zero units of exactly zzzzjunk/zzzzjunk on the first output. It keeps the complete Claim model, symbolic script credential, fixed mutation, four guards and CEK bound. Running the same compiled program through TxM-022 checks the shared spending family with the actual script hash.",
       "These checks concern the selected programs and action families. They do not establish arbitrary transaction coverage, full ledger reachability, deployment exposure, or general validator safety.",
       "The check adds no requirement that every output contain at least 1 ADA and does not print a transaction witness.",
       "Acceptance and explicit rejection use 1,000,000 CEK steps. Rejection requires an error or a non-unit halt; fuel exhaustion does not count. This bound is not a ledger CPU or memory budget.",

@@ -14,11 +14,11 @@ open TxModels.ContinuationGuards (Unreachable)
 variable {A : Type} (program : Program) (fuel : Nat) (valid : ScriptContext → Bool)
     (ctx : A → ScriptContext)
 
-private theorem vacuous (h : Unreachable program fuel ctx) :
+theorem vacuous (h : Unreachable program fuel ctx) :
     statement valid (accepts program fuel) (rejects program fuel) ctx :=
   fun p _ _ _ ha hr => False.elim (h p ha hr)
 
-private theorem excluded (h : Unreachable program fuel ctx) :
+theorem excluded (h : Unreachable program fuel ctx) :
     ¬ applicability valid (accepts program fuel) (rejects program fuel) ctx :=
   fun ⟨p, _, _, _, ha, hr, _⟩ => h p ha hr
 
@@ -36,12 +36,12 @@ private abbrev guards (p : A) : Prop :=
   (firstContinuation? (ctx p)).isSome = true ∧
   valid (changed (ctx p)) = true
 
-private theorem witnessed (p : A) (h : guards program fuel valid ctx p) :
+theorem witnessed (p : A) (h : guards program fuel valid ctx p) :
     applicability valid (accepts program fuel) (rejects program fuel) ctx := by
   obtain ⟨v, a, r, _, m⟩ := h
   exact ⟨p, fundingRef, 2000000, v, unitSound _ a, errorSound _ _ _ r, m⟩
 
-private theorem refuted (p : A) (h : guards program fuel valid ctx p ∧
+theorem refuted (p : A) (h : guards program fuel valid ctx p ∧
     isUnit (cekExecuteProgram program [toTerm (changed (ctx p))] fuel) = true) :
     ¬ statement valid (accepts program fuel) (rejects program fuel) ctx := by
   obtain ⟨⟨v, a, r, _, m⟩, b⟩ := h

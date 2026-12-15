@@ -48,7 +48,7 @@ terminal distinguishes ERROR from TIMEOUT.
 The default selection covers all logical validators and ten properties, each
 with one registered model. UP-000 and UP-004 share TxM-016. UP-001 uses TxM-017,
 UP-013 uses TxM-018, UP-015 v2 uses TxM-019 and UP-012 uses TxM-020.
-UP-008, UP-011 and UP-014 share TxM-021. UP-007 uses TxM-022. A registration can include
+UP-011 and UP-014 use TxM-021. UP-007 and UP-008 use TxM-022. A registration can include
 several actions, each with its own eligibility and applicability evidence.
 See the [property bank](../../Properties/README.md) for individual claims and limits.
 
@@ -70,10 +70,10 @@ UP-008 preserves four Claim premises, linked applicability, and the
 continuation. An appended input funds the asset and lovelace; a separate output
 returns the lovelace. The quantified integer is lovelace, not token count.
 Historical Falsified/Valid observations remain the expected official FAIL, with
-both native expectations Valid. The compiled exact-asset enforcing control
-expects a test-only PASS with null official metadata and distinct retained input.
-The [UP-008 guide](../../Properties/UP008/README.md) records
-the TxM-021 profiles, their applicability checks and the historical controls.
+both native expectations Valid. The historical Claim control expects a test-only
+PASS with null official metadata. The same enforcing program can also run
+on the TxM-022 shared profile with its actual script hash. The
+[UP-008 guide](../../Properties/UP008/README.md) covers both routes.
 This integration does not implement issue #29's configurable token-count limit
 or establish a vulnerability; #29 and #96 remain open.
 

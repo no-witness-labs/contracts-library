@@ -91,9 +91,9 @@ results when a later module reaches the pairing deadline. A component whose own
 property module reaches that deadline shows **TIMEOUT**. The saved obligation has
 an INCONCLUSIVE assessment and `timed_out: true`.
 
-UP-007 uses TxM-022. It retains the TxM-021 action profiles on pinned programs.
+UP-007 and UP-008 use TxM-022. It keeps the TxM-021 profiles on pinned programs.
 Other unparameterized V3 programs with a spending handler get one `shared`
-profile without named actions. UP-008, UP-011 and UP-014 use TxM-021. A pairing
+profile without named actions. UP-011 and UP-014 use TxM-021. A pairing
 whose profiles all prove **NOT APPLICABLE** appears under SKIPPED with
 recorded obligations. An unsupported program has no obligations.
 [Stake](../../Properties/UP007/README.md) · [Added asset](../../Properties/UP008/README.md) · [Payment credential](../../Properties/UP011/README.md) · [Datum](../../Properties/UP014/README.md)

@@ -3,6 +3,9 @@ import Formal.Universal.Properties.UP008.Tests.Domains
 import Formal.Universal.Properties.UP008.Run
 import Formal.Universal.Properties.UP008.Tests.Historical
 import Formal.Universal.Properties.UP008.Tests.Examples
+import Formal.Universal.Properties.UP008.Tests.SharedProfiles
+import Formal.Universal.Properties.UP008.Tests.SharedExamples
+import Formal.Universal.Properties.UP008.SharedVerify
 import Formal.Universal.Properties.Tests.ContinuationSelection
 import Formal.Universal.Properties.UP008.Tests.Parity
 import Formal.Universal.Workflow.Declarative.Catalogue
@@ -222,7 +225,8 @@ private def checkHistorical : IO Unit := do
 def unit : IO Unit := do
   mutationShape
   checkHistorical
-  Properties.Tests.ContinuationSelection.run (property UP008.run) "UP-008" "junkToken"
+  SharedExamples.run
+  Properties.Tests.ContinuationSelection.run (property UP008.run) "UP-008" "junkToken" (some "verifySharedJunk")
   IO.println "UP-008 historical Claim and current continuation profile checks passed."
 
 end Formal.Universal.Properties.UP008.Tests
