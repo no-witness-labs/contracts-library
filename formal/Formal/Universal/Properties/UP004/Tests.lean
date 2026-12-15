@@ -1,5 +1,6 @@
 import Formal.Universal.TxModels.Definitions.TxM016
 import Formal.Universal.Properties.UP004.Tests.ActionWitnesses
+import Formal.Universal.Properties.UP004.Tests.Search
 import Formal.Universal.Properties.UP004.Run
 import Formal.Universal.Properties.UP004.Tests.Parity
 import Formal.Universal.Properties.UP004.Tests.Families
@@ -56,11 +57,38 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
     contains types.source "Formal.Universal.Support.rejectedWithin program (args ctx) fuel" &&
     contains checks.source "unfold Formal.Universal.Properties.UP004.statement\n  verifyUP004")
 
+private def checkSearch (configured : Generator.ConfiguredCheck) : IO Unit := do
+  let input ← IO.ofExcept ((← Input.read "Formal/Universal/Properties/Tests/TwoActions/blueprint.json"
+    "action_gate.action_gate").mapError toString)
+  let planFor := fun target => IO.ofExcept
+    ((Generator.generateOne configured target "Generated.UP004").mapError toString)
+  let original ← planFor input.target
+  let unknown ← planFor {input.target with definitions := none}
+  let checkSource := fun (plan : GenerationPlan) =>
+    (plan.modules.find? (·.name == "Generated.UP004.Checks")).map (·.source)
+  let some source := checkSource unknown | throw (IO.userError "missing rejection check")
+  check "constructor hints change only the proof call, leaving the full proposition available"
+    (original.jobs.map (·.statement) == unknown.jobs.map (·.statement) &&
+     contains source "verifyUP004\n" &&
+     checkSource original == some (source.replace "verifyUP004\n" "verifyUP004 0 1\n"))
+  let tag := fun (i : Nat) => Json.mkObj [("dataType", .str "constructor"),
+    ("index", toJson i), ("fields", .arr #[]), ("title", .str "arbitrary input")]
+  let red : ArgumentDescription := {
+    schema := Json.mkObj [("anyOf", .arr #[tag 41, tag 7])],
+    title := none, description := none }
+  let handlers := input.target.handlers.map (fun h => {h with redeemer := some red})
+  let sparse ← planFor {input.target with handlers}
+  check "sparse tags preserve declaration order and ignore names"
+    (checkSource sparse == some (source.replace "verifyUP004\n" "verifyUP004 41 7\n"))
+  Search.actions input.target
+  Search.output
+
 def unit : IO Unit := do
   let catalogue ← IO.ofExcept (← Catalogue.load #[property] #[model])
   check "UP-004 has one model, unchanged evaluator bound and no separate applicability job"
     (catalogue.checks == #[id] && UP004.run.fuel == 1000000 && UP004.run.applicability.isNone)
   let configured ← IO.ofExcept (catalogue.loadCheck id)
+  checkSearch configured
   let metadata ← IO.ofExcept (← PropertyDefinition.readRecord (property).metadataPath)
   let binding := configured.context.binding
   check "the compiled plan carries the property definition and model limitations" (

@@ -1,6 +1,7 @@
 import Formal.Universal.Properties.UP004.Definition
 import Formal.Universal.Properties.UP004.WitnessSearch
 import Formal.Universal.Workflow.Declarative.Types
+import Formal.Universal.Workflow.Preparation.Compatibility
 
 namespace Formal.Universal.Properties.UP004
 
@@ -14,6 +15,9 @@ def run : PropertyRun := {
   statement := { definition := ``statement, arguments := #["validScriptContext", "(rejects {fuel})"] }
   theoremPrefix := "someRejected"
   proofTactic := "verifyUP004"
+  witnessTags := fun target =>
+    let tags := Workflow.Preparation.Compatibility.fieldlessSpendTags target
+    if tags.size > 1 then tags else #[]
   fuel := 1000000
   scope := "Require one model-valid spend with an explicit error or non-unit halt within 1,000,000 CEK steps. " ++
     "A completed FAIL requires falsification over the full model. Fuel exhaustion cannot witness rejection." }

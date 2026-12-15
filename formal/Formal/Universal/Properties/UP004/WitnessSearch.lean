@@ -68,33 +68,65 @@ theorem explicitReject (program : Program) (fuel : Nat) (ctx : ScriptContext)
     split at h <;> simp_all [isRejection]
     all_goals split at * <;> simp_all
 
+private def sameInput (a b : ScriptContext) : Bool :=
+  a.scriptContextScriptInfo == b.scriptContextScriptInfo && findOwnInput a == findOwnInput b
+
 private def sameSpend (a b : ScriptContext) : Bool :=
-  a.scriptContextScriptInfo == b.scriptContextScriptInfo &&
-    a.scriptContextRedeemer == b.scriptContextRedeemer && findOwnInput a == findOwnInput b
+  sameInput a b && a.scriptContextRedeemer == b.scriptContextRedeemer
+
+private def differentAction (a b : ScriptContext) : Bool :=
+  sameInput a b && a.scriptContextRedeemer != b.scriptContextRedeemer
+
+/-- Vary only the destination. Both transactions spend the same input. -/
+def returnPair : Leaves × Leaves :=
+  let p := candidates[0]'(by decide)
+  ({p with outputs := .one (.continuation p.datum)}, p)
+
+/-- TxM-016 uses this redeemer both in ScriptContext and in the spending map. -/
+def withTag (tag : Nat) : Leaves :=
+  { candidates[0]'(by decide) with redeemer := .Constr tag [] }
 
 private theorem fromPair (program : Program) (fuel : Nat) (valid : ScriptContext → Bool)
-    (context : Leaves → ScriptContext) (pair : Leaves × Leaves)
+    (context : Leaves → ScriptContext) (related : ScriptContext → ScriptContext → Bool)
+    (pair : Leaves × Leaves)
     (_ : valid (context pair.1) = true ∧ isUnit (terminal program fuel (context pair.1)) = true ∧
-         sameSpend (context pair.1) (context pair.2) = true)
+         related (context pair.1) (context pair.2) = true)
     (hv : valid (context pair.2) = true) (hr : isRejection (terminal program fuel (context pair.2)) = true) :
     statement valid (fun ctx => rejectedWithin program [toTerm ctx] fuel) context :=
   ⟨pair.2, hv, explicitReject _ _ _ hr⟩
 
-open Lean Elab Tactic in
-/-- Prefer a valid rejection paired with an accepted transaction on the same spend.
-    A program may reject even the first baseline. All other cases retain the full existential. -/
-elab "verifyUP004" : tactic => do
+open Lean Elab Tactic
+
+private def tryPair (pair : Term) (same : Bool) : TacticM Bool := do
+  let relation := mkIdent (if same then ``sameSpend else ``differentAction)
+  let attempt ← `(tactic| exact fromPair _ _ _ _ $relation $pair
+    (by native_decide) (by native_decide) (by native_decide))
+  tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+    evalTactic attempt
+    unless (← getGoals).isEmpty do throwError "incomplete rejection witness"
+
+/-- Prefer a rejection on the same spend. The first declared tag also
+    anchors comparisons with each other fieldless alternative, in either
+    direction. Only a checked pair earns the cross-action diagnostic. -/
+elab "verifyUP004" tags:num* : tactic => do
   for n in [:searchPairs.length] do
     let i := Syntax.mkNumLit (toString n)
-    let attempt ← `(tactic| exact fromPair _ _ _ _ (searchPairs[$i]'(by decide))
-      (by native_decide) (by native_decide) (by native_decide))
-    let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-      evalTactic attempt
-      unless (← getGoals).isEmpty do throwError "incomplete rejection witness"
-    if solved then
+    if ← tryPair (← `(term| searchPairs[$i]'(by decide))) true then
       logInfo m!"UP-004 TxM-016 verified accepted baseline and same-action rejection {n}"
       logInfo m!"UP-004 TxM-016 verified native witness {n}"
       return
+  -- Keep the historical unpaired witness index at searchPairs.length.
+  if ← tryPair (← `(term| returnPair)) true then
+    logInfo "UP-004 TxM-016 verified same-action rejection after changing a script return to a key payment"
+    logInfo m!"UP-004 TxM-016 verified native witness {searchPairs.length + 1}"
+    return
+  if let some first := tags[0]? then
+    for other in tags.extract 1 tags.size, i in [0:tags.size] do
+      for (a, b) in [(first, other), (other, first)], j in [:2] do
+        if ← tryPair (← `(term| (withTag $a, withTag $b))) false then
+          logInfo m!"UP-004 TxM-016 verified cross-action rejection from tag {a.getNat} to tag {b.getNat}"
+          logInfo m!"UP-004 TxM-016 verified native witness {searchPairs.length + 2 + 2 * i + j}"
+          return
   let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
     evalTactic (← `(tactic| exact ⟨candidates[0]'(by decide), by native_decide,
       explicitReject _ _ _ (by native_decide)⟩))

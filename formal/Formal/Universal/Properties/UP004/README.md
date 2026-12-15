@@ -16,13 +16,21 @@ most one additional asset. Datum, redeemer and signers vary independently.
 
 ## Reading the result
 
-A single valid, explicitly rejected transaction proves the existential. For a
-paired native witness the tactic also checks an accepted original and the same
-spending purpose, own input and redeemer on the changed transaction. Eight
-paired cases exercise the four frozen example validators and their named actions.
-A separate pair varies the optional fee input. A program that rejects every
-transaction can supply a rejection witness without an accepted control. The
-job's retained diagnostics distinguish the paired and unpaired routes.
+One valid, explicitly rejected transaction proves the existential. The
+search first tries an accepted spend and a rejection with the same input
+and redeemer. Eight pairs cover the frozen examples. Other pairs vary
+the optional fee input or replace a script return with a key payout.
+
+If the spending redeemer has several alternatives and all are distinct
+fieldless constructors, the search tries the first tag against each other tag in both
+directions. These checks change the redeemer in both the context and the
+spending map. A **cross-action** result identifies both tags. It establishes
+no rejection on the accepted action itself. Missing or ambiguous schema
+information disables these suggestions and leaves admission unchanged.
+
+The search can still use a rejected spend without an accepted baseline,
+then check the entire TxM-016 family if the suggestions miss. The saved
+diagnostics identify the route.
 [Proof tactic](WitnessSearch.lean) · [Compiled action replays](Tests/ActionWitnesses.lean)
 
 UP-004 does not require the validator to reject for a particular reason. The
