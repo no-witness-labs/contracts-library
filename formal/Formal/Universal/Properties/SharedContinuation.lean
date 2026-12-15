@@ -77,6 +77,7 @@ private def reduce (vacuous excluded refuted witnessed : Name)
 def verify (vacuous excluded refuted witnessed : Name)
     (onReachable : TacticM Bool := pure false) : TacticM Unit := do
   unless ← reduce vacuous excluded refuted witnessed onReachable do
+    ContinuationCheck.unfoldProfile
     logInfo "Shared continuation checking the original full goal"
   evalTactic (← `(tactic| blaster))
 

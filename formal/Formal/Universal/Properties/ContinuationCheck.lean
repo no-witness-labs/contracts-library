@@ -1,6 +1,6 @@
 import Blaster
 import Formal.Universal.TxModels.ContinuationGuards
-import Formal.Universal.TxModels.Definitions.TxM021
+import Formal.Universal.TxModels.Definitions.TxM022
 
 namespace Formal.Universal.Properties.ContinuationCheck
 
@@ -127,8 +127,17 @@ private def tryProfile (vacuous excluded refuted witnessed : Name) : TacticM Boo
     return true
   return false
 
+/-- Reduce only the dependent TxM-022 wrapper before full symbolic
+    evaluation. The original context family, parameters and guards remain
+    definitionally equal. Blaster cannot translate the profile eliminator. -/
+def unfoldProfile : TacticM Unit := do
+  let context := mkIdent ((← getCurrNamespace) ++ `context)
+  let _ ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+    evalTactic (← `(tactic| dsimp only [$context:term, TxM022.context]))
+
 def verify (vacuous excluded refuted witnessed : Name) : TacticM Unit := do
   unless ← tryProfile vacuous excluded refuted witnessed do
+    unfoldProfile
     logInfo "Continuation checking the original full goal"
   evalTactic (← `(tactic| blaster))
 
