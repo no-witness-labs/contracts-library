@@ -14,19 +14,26 @@ open TxModels.TxM023 (Leaves)
 /-- Only UP-000 opts into the larger search. The existential still uses all TxM-023 leaves. -/
 def maxRecordFields : Nat := 4
 
-open Workflow.Preparation.Compatibility.SimpleRecord in
-/-- Keep the established search order for small records. For four fields,
-    try a single datum per action to avoid a product of input and return values. -/
+open Workflow.Preparation.Compatibility.SimpleRecord
+
+private def sample (key : PlutusCore.ByteString.ByteString) : Kind → PlutusCore.Data.Data
+  | .bytes => .B key
+  | .byteList => .List []
+  | .integer => .I 1
+
+/-- Keep the old candidates first. Avoid a product of datum and return
+    values for four-field datums and constructors carrying arguments. -/
 def suggestions (tags : List Nat) : List Leaves := Id.run do
   let prior := SpendingSearch.candidates tags
-  let some layout := unpackUpTo maxRecordFields tags | return prior
-  if layout.fields.length != 4 then return prior
   let seed := TxModels.TxM016.candidates[0]'(by decide)
-  let fields := layout.fields.map fun
-    | .bytes => PlutusCore.Data.Data.B (seed.signers[0]'(by decide))
-    | .byteList => .List []
-    | .integer => .I 1
-  let base := {seed with datum := .Constr layout.constructorTag fields}
+  let value := sample (seed.signers[0]'(by decide))
+  if let some (tag, fields, actions) := unpackPayloads maxRecordFields tags then
+    let datum := PlutusCore.Data.Data.Constr tag (fields.map value)
+    return prior ++ (actions.take 8).map fun (n, args) =>
+      ⟨{seed with datum, redeemer := .Constr n (args.map value)}, none⟩
+  let some layout := unpackUpTo maxRecordFields tags | return prior
+  if layout.fields.length != maxRecordFields then return prior
+  let base := {seed with datum := .Constr layout.constructorTag (layout.fields.map value)}
   if layout.actions.isEmpty then
     return prior ++ [⟨{base with redeemer := .I 0}, some 1⟩]
   return prior ++ (layout.actions.take 8).map fun tag =>

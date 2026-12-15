@@ -84,6 +84,19 @@ private def checkRecordWidth (target : TargetDescription) : IO Unit := do
   check "a four-integer record adds one finite example after the common seeds"
     (four.length == TxModels.TxM016.candidates.length + 1 &&
       four.getLast?.any fun p => p.extra == some 1 && p.base.redeemer == .I 0)
+  let union := fun cases => Json.mkObj [("anyOf", Json.arr cases)]
+  let data := Json.mkObj [("dataType", .str "bytes")]
+  let mixed := union #[simple, ctor 2 #[integer], ctor 11 #[data, integer]]
+  let target3 := exampleOf 3 mixed
+  let target4 := exampleOf 4 mixed
+  check "mixed actions preserve their own tags and payloads without changing fieldless hints"
+    (hints target3 == #[6, 0, 3, 2, 2, 2, 17, 0, 2, 1, 2, 11, 2, 0, 2] &&
+     hints target4 == #[6, 0, 4, 2, 2, 2, 2, 17, 0, 2, 1, 2, 11, 2, 0, 2] &&
+     hints {target3 with name := "renamed", compiledCode := ""} == hints target3 &&
+     (legacy target3).isEmpty && (Preparation.Compatibility.fieldlessSpendTags target3).isEmpty)
+  for bad in [ctor 1 #[Json.null], ctor 1 #[integer, integer, integer], ctor 17 #[data]] do
+    check "an unsupported or duplicate branch discards the complete suggestion"
+      (hints (exampleOf 3 (union #[simple, bad]))).isEmpty
 
 def unit : IO Unit := do
   let catalogue ← IO.ofExcept (← Catalogue.load #[property] #[model])
