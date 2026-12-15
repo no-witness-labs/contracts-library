@@ -65,6 +65,25 @@ example :
     extra.map (fun p => p.base.redeemer) == [17, 0, 4, 9, 1, 8, 7, 5].map (fun n => .Constr n []) := by
   native_decide
 
+-- Reuse the common validity starts only after trying every fieldless action.
+-- The rest of each suggested transaction stays identical at each start.
+example :
+    let extra := (suggestions [6, 4, 2, 0, 2, 0, 17, 4]).drop candidates.length
+    let starts := (candidates.map fun p => p.base.validFrom).eraseDups
+    let initial := extra.take 2
+    starts.length > 1 && initial.map (fun p => p.base.redeemer) == [.Constr 17 [], .Constr 4 []] &&
+      extra.map (spend "hash") == starts.flatMap fun t =>
+        initial.map fun p => spend "hash" {p with base := {p.base with validFrom := t}} := by
+  native_decide
+
+-- Time variations share the existing eight-example limit. Without integers
+-- the schema adds just the original example for each tag.
+example :
+    let full := suggestions [6, 4, 0, 0, 0, 2, 17, 0, 4, 9, 1, 8, 7, 5, 3]
+    let plain := suggestions [6, 4, 0, 0, 0, 0, 17, 4]
+    full.length == candidates.length + 8 && plain.length == candidates.length + 2 := by
+  native_decide
+
 -- Sparse constructor indices are independent of field positions and signer count.
 private def mixed := suggestions [6, 0, 4, 0, 0, 0, 2, 17, 0, 2, 1, 2, 11, 2, 0, 2]
 

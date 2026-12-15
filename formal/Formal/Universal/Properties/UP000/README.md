@@ -38,9 +38,12 @@ For one to three datum fields, the search handles two basic redeemer shapes.
 - For an integer redeemer, the search tries zero with a 2 ms validity
   interval and varies the datum fields.
 
-For four datum fields, UP-000 tries one datum and a single key payout. It tries
-up to eight declared fieldless tags in order or one integer redeemer with
-a finite interval. This limit affects only the suggested examples.
+For four datum fields, UP-000 tries one datum and a single key payout. For
+fieldless actions it tries the first eight declared tags in order at the
+original start. If the datum contains an integer and fewer than eight
+examples were used, it retries those tags with the other start times from
+the common examples. Only the lower bound changes. The total stays within
+eight additional examples. An integer redeemer still gets one finite interval.
 
 For a constructor or union with payloads, each alternative must declare
 zero to two supported fields. UP-000 keeps the tag and argument order.

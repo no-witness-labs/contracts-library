@@ -48,8 +48,14 @@ def suggestions (tags : List Nat) : List Leaves := Id.run do
   let base := {seed with datum := .Constr layout.constructorTag (layout.fields.map value)}
   if layout.actions.isEmpty then
     return prior ++ [⟨{base with redeemer := .I 0}, some 1⟩]
-  return prior ++ (layout.actions.take extraLimit).map fun tag =>
-    ⟨{base with redeemer := .Constr tag []}, none⟩
+  -- Try all tags at the original start before varying only the lower bound.
+  let starts := if layout.fields.contains .integer then
+      (TxModels.TxM016.candidates.map (·.validFrom)).eraseDups
+    else [base.validFrom]
+  let extra := starts.flatMap fun validFrom =>
+    (layout.actions.take extraLimit).map fun tag =>
+      ({base := {base with validFrom, redeemer := .Constr tag []}} : Leaves)
+  return prior ++ extra.take extraLimit
 
 private structure PaymentAmounts where
   ownAda : Int
