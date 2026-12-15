@@ -1,10 +1,13 @@
-import Blaster
+import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.Properties.UP000.Definition
 import Formal.Universal.TxModels.Definitions.TxM016
 import PlutusCore.UPLC
 
 namespace Formal.Universal.Properties.UP000
-open PlutusCore.UPLC.CekMachine (State)
+open PlutusCore.UPLC.CekMachine (State cekExecuteProgram)
+open CardanoLedgerApi.IsData.Class (toTerm)
+open PlutusCore.UPLC.Term (Program)
+open Support (noRawUnit trySolverCertificate)
 open CardanoLedgerApi.V3 (ScriptContext)
 open Formal.Universal.TxModels.TxM016 (Leaves candidates twoKeyPayments)
 
@@ -34,10 +37,25 @@ private theorem unitSound (s : State) (h : isUnit s = true) : s = .Halt (.VCon .
   unfold isUnit at h
   split at h <;> first | rfl | contradiction
 
+/-- Every serialized script context is a Plutus datum. A proof of bounded
+    nonacceptance on all raw data excludes every modeled acceptance witness. -/
+private theorem noWitness {A : Type} (p : Program) (fuel : Nat)
+    (valid : ScriptContext → Bool) (ctx : A → ScriptContext)
+    (none : noRawUnit p fuel) :
+    ¬ statement valid (fun c => cekExecuteProgram p [toTerm c] fuel = .Halt (.VCon .Unit)) ctx :=
+  fun ⟨_, _, accepted⟩ => none _ accepted
+
+open Lean Elab Tactic Meta in
+def tryNoWitness : TacticM Bool := do
+  let attempt ← `(tactic| refine (iff_false_intro
+    (noWitness _ _ _ _ (by unfold noRawUnit; intro d; blaster))).2 ?_)
+  trySolverCertificate attempt ``False "UP-000 auxiliary nonacceptance proof"
+
 open Lean Elab Tactic in
 /-- Prove UP-000 by exhibiting a model-valid transaction that reaches unit on
 the supplied program at its declared bound. After the concrete examples, try
-symbolic two-payment transactions, then the entire original family. -/
+symbolic two-payment transactions and bounded nonacceptance before
+searching the entire original family. -/
 elab "verifyUP000" : tactic => do
   for n in [:candidates.length] do
     let i := Syntax.mkNumLit (toString n)
@@ -58,6 +76,9 @@ elab "verifyUP000" : tactic => do
     return
   -- Discard diagnostics from the subfamily before checking the full existential.
   before.restore
-  logInfo "UP-000 TxM-016 searching the full model"
+  if ← tryNoWitness then
+    logInfo "UP-000 TxM-016 proved no serialized input can reach unit"
+  else
+    logInfo "UP-000 TxM-016 searching the full model"
   evalTactic (← `(tactic| blaster))
 end Formal.Universal.Properties.UP000

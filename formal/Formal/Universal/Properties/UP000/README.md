@@ -33,11 +33,13 @@ redeemer and other fields stay fixed in this search. A proof of existence for
 this layout supplies a proof of the original existential on TxM-016. The solver
 reports existence and does not print a concrete transaction.
 
-If the layout search cannot close the goal, the tactic restores the original
-goal and diagnostics, then runs Blaster over all TxM-016 inputs. All stages
-share the job’s wall-clock limit. Only the full search can return FAIL. A
-completed FAIL means that no transaction in the model satisfies both
-conditions at the registered bound.
+If the symbolic layout misses, Lean tries a stronger nonacceptance proof.
+It checks whether the program can return unit on any serialized datum within
+1,000,000 CEK steps. Every modeled context has such an encoding. A proof
+that none can return unit rules out the entire family. If this attempt
+also misses, Blaster receives the original existential over all TxM-016
+inputs. All attempts share the pairing deadline. A completed FAIL requires
+ruling out every valid accepted spend in this model at the registered bound.
 A timeout or unsupported solver operation leaves the question open. The property
 job’s diagnostics in `execution.json` record which search path ran.
 

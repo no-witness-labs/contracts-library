@@ -57,4 +57,34 @@ example : statement syntheticValid acceptsUnsigned (spend "hash") := by
   unfold statement
   verifyUP000
 
+open Lean Elab Tactic Meta
+open CardanoLedgerApi.IsData.Class (toTerm)
+open CardanoLedgerApi.V3 (ScriptContext)
+open PlutusCore.UPLC.CekMachine (cekExecuteProgram)
+open PlutusCore.UPLC.Term (Program)
+
+private def yes : Program := .Program (.Version 1 1 0) (.Lam "context" (.Const .Unit))
+private def accepts (ctx : ScriptContext) : Prop :=
+  cekExecuteProgram yes [toTerm ctx] 1000000 = .Halt (.VCon .Unit)
+private def unsigned (ctx : ScriptContext) : Bool := ctx.scriptContextTxInfo.txInfoSignatories.isEmpty
+
+theorem rawAcceptance (ctx : ScriptContext) : accepts ctx := by rfl
+
+elab "checkUP000Miss" : tactic => do
+  let before ← getGoals
+  let statement ← getMainTarget
+  if ← tryNoWitness then throwError "failed to detect accepting program"
+  unless before == (← getGoals) && statement == (← getMainTarget) do
+    throwError "changed original goal"
+  logInfo "Rejected the negative shortcut and preserved the exact goal"
+
+/--
+info: Rejected the negative shortcut and preserved the exact goal
+-/
+#guard_msgs (info, error) in
+theorem checkedMiss : statement unsigned accepts (spend "hash") := by
+  unfold statement
+  checkUP000Miss
+  exact ⟨{ candidates[0]'(by decide) with signers := [] }, rfl, rawAcceptance _⟩
+
 end Formal.Universal.Properties.UP000.Tests.WitnessSearch
