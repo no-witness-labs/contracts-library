@@ -1,45 +1,16 @@
 import Formal.Universal.Properties.UP007.Tests.ContinuationFamilies
 import Formal.Universal.Properties.SharedContinuation
-import Formal.Universal.TxModels.Definitions.TxM022
-import Formal.Universal.Workflow.Input
-import Formal.Universal.Workflow.Preparation.Program
+import Formal.Universal.Properties.Tests.SharedExamples
 
 namespace Formal.Universal.Properties.UP007.Tests.SharedExamples
 
-open CardanoLedgerApi.V3 (ScriptContext StakingCredential validScriptContext)
-open CardanoLedgerApi.IsData.Class (toTerm)
-open PlutusCore.ByteString (ByteString)
-open PlutusCore.UPLC.Term (Program)
-open PlutusCore.UPLC.CekMachine (initialState applyParams)
-open PlutusCore.UPLC.ScriptEncoding.Internal (hexStringToString singleCborEncodedScriptFromHex?)
-open Support (ledgerFuel runFor)
+open CardanoLedgerApi.V3 (StakingCredential validScriptContext)
+open Formal.Universal.Properties.Tests.SharedExamples (terminal control)
 open Support.Continuations
-
-private def terminal (label : String) (program : Program) (ctx : ScriptContext)
-    (accepted : Bool) (first : Nat) : IO Unit := do
-  let .Program _ body := program
-  let start := initialState (applyParams body [toTerm ctx])
-  unless (runFor start (first - 1)).isNone do
-    throw (IO.userError s!"{label}: already terminal before {first}")
-  for fuel in [first, ledgerFuel] do
-    match runFor start fuel, accepted with
-    | some (.Halt (.VCon .Unit)), true | some .Error, false => pure ()
-    | _, _ => throw (IO.userError s!"{label}: unexpected CEK result at {fuel}")
 
 private def replay (fixture name expectedHash : String) (accepted : Bool)
     (original redirect mutation : Nat) : IO Unit := do
-  let path := s!"Formal/Universal/Properties/{fixture}/Tests/Standalone/Inputs/control.json"
-  let input ← IO.ofExcept ((← Workflow.Input.read path s!"{name}.{name}").mapError toString)
-  let digest ← IO.ofExcept (Workflow.Preparation.Program.scriptHashHex input.target.compiledCode)
-  let [handler] := input.target.handlers.toList.filter (·.purpose == some .spend)
-    | throw (IO.userError s!"{name}: expected one spending handler")
-  unless input.target.plutusVersion == "v3" && (input.target.parameters.getD #[]).isEmpty &&
-      digest == expectedHash && handler.declaredHash == some digest do
-    throw (IO.userError s!"{name}: unexpected script hash")
-  let some bytes := hexStringToString digest.data []
-    | throw (IO.userError s!"{name}: invalid script hash")
-  let hash : ByteString := ⟨String.mk bytes⟩
-  let program ← IO.ofExcept (singleCborEncodedScriptFromHex? input.target.compiledCode)
+  let (hash, program) ← control fixture name expectedHash
   let ctx := TxModels.TxM022.context hash .shared SharedContinuation.suggestion
   let stake : Option StakingCredential := some (.StakingHash (.ScriptCredential (ContinuationCheck.bytes 28 10)))
   let changed := ContinuationFamilies.replaceStake ctx stake
