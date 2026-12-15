@@ -55,7 +55,15 @@ private theorem ofMatched (one : ∀ p, (signatoriesOf (base p)).length = 1)
     validExtra (unitSound _ acceptedExtra) (List.cons_ne_nil _ _) valid (unitSound _ accepted)
     ((statement_iff _ _ _ _).mp all).2
 
+private def vault (hash : ByteString) : TxM009.SpendLeaves := {
+  owner := bytes 28 3, signer := bytes 28 3, recipient := bytes 28 4
+  script := hash, prevTx := bytes 32 10, txId := bytes 32 11
+  inputAda := 5200000, fee := 200000, validFrom := 0 }
+
 -- The pins select only a program and hash. The builder selects the action.
+theorem vaultSpend : comparison TxM009.spend vault .vault :=
+  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+
 theorem exampleClaim : comparison TxM007.claim ContinuationCheck.claim .exampleCancel :=
   ofMatched _ _ _ (fun _ => rfl) (by native_decide)
 
