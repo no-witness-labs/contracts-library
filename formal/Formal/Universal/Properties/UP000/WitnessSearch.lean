@@ -39,16 +39,16 @@ def suggestions (tags : List Nat) : List Leaves := Id.run do
     let first := sampleKey 0
     let second := sampleKey 1
     let extra := [[first], [first, second], [second]].flatMap fun signers =>
-      (actions.take 8).map fun (n, args) =>
+      actions.map fun (n, args) =>
         let redeemer := PlutusCore.Data.Data.Constr n (sampleFields fields.length args)
         ({base := {seed with datum, redeemer, signers}} : Leaves)
-    return prior ++ extra.take 8
+    return prior ++ extra.take extraLimit
   let some layout := unpackUpTo maxRecordFields tags | return prior
   if layout.fields.length != maxRecordFields then return prior
   let base := {seed with datum := .Constr layout.constructorTag (layout.fields.map value)}
   if layout.actions.isEmpty then
     return prior ++ [⟨{base with redeemer := .I 0}, some 1⟩]
-  return prior ++ (layout.actions.take 8).map fun tag =>
+  return prior ++ (layout.actions.take extraLimit).map fun tag =>
     ⟨{base with redeemer := .Constr tag []}, none⟩
 
 private structure PaymentAmounts where

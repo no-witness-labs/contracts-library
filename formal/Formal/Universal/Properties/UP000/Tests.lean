@@ -97,6 +97,16 @@ private def checkRecordWidth (target : TargetDescription) : IO Unit := do
   for bad in [ctor 1 #[Json.null], ctor 1 #[integer, integer, integer], ctor 17 #[data]] do
     check "an unsupported or duplicate branch discards the complete suggestion"
       (hints (exampleOf 3 (union #[simple, bad]))).isEmpty
+  let eight := (Array.range 8).map fun n => ctor n #[integer]
+  let nine := union (eight.push (ctor 8 #[data]))
+  let fieldless := union ((Array.range 9).map fun n => ctor n #[])
+  check "only the new formats limit the number of encoded actions"
+    (hints (exampleOf 3 fieldless) == legacy (exampleOf 3 fieldless) &&
+     hints (exampleOf 4 fieldless) == #[6, 4, 2, 2, 2, 2, 0, 1, 2, 3, 4, 5, 6, 7] &&
+     !(hints (exampleOf 3 nine)).isEmpty &&
+     hints (exampleOf 3 nine) == hints (exampleOf 3 (union eight)))
+  check "an invalid ninth alternative still invalidates the hints"
+    (hints (exampleOf 4 (union (eight.push (ctor 8 #[Json.null]))))).isEmpty
 
 def unit : IO Unit := do
   let catalogue ← IO.ofExcept (← Catalogue.load #[property] #[model])

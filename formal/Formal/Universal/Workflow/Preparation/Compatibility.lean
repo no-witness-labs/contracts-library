@@ -148,7 +148,9 @@ def unpackUpTo (maxFields : Nat) : List Nat → Option Layout
     return ⟨tag, fields, actions⟩
   | _ => none
 
-def unpack := unpackUpTo 3
+private def standardWidth : Nat := 3
+
+def unpack := unpackUpTo standardWidth
 
 /-- Follow local definitions and singleton unions only. -/
 private def resolved (defs : Option Json) : Nat → Json → Except String Json
@@ -200,23 +202,26 @@ private def layout (maxFields : Nat) (target : TargetDescription) : Except Strin
     unless (← red.getObjValAs? String "dataType") == "integer" do throw "unsupported action"
   return ⟨idx, fields, actions.toList⟩
 
-def hintsUpTo (maxFields : Nat) (t : TargetDescription) : Array Nat :=
-  ((layout maxFields t).toOption.map pack).getD #[]
+def hints (t : TargetDescription) : Array Nat :=
+  ((layout standardWidth t).toOption.map pack).getD #[]
 
-def hints := hintsUpTo 3
+/-- Bound the additional examples and proof arguments used by UP-000. -/
+def extraLimit : Nat := 8
 
 /-- Zero in the datum arity slot separates payload hints from the fieldless format.
     Each following action supplies its own tag, arity and primitive field kinds. -/
 def acceptanceHints (maxFields : Nat) (t : TargetDescription) : Array Nat := Id.run do
-  let prior := hintsUpTo maxFields t
-  unless prior.isEmpty do return prior
+  if let .ok prior := layout maxFields t then
+    if prior.fields.length ≤ standardWidth then return pack prior
+    return pack {prior with actions := prior.actions.take extraLimit}
   let .ok (tag, fields, redeemer) := record maxFields t | return #[]
   let .ok cases := collectConstructors 128 t.definitions [] redeemer #[] | return #[]
   let mut result := #[tag, 0, fields.length] ++ (fields.map code).toArray
-  for (index, args) in cases do
+  -- Validate even the alternatives beyond the search limit.
+  for (index, args) in cases, i in [:cases.size] do
     if args.size > 2 then return #[]
     let .ok kinds := args.mapM (shape t.definitions) | return #[]
-    result := result ++ #[index, args.size] ++ kinds.map code
+    if i < extraLimit then result := result ++ #[index, args.size] ++ kinds.map code
   return result
 
 private def payloads : List Nat → Option (List (Nat × List Kind))
@@ -228,10 +233,10 @@ private def payloads : List Nat → Option (List (Nat × List Kind))
 
 def unpackPayloads (maxFields : Nat) : List Nat → Option (Nat × List Kind × List (Nat × List Kind))
   | tag :: 0 :: n :: rest => do
-    guard (0 < n && n ≤ maxFields && n ≤ rest.length)
+    guard (0 < n && n ≤ maxFields && n ≤ rest.length && rest.length ≤ n + 4 * extraLimit)
     let actions ← payloads (rest.drop n)
     let tags := actions.map Prod.fst
-    guard (!tags.isEmpty && tags.eraseDups == tags)
+    guard (!tags.isEmpty && tags.length ≤ extraLimit && tags.eraseDups == tags)
     return (tag, ← (rest.take n).mapM decode, actions)
   | _ => none
 
