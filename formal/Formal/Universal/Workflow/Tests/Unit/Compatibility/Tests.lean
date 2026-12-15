@@ -28,7 +28,36 @@ private def assertAdmission (label : String) (value : TargetDescription) (expect
   unless result.isOk == expected do
     throw (IO.userError s!"FAIL: {label}: {repr result}")
 
+private def checkTags : IO Unit := do
+  let tags := Preparation.Compatibility.fieldlessSpendTags
+  let direct := target datum nullary
+  let sparse := "{\"anyOf\":[{\"title\":\"renamed\",\"dataType\":\"constructor\",\"index\":17,\"fields\":[]},"
+    ++ "{\"$ref\":\"#/definitions/雪~1~0\"}]}"
+  let defs := parse ("{\"雪/~\":" ++ nullary ++ ",\"alias\":" ++ sparse ++ "}")
+  let declared := target datum "{\"$ref\":\"#/definitions/alias\"}" (some defs)
+  unless tags direct == #[0] && tags declared == #[17, 0] &&
+      tags { declared with name := "changed", definitions := some (parse (defs.compress.replace "renamed" "ignored")) }
+        == #[17, 0] do
+    throw (IO.userError "FAIL: fieldless redeemer hints depend on annotations or lose declared tags")
+  assertAdmission "multiple witness hints do not broaden admission" declared false
+  for bad in ["{}", "null", "{\"anyOf\":[]}", "{\"anyOf\":{}}", "{\"dataType\":\"bytes\"}",
+      "{\"anyOf\":[" ++ nullary ++ ",{}]}",
+      "{\"anyOf\":[" ++ nullary ++ "," ++ datum ++ "]}",
+      "{\"anyOf\":[" ++ nullary ++ ",{\"$ref\":\"#/definitions/雪~1~0\"}]}",
+      "{\"$ref\":\"#/definitions/alias\",\"minLength\":0}",
+      "{\"$ref\":\"#/definitions/missing\"}", "{\"$ref\":\"#/definitions/a~2b\"}",
+      nullary.replace ":0" ":-1", nullary.replace ":0" ":0.5", nullary.replace "[]" "{}"] do
+    unless (tags (target datum bad (some defs))).isEmpty do
+      throw (IO.userError s!"FAIL: unexpected redeemer hints for {bad}")
+  let cycle := target datum "{\"$ref\":\"#/definitions/a\"}"
+    (some (parse "{\"a\":{\"anyOf\":[{\"$ref\":\"#/definitions/a\"}]}}"))
+  for ambiguous in [cycle, { direct with handlers := #[] },
+      { direct with handlers := direct.handlers ++ direct.handlers },
+      { direct with handlers := direct.handlers.map fun h => { h with redeemer := none } }] do
+    unless (tags ambiguous).isEmpty do throw (IO.userError "FAIL: ambiguous redeemer hints")
+
 def run : IO Unit := do
+  checkTags
   let original ← IO.FS.readFile "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json"
   for selector in ["vault.vault", "vault_buggy.vault_buggy"] do
     match Formal.Universal.Workflow.Input.parse original selector with

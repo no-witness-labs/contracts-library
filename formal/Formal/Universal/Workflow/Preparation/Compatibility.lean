@@ -84,4 +84,37 @@ def check (target : TargetDescription) (requirements : SpendingInputs) : Except 
   matchShape 128 target.definitions [] datum.schema requirements.datum
   matchShape 128 target.definitions [] redeemer.schema requirements.redeemer
 
+private def collectTags : Nat → Option Json → List String → Json → Array Nat → Except String (Array Nat)
+  | 0, _, _, _, _ => .error "schema depth limit exceeded"
+  | fuel + 1, definitions, seen, schema, acc => do
+    let names ← keys schema
+    if names.contains "$ref" then
+      only names ["$ref"]
+      let ref ← schema.getObjValAs? String "$ref"
+      if seen.contains ref then throw "cyclic schema reference"
+      collectTags fuel definitions (ref :: seen) (← resolve definitions ref) acc
+    else if names.contains "anyOf" then
+      only names ["anyOf"]
+      let branches ← (← schema.getObjVal? "anyOf").getArr?
+      if branches.isEmpty then throw "empty redeemer union"
+      let mut tags := acc
+      for branch in branches do
+        tags ← collectTags fuel definitions seen branch tags
+      return tags
+    else
+      only names ["dataType", "index", "fields"]
+      unless (← schema.getObjValAs? String "dataType") == "constructor" &&
+          (← (← schema.getObjVal? "fields").getArr?).isEmpty do
+        throw "expected a fieldless constructor"
+      let tag ← (← schema.getObjVal? "index").getNat?
+      if acc.contains tag then throw "ambiguous constructor index"
+      return acc.push tag
+
+/-- Optional witness search hints in declaration order. An unknown or ambiguous
+    alternative discards the whole list. These hints never decide admission. -/
+def fieldlessSpendTags (target : TargetDescription) : Array Nat := Id.run do
+  let #[handler] := target.handlers.filter (·.purpose == some .spend) | return #[]
+  let some redeemer := handler.redeemer | return #[]
+  return (collectTags 128 target.definitions [] redeemer.schema #[]).toOption.getD #[]
+
 end Formal.Universal.Workflow.Preparation.Compatibility

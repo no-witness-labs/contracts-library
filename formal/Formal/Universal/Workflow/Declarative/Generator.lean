@@ -112,6 +112,8 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
     s!"end {modulePrefix}", ""]
   let mut modules := #[types, ⟨s!"{modulePrefix}.Tx", tx⟩]
   let jobs := goals.map Prod.fst
+  -- Render only decimal naturals. No blueprint text enters a tactic.
+  let tags := (run.witnessTags target).foldl (fun s tag => s ++ " " ++ toString tag) ""
   -- Visit the linked support before its claim, retaining component order and shared modules.
   let groups := jobs.toList.flatMap fun job =>
     match job.applicability with
@@ -130,7 +132,7 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
           proofImports := proofImports.push method.moduleName
         tactic := method.tactic
       declarations := declarations.push
-        s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {tactic}\n"
+        s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {tactic}{tags}\n"
     let extraImports := proofImports.toList.map fun name => s!"import {name}"
     let checks := String.intercalate "\n" ([
       "-- Generated from property-owned Run.lean and the selected native model.",
