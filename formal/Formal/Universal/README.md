@@ -14,9 +14,11 @@ support code, and their tests. Run public commands from the Lake workspace at
 | [Standalone](Standalone/README.md) | Retained LinearVesting, Vault, and Settings candidate checkpoints |
 | [docs](docs/README.md), [tests](tests/README.md), `scripts/` | M1.1 guides, utility tests, and blueprint translation |
 
-The maintained catalogue has 10 properties and 19 property/model combinations
-using 9 of the 17 model definitions. `./plutus-upv test` registers 39 suites. These counts describe
-registration; they do not establish general property or model readiness.
+The CLI selects one model for each of [10 registered properties](Properties/README.md).
+These 10 pairings use six of the [21 model definitions](TxModels/README.md).
+A pairing can check several actions. Read the [component results](Workflow/Docs/USER-GUIDE.md#read-the-terminal-and-run-files)
+to see which actions had a reachable case. The [test runner](Workflow/Tests/Runner.lean)
+lists 39 suites.
 
 The [linear-vesting specification proofs and suite](../LinearVesting/README.md)
 belong to M1.2. A vesting artifact used by an M1.1 property or workflow test remains

@@ -39,9 +39,9 @@ its runner-specific tests. The shared
 Waiver handling and UP-005/UP-006 integration remain future work for this CLI.
 
 The [CLI quickstart](USER-GUIDE.md) also reuses PR #47's compiled vault fixtures
-and attributed source to demonstrate PASS and FAIL. Input-error and timeout
-examples demonstrate INCONCLUSIVE. See the [delivery checks](VALIDATION.md)
-for their results.
+and attributed source to demonstrate PASS and FAIL. The [delivery checks](VALIDATION.md)
+record INCONCLUSIVE assessments for input errors and timeouts. The current
+terminal distinguishes ERROR from TIMEOUT.
 
 ## Current delivery status
 
@@ -103,14 +103,13 @@ and establishes no passing property. The registry supplies executable bindings;
 metadata alone cannot add a check or choose executable code.
 
 The callable core is Input → Generator → Executor → Assessor → CheckResult.
-The app captures one blueprint, prepares each selected validator once, and repeats
-that core over the selected combinations. It owns orchestration, per-validator
-PASS/FAIL/INCONCLUSIVE counts, the terminal summary, and local run files/index.
-Counts represent combinations, not supporting applicability obligations. The app
-assigns no overall verification verdict. The separate human-friendly final report
-remains deferred in [issue #83](https://github.com/no-witness-labs/contracts-library/issues/83).
-The legacy `universal` command retains its earlier report files and verdict-based
-exit codes.
+The app captures one blueprint and prepares each selected validator once.
+It counts pairings under PASS, FAIL, SKIPPED, ERROR and TIMEOUT, without
+assigning an overall verdict. Each saved assessment uses PASS, FAIL or
+INCONCLUSIVE. For a SKIPPED pairing, inspect the [saved obligations](USER-GUIDE.md#read-the-terminal-and-run-files)
+to distinguish exclusion before generation from proved inapplicability.
+The separate human-friendly final report remains deferred in
+[issue #83](https://github.com/no-witness-labs/contracts-library/issues/83).
 
 [formal/install.sh](../../../../install.sh) builds the app and installs a launcher linked
 to the retained checkout. `plutus-upv run` defaults to `plutus.json` in the caller's
@@ -124,12 +123,12 @@ not provision a managed runtime or build the caller's Aiken project.
 | Input selection | Several validators per command; requires a spend handler and `name.name.handler` titles | App defaults to all logical validators; Input prepares each selected validator, accepts canonical or unambiguous short names, validates explicit V3 metadata, and decodes code | App supplies batch orchestration; additional input formats remain separate work |
 | Schema handling | Translates datum and redeemer schemas into bounded symbolic data | Input preserves schemas; UP-001 uses raw redeemer data without schema translation | General schema translation/integration remains open; review the old translation before reuse |
 | Parameters | Rejects any entry with a `parameters` field, including an empty array | Input preserves descriptions; current adapters accept absent or empty lists and reject nonempty lists | Typed parameter generation/application remains open; PR #47 does not supply it |
-| Candidate checks | UP-000, UP-001, UP-002, UP-004, UP-005, and UP-011 | Registry supplies four UP-000 acceptance, four UP-004 rejection, one UP-007 guarded Claim staking-change, one UP-008 guarded Claim fixed-junk addition, one UP-011 guarded Claim payment-change, three UP-012 signer-removal, two UP-013 fully unbounded-range, one UP-014 guarded Claim empty-list datum-replacement, and one UP-015 Claim reversal combinations at 1,000,000 steps, plus six UP-001 purpose combinations at 5,000,000 steps; CLI filters registered properties | Experimental integration does not establish general readiness; definitions #22/#23/#25/#28/#29/#32/#33/#34/#35/#36, model authoring #89, and further integration #96 remain open |
+| Candidate checks | UP-000, UP-001, UP-002, UP-004, UP-005, and UP-011 | The [ten registered pairings](#current-delivery-status) use 1,000,000 CEK steps per execution except UP-001, which uses 5,000,000 for each undeclared purpose. | Experimental integration does not establish general readiness; definitions #22/#23/#25/#28/#29/#32/#33/#34/#35/#36, model authoring #89, and further integration #96 remain open |
 | Metadata and models | Generator-owned check definitions and transaction builders | Native property/model banks, checked metadata, and fixed executable bindings; selected snapshots follow generated obligations and assessed results | Native banks supply metadata/binding integration; general transaction-model authoring remains open |
 | Cases and reachability | Full constructor splits, weaker quick mode, and UNREACHED classification using UP-000 | No schema case splitting or cross-check reachability classification | Review case domains and aggregation before porting spend checks |
 | Generated code | Embeds script bytes in the generated Base module; writes modules in the checkout | Embeds script bytes in generated Types; each combination uses a fresh evidence directory | Retain embedded artifacts and isolated execution |
 | Execution | Parallel check modules; default four workers and 600 seconds per check module | Sequential combinations; default 300,000 ms per validator/check combination, shared across that combination's generated modules | CLI supplies timeout configuration; parallel scheduling remains open |
-| Assessment and outputs | Expected Valid/Falsified results, witnesses, HOLE/REVIEW labels, waivers, expiry, and off switches | Assessor qualifies one CheckResult; app displays combination counts and retains structured results, raw evidence, and a run index; `--checks-file` controls property selection | Final report #83 and waiver/expiry handling remain open; legacy `universal` keeps `report.json`/`report.txt` |
+| Assessment and outputs | Expected Valid/Falsified results, witnesses, HOLE/REVIEW labels, waivers, expiry, and off switches | Assessor qualifies one CheckResult; app displays combination counts and retains structured results, raw evidence, and a run index; `--checks-file` controls property selection | Final report #83 and waiver handling remain open. The retired `universal` command wrote `report.json` and `report.txt`. |
 | Commands and installation | Generate-only mode, Nix wrapper, preprocessing, and optional removal of validity hypotheses | Checkout-backed installer and launcher, caller-directory `plutus.json` default, run/test commands, pure generation and callable verification APIs | Managed runtime packaging, developer convenience commands, and semantic options remain open |
 
 The [old generator][old-generator] implements the reference behavior. Current
@@ -141,12 +140,11 @@ API; final client-report design remains separate. The comparison uses source
 inspection and earlier modular-provider experiments; PR #47's original proofs
 were not rerun. This documentation refresh adds no new proof-suite result.
 
-UP-012 comes from its separate candidate PR #55 and issue #33. It removes the
-first signer in supplied vesting and key-datum spend shapes and includes applicability statements.
-It is separate from PR #47's UP-002 no-signature checks. Its current adapters use
-the pinned vesting artifacts and fixed Claim/Cancel models, plus structurally compatible spending targets
-using native TxM-009; broader applicability
-and its intended universal meaning remain open.
+[UP-012](../../Properties/UP012/README.md) removes the first signer and
+checks applicability separately for each TxM-020 profile. Claim, Cancel and
+keyDatum keep their one-signer inputs. Shared spending allows a variable list,
+so removing the first key can preserve all required approvals. The positional
+rule from PR #55 and issue #33 differs from PR #47's UP-002 no-signature check.
 
 ## Reviewed UP-001 scope
 
@@ -170,8 +168,10 @@ The inclusion follows from the definitions; no new machine-checked implication
 theorem accompanies it. Neither formula adds a ledger-validity premise; a failing
 witness needs review before assigning an on-chain consequence.
 
-The [old acceptance predicates][old-predicates], [current provider][new-provider],
-and [current context helpers][new-contexts] pin the relevant definitions. PR #47's
+Compare the [old acceptance predicates][old-predicates] with the
+[current registration][new-provider] and its [context builder][new-contexts].
+The [earlier modular provider](../Tests/Legacy/Candidates/UP001.lean) remains
+a regression fixture. PR #47's
 optional `--prep` path has separate execution predicates and also needs review
 before reuse. Its `--quick` option restricts schema choices. `--no-validity`
 changes spend-check hypotheses but does not affect UP-001, which has no validity
@@ -221,8 +221,8 @@ owner decisions.
 
 [old-generator]: https://github.com/no-witness-labs/contracts-library/blob/0dde8ae76e3f8a239bf06685f72327aed4a7c3ef/formal/scripts/GenUniversalChecks.lean
 [old-predicates]: https://github.com/no-witness-labs/contracts-library/blob/0dde8ae76e3f8a239bf06685f72327aed4a7c3ef/formal/Formal/Common.lean
-[new-provider]: ../Tests/Legacy/Candidates/UP001.lean
-[new-contexts]: https://github.com/no-witness-labs/contracts-library/blob/d3bce414a3417b9227fa92f1e0a33672d2829749/formal/Formal/Universal/Properties.lean
+[new-provider]: ../../Properties/UP001/Run.lean
+[new-contexts]: ../../TxModels/Definitions/TxM017.lean
 
 The TxM-009 pilot added reusable structural admission under `Workflow/Preparation`.
 That checkpoint kept the native constructor, property, fuel, and then-current

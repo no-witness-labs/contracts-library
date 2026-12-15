@@ -19,9 +19,11 @@ validates the discovered property/model records and supplies configured checks
 to the core. The [shared generator](../Declarative/Generator.lean) applies the
 selected definition to evaluator arguments and the model's context builder.
 
-Model admission and property exclusions are distinct. Admission checks whether
-the target fits the model's requirements; a property may then skip an admitted
-artifact outside its reviewed scope. Skips emit no obligations or passing verdict.
+Admission checks whether the target fits the model. A property can then
+exclude a pairing or component before generation. These exclusions emit no
+obligations. The terminal also groups proved inapplicability under SKIPPED.
+In that case the saved result retains both the implication and its linked
+applicability observation. See [component selection](../Declarative/README.md).
 Read the property guide for its actual formula, domain, CEK bound, and controls.
 Preserve those semantics when adapting a definition. Legacy providers and profiles
 remain [comparison fixtures](../Tests/Legacy/README.md), not product onboarding requirements.
@@ -68,7 +70,8 @@ Each executed check retains generated sources under its `Generated/` directory:
 | --- | --- |
 | `Types.lean` | Actual compiled program, computed script hash, context encoding, and bounded evaluator predicates |
 | `Tx.lean`, when emitted | Alias for the selected native context constructor |
-| `Checks.lean` or `Checks_<component>.lean` | Concrete obligations and proof tactics. Independent components such as UP-001 purposes each have their own module. |
+| `Applicability.lean` or `Applicability_<component>.lean` | A separate witness goal when the run selects `applicabilityFirst`. |
+| `Checks.lean` or `Checks_<component>.lean` | Property obligations and proof tactics, plus any witness goals that share the module. |
 
 A generated module records what is submitted, while imported definitions give
 that expression its meaning. The app captures transitive project imports under
@@ -233,7 +236,11 @@ program and computes the V3-tagged Blake2b-224 hash, canonicalizing lowercase
 hex rather than trusting a declared hash. [TxM009 preparation](../Preparation/TxM009.lean)
 emits native-model aliases.
 
-TxM-010 and TxM-011 reuse TxM-009's input requirements. Their builders take the
+The [UP-012 `keyDatum` profile](../../Properties/UP012/README.md#txm-020-spending-profiles)
+uses TxM-009's input check within TxM-020. The shared spending profile can
+run even if the target's schema excludes keyDatum.
+
+The historical TxM-010 and TxM-011 pairings reuse these requirements. Their builders take the
 computed 28-byte script hash as an argument. The generator supplies this value
 as the payment credential for the script input. TxM-011 also admits a second
 input at a key address. Each pairing retains its own model ID and limitations.

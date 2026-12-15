@@ -90,12 +90,31 @@ The additional controls impose a first-key requirement on Cancel, Update and
 Ratify, and each admits a distinct valid reversal. The receipt controls exercise an Indexed spend that rejects a reversal and an
 Unordered spend whose accepted baseline violates an imposed primary-first rule.
 
-From `formal/`, run:
+Run the workflow controls from `formal/`.
 
 ```sh
 lake build +Formal.Universal.Properties.UP015.Tests
 lake env lean --run Formal/Universal/Properties/UP015/Tests.lean --reorder-policy-controls
 lake env lean --run Formal/Universal/Properties/UP015/Tests.lean --baseline-policy-control
+```
+
+### Replay the receipt proofs
+
+Build the [standalone receipt module](Tests/ReceiptOrderPolicy.lean) separately.
+It checks both policies, including what happens when each action uses the
+other action's policy. It also proves that the original and reversed inputs
+reach a terminal state within 2,000 CEK steps across these receipt families.
+The registered check keeps its 1,000,000-step bound.
+
+```sh
+lake build +Formal.Universal.Properties.UP015.Tests.ReceiptOrderPolicy
+```
+
+Look for `Build completed successfully`. To check the file
+again when Lake has cached the build, run the following command from `formal/`.
+
+```sh
+lake env lean Formal/Universal/Properties/UP015/Tests/ReceiptOrderPolicy.lean
 ```
 
 ## Version 1 checked unconditional reversal preservation

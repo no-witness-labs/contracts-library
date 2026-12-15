@@ -52,11 +52,20 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 
 The generator applies each goal to the selected context builder as its final
 argument. By default it emits the primary goal and optional applicability goal.
-Each paired component links to its own applicability job by module and name.
-A component without a support goal uses a separate checks module. All modules
-share the pairing deadline. A target-excluded component appears as SKIPPED. All jobs expect Valid. A proved-unreachable
-optional branch has status NOT APPLICABLE. A skip emits no proof modules or
-observations and establishes no passing property.
+Each guarded component links to its own applicability job by module and name.
+All jobs expect Valid and share the pairing deadline. With `applicabilityFirst`,
+the generator emits a separate applicability module before the claim.
+Components without a support goal also get their own checks module.
+
+| Condition | What the workflow records |
+| --- | --- |
+| `appliesTo` returns false | The generator omits the component for this program. |
+| A component's `skipReason` returns a reason | The component appears as SKIPPED without proof jobs. |
+| An optional branch has a valid implication and a falsified linked witness goal | The assessor records both observations and marks the branch NOT APPLICABLE. |
+
+For example, when all TxM-021 profiles prove inapplicable, the CLI counts
+the pairing under SKIPPED. Its [saved obligations](../Docs/USER-GUIDE.md#read-the-terminal-and-run-files)
+show both observations for each profile.
 
 Adding a compatible existing model changes the property's `models` list; adding
 a model supplies a new numbered native export. Authors must review the pairing's
@@ -65,8 +74,6 @@ expected outcomes, and fuel stable unless a semantic change is explicitly agreed
 Avoid importing concrete model implementations in Run files: those imports would
 be real preparation dependencies even when their models are not selected.
 
-An action-indexed component can use `appliesTo` to select its program family
-before generation. Within a family, `skipReason` retains an excluded case.
 Set `branchGroup` on optional branches of one action to require a reachable
 branch for that action even when another action has already passed.
 

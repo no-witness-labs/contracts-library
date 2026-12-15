@@ -132,8 +132,10 @@ output/run.<timestamp>.<unique-id>/
 └── validators/<validator>/<property>-v<version>-<model>/
     ├── check-result.json, input.json, execution.json
     └── Generated/
-        ├── Types.lean, Checks.lean or Checks_<component>.lean
+        ├── Types.lean
         ├── Tx.lean                     # when the generator emits a model alias
+        ├── Applicability.lean or Applicability_<component>.lean  # when separate
+        ├── Checks.lean or Checks_<component>.lean
         └── compiler outputs and logs
 ```
 
