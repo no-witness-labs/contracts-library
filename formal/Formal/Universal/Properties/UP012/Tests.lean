@@ -1,4 +1,4 @@
-import Formal.Universal.Properties.UP012.Tests.ClaimWidth
+import Formal.Universal.Properties.UP012.Tests.ClaimComparison
 import Formal.Universal.Properties.UP012.Tests.Domains
 import Formal.Universal.Properties.UP012.Tests.SharedActions
 import Formal.Universal.Properties.UP012.Run
