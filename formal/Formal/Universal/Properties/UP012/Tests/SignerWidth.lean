@@ -27,14 +27,14 @@ theorem removePrefix (p : α) (k : PubKeyHash) :
     withoutFirstSigner (optional base (p, some k)) = base p :=
   ⟨rfl, rfl⟩
 
-/-- Every extra-key input for a one-signer action is outside its original family. -/
-theorem distinct (one : ∀ p, (signatoriesOf (base p)).length = 1)
+/-- Adding a key to a fixed-length signer list leaves the original family. -/
+theorem distinct {width : Nat} (count : ∀ p, (signatoriesOf (base p)).length = width)
     (p q : α) (k : PubKeyHash) : prefixed base (p, k) ≠ base q := by
   intro same
   have h := congrArg (fun c => (signatoriesOf c).length) same
   change (signatoriesOf (base p)).length + 1 = (signatoriesOf (base q)).length at h
-  rw [one p, one q] at h
-  contradiction
+  rw [count p, count q] at h
+  exact Nat.succ_ne_self width h
 
 variable (valid : ScriptContext → Bool) (accepts rejects : ScriptContext → Prop)
 
