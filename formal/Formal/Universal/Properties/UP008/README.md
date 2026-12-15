@@ -98,7 +98,20 @@ can also use [declared records](../UP007/README.md#other-spending-programs).
 Both routes check the funding edit. A concrete example can establish
 applicability or refute the rule.
 A PASS needs an independent witness and a proof for all eligible inputs,
-funding references and lovelace amounts. The [first-output proof](FirstJunk.lean)
+funding references and lovelace amounts.
+
+The [value comparison](HeadValue.lean) can use the same
+[signed transition proof](../UP007/SignedTransition.lean) as UP-007.
+It permits different input and output tails to account for the funding
+input and change payment. A key payment first would preserve acceptance
+under redirect, contradicting the guard. At a script payment, the two
+executions spend equal fuel on the signer list. The extra asset changes
+the first value, so the changed execution errors before the accepted
+original could finish. The proof checks the supplied program and the
+whole shared family. Eligible claims use the same declaration-local Lean
+heartbeat setting as UP-007. CEK fuel and the pairing deadline stay fixed.
+
+The alternative [first-output proof](FirstJunk.lean)
 requires an explicit error if the first output pays a key. This forces
 accepted baselines to return to the script first. The proof then checks
 that adding the asset to that output causes an explicit error. For a valid
