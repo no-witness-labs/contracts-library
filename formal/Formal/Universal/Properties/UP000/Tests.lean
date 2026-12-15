@@ -62,6 +62,29 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
       contains types.source "def args (ctx : ScriptContext) : List Term := [toTerm ctx]" &&
       contains types.source "cekExecuteProgram program (args ctx) fuel = .Halt (.VCon Const.Unit)")
 
+private def checkRecordWidth (target : TargetDescription) : IO Unit := do
+  let argument := fun (schema : Json) =>
+    ({schema, title := none, description := none} : ArgumentDescription)
+  let integer := Json.mkObj [("dataType", .str "integer")]
+  let ctor := fun (tag : Nat) (fields : Array Json) => Json.mkObj [
+    ("dataType", .str "constructor"), ("index", toJson tag), ("fields", .arr fields)]
+  let exampleOf := fun (n : Nat) (action : Json) => {target with
+    handlers := target.handlers.map fun h => {h with
+      datum := some (argument (ctor 6 (Array.replicate n integer)))
+      redeemer := some (argument action)}}
+  let simple := ctor 17 #[]
+  let hints := UP000.run.witnessTags
+  let legacy := Preparation.Compatibility.SimpleRecord.hints
+  check "only UP-000 opts into four fields"
+    (hints (exampleOf 3 simple) == legacy (exampleOf 3 simple) &&
+      (legacy (exampleOf 4 simple)).isEmpty &&
+      hints (exampleOf 4 simple) == #[6, 4, 2, 2, 2, 2, 17] &&
+      (hints (exampleOf 5 simple)).isEmpty)
+  let four := suggestions (hints (exampleOf 4 integer)).toList
+  check "a four-integer record adds one finite example after the common seeds"
+    (four.length == TxModels.TxM016.candidates.length + 1 &&
+      four.getLast?.any fun p => p.extra == some 1 && p.base.redeemer == .I 0)
+
 def unit : IO Unit := do
   let catalogue ← IO.ofExcept (← Catalogue.load #[property] #[model])
   check "UP-000 has one model and retains its version and evaluator bound"
@@ -91,6 +114,7 @@ def unit : IO Unit := do
     let input ← IO.ofExcept ((← Input.read (examples ++ folder ++ "/plutus.json") validator).mapError toString)
     checkPlan configured input.target
   let target := reference.target
+  checkRecordWidth target
   let parameter : ArgumentDescription := {
     schema := Json.mkObj [("dataType", .str "integer")], title := none, description := none }
   for unsupported in #[{ target with plutusVersion := "v2" },

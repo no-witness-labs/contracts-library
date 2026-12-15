@@ -28,13 +28,19 @@ minting, certificates or withdrawals.
 ## Finding a witness
 
 The [candidate list](../SpendingSearch.lean) starts with eight common examples.
-The blueprint can supply a datum constructor with one to three fields.
+The blueprint can supply a datum constructor with one to four fields.
 Each field can be an integer, a byte string or a list of byte strings.
+
+For one to three fields, the search varies the transaction as follows.
 
 - For fieldless redeemer constructors, the search tries the declared tags
   with key payouts or script returns and a second input to fund the fee.
 - For an integer redeemer, the search tries zero with a 2 ms validity
   interval and varies the datum fields.
+
+For four fields, UP-000 tries one datum and a single key payout. It tries
+up to eight declared fieldless tags in order or one integer redeemer with
+a finite interval. This limit affects only the suggested examples.
 
 Missing shape information leaves admission and the full goal unchanged.
 Lean checks `validScriptContext` and a unit halt on the supplied program

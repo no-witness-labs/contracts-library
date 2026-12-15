@@ -59,6 +59,23 @@ example : statement syntheticValid acceptsUnsigned (spend "hash") := by
   unfold statement
   verifyUP000
 
+-- Four list fields and nine tags add at most eight suggestions, in declaration order.
+example :
+    let extra := (suggestions [6, 4, 1, 1, 1, 1, 17, 0, 4, 9, 1, 8, 7, 5, 3]).drop candidates.length
+    extra.map (fun p => p.base.redeemer) == [17, 0, 4, 9, 1, 8, 7, 5].map (fun n => .Constr n []) := by
+  native_decide
+
+-- A miss with a well-formed wider hint still reaches the original existential.
+/--
+info: UP-000 TxM-023 searching the full model
+---
+info: ✅ Valid
+-/
+#guard_msgs (info, error, ordering := sorted) in
+example : statement syntheticValid acceptsUnsigned (spend "hash") := by
+  unfold statement
+  verifyUP000 6 4 0 0 0 2 17
+
 open Lean Elab Tactic Meta
 open CardanoLedgerApi.IsData.Class (toTerm)
 open CardanoLedgerApi.V3 (ScriptContext)

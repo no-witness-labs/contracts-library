@@ -119,7 +119,7 @@ def fieldlessSpendTags (target : TargetDescription) : Array Nat := Id.run do
 
 namespace SimpleRecord
 
-/-- A plain constructor of up to three primitive fields. -/
+/-- Primitive fields understood by the record witness search. -/
 inductive Kind | bytes | byteList | integer deriving BEq, Repr
 
 private def code : Kind → Nat | .bytes => 0 | .byteList => 1 | .integer => 2
@@ -136,14 +136,16 @@ structure Layout where
 def pack (s : Layout) : Array Nat :=
   ([s.constructorTag, s.fields.length] ++ s.fields.map code ++ s.actions).toArray
 
-def unpack : List Nat → Option Layout
+def unpackUpTo (maxFields : Nat) : List Nat → Option Layout
   | tag :: arity :: rest => do
-    guard (0 < arity && arity ≤ 3 && rest.length ≥ arity)
+    guard (0 < arity && arity ≤ maxFields && rest.length ≥ arity)
     let fields ← (rest.take arity).mapM decode
     let actions := rest.drop arity
     guard (actions.eraseDups == actions)
     return ⟨tag, fields, actions⟩
   | _ => none
+
+def unpack := unpackUpTo 3
 
 /-- Follow local definitions and singleton unions only. -/
 private def resolved (defs : Option Json) : Nat → Json → Except String Json
@@ -173,7 +175,7 @@ private def shape (defs : Option Json) (raw : Json) : Except String Kind := do
     return .byteList
   | _ => throw "unsupported field"
 
-private def layout (target : TargetDescription) : Except String Layout := do
+private def layout (maxFields : Nat) (target : TargetDescription) : Except String Layout := do
   let #[handler] := target.handlers.filter (·.purpose == some .spend) | throw "ambiguous spend"
   let some datum := handler.datum | throw "missing datum"
   let schema ← resolved target.definitions 16 datum.schema
@@ -181,7 +183,7 @@ private def layout (target : TargetDescription) : Except String Layout := do
   unless (← schema.getObjValAs? String "dataType") == "constructor" do throw "unsupported datum"
   let idx ← (← schema.getObjVal? "index").getNat?
   let fields ← (← schema.getObjVal? "fields").getArr?
-  unless 0 < fields.size && fields.size ≤ 3 do throw "unsupported arity"
+  unless 0 < fields.size && fields.size ≤ maxFields do throw "unsupported arity"
   let actions := fieldlessSpendTags target
   if actions.isEmpty then
     let some redeemer := handler.redeemer | throw "missing redeemer"
@@ -190,8 +192,10 @@ private def layout (target : TargetDescription) : Except String Layout := do
     unless (← red.getObjValAs? String "dataType") == "integer" do throw "unsupported action"
   return ⟨idx, ← fields.toList.mapM (shape target.definitions), actions.toList⟩
 
-def hints (t : TargetDescription) : Array Nat :=
-  ((layout t).toOption.map pack).getD #[]
+def hintsUpTo (maxFields : Nat) (t : TargetDescription) : Array Nat :=
+  ((layout maxFields t).toOption.map pack).getD #[]
+
+def hints := hintsUpTo 3
 
 end SimpleRecord
 

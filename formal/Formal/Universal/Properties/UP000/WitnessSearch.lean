@@ -10,7 +10,27 @@ open PlutusCore.UPLC.Term (Program)
 open Support (noRawUnit trySolverCertificate)
 open CardanoLedgerApi.V3 (ScriptContext)
 open TxModels.TxM023 (Leaves)
-open SpendingSearch (candidates)
+
+/-- Only UP-000 opts into the larger search. The existential still uses all TxM-023 leaves. -/
+def maxRecordFields : Nat := 4
+
+open Workflow.Preparation.Compatibility.SimpleRecord in
+/-- Keep the established search order for small records. For four fields,
+    try a single datum per action to avoid a product of input and return values. -/
+def suggestions (tags : List Nat) : List Leaves := Id.run do
+  let prior := SpendingSearch.candidates tags
+  let some layout := unpackUpTo maxRecordFields tags | return prior
+  if layout.fields.length != 4 then return prior
+  let seed := TxModels.TxM016.candidates[0]'(by decide)
+  let fields := layout.fields.map fun
+    | .bytes => PlutusCore.Data.Data.B (seed.signers[0]'(by decide))
+    | .byteList => .List []
+    | .integer => .I 1
+  let base := {seed with datum := .Constr layout.constructorTag fields}
+  if layout.actions.isEmpty then
+    return prior ++ [⟨{base with redeemer := .I 0}, some 1⟩]
+  return prior ++ (layout.actions.take 8).map fun tag =>
+    ⟨{base with redeemer := .Constr tag []}, none⟩
 
 private structure PaymentAmounts where
   ownAda : Int
@@ -60,9 +80,9 @@ searching the entire original family. -/
 elab "verifyUP000" tags:num* : tactic => do
   let hints := tags.toList.map (·.getNat)
   let inputs := quote hints
-  for n in [:(candidates hints).length] do
+  for n in [:(suggestions hints).length] do
     let i := Syntax.mkNumLit (toString n)
-    let attempt ← `(tactic| exact ⟨(candidates $inputs)[$i]'(by decide),
+    let attempt ← `(tactic| exact ⟨(suggestions $inputs)[$i]'(by decide),
       by native_decide, unitSound _ (by native_decide)⟩)
     let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
       evalTactic attempt
