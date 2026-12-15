@@ -62,14 +62,17 @@ def script (h : ByteString) (sc : Option StakingCredential) : Data :=
 def transfer (original changed expected : State) : Prop :=
   ∀ fuel, runSteps default original fuel = unitHalt → Support.runFor changed fuel = some expected
 
-structure Certificate (prog : Program) : Prop where
-  keyTail : ∀ (f : Frame) (red dat : Data) (k : ByteString) (os os' : List Data),
+def KeyTail (prog : Program) : Prop :=
+  ∀ (f : Frame) (red dat : Data) (k : ByteString) (os os' : List Data),
     transfer (start prog f red dat (key k) os) (start prog f red dat (key k) os') unitHalt
+
+structure Certificate (prog : Program) : Prop where
+  keyTail : KeyTail prog
   stake : ∀ (f : Frame) (red dat : Data) (old new : Option StakingCredential) (os : List Data),
     (old == new) = false →
     transfer (start prog f red dat (script f.h old) os) (start prog f red dat (script f.h new) os) .Error
 
-private def frame (hash : ByteString) (c : ScriptContext) (own : TxInInfo)
+def frame (hash : ByteString) (c : ScriptContext) (own : TxInInfo)
     (other : List TxInInfo) (o : TxOut) : Frame :=
   let tx := c.scriptContextTxInfo
   { h := hash
@@ -90,7 +93,7 @@ private def frame (hash : ByteString) (c : ScriptContext) (own : TxInInfo)
     refScript := IsData.toData o.txOutReferenceScript }
 
 /-- Frame construction ignores the head address and the output tail. -/
-private theorem encode (hash : ByteString) (c : ScriptContext) (own : TxInInfo)
+theorem encode (hash : ByteString) (c : ScriptContext) (own : TxInInfo)
     (other : List TxInInfo) (d : Data)
     (sp : c.scriptContextScriptInfo = .SpendingScript own.txInInfoOutRef (some d))
     (inputs : c.scriptContextTxInfo.txInfoInputs = own :: other)
@@ -104,17 +107,44 @@ private theorem encode (hash : ByteString) (c : ScriptContext) (own : TxInInfo)
     sp inputs refs adr rfl]
   rfl
 
-private theorem atBound {p : Program} {f : Frame} {red dat a b : Data}
+theorem atBound {p : Program} {f g : Frame} {red dat a b : Data}
     {xs ys : List Data} {fuel : Nat} {s : State}
-    (step : transfer (start p f red dat a xs) (start p f red dat b ys) s)
+    (step : transfer (start p f red dat a xs) (start p g red dat b ys) s)
     (accepted : cekExecuteProgram p [.Const (.Data (arg f red dat a xs))] fuel = unitHalt) :
-    (s = unitHalt → ¬ Support.rejectedWithin p [.Const (.Data (arg f red dat b ys))] fuel) ∧
-    (s = .Error → Support.rejectedWithin p [.Const (.Data (arg f red dat b ys))] fuel) := by
+    (s = unitHalt → ¬ Support.rejectedWithin p [.Const (.Data (arg g red dat b ys))] fuel) ∧
+    (s = .Error → Support.rejectedWithin p [.Const (.Data (arg g red dat b ys))] fuel) := by
   cases p with
   | Program v body =>
     have result := step fuel accepted
     unfold start at result
     constructor <;> intro eq <;> simp [Support.rejectedWithin, result, eq, unitHalt]
+
+/-- If a key payment comes first, the redirect changes only later outputs.
+    Preservation of acceptance on those tails contradicts the redirect guard. -/
+theorem keyImpossible {prog : Program} {hash : ByteString} {bound : Nat}
+    {c : ScriptContext} {own : TxInInfo} {other : List TxInInfo}
+    {d : Data} {first : TxOut} {os : List TxOut}
+    (tail : KeyTail prog)
+    (sp : c.scriptContextScriptInfo = .SpendingScript own.txInInfoOutRef (some d))
+    (inputs : c.scriptContextTxInfo.txInfoInputs = own :: other)
+    (refs : c.scriptContextTxInfo.txInfoReferenceInputs = [])
+    (adr : own.txInInfoResolved.txOutAddress = ⟨.ScriptCredential hash, none⟩)
+    (outs : c.scriptContextTxInfo.txInfoOutputs = first :: os)
+    (k : ByteString) (hk : first.txOutAddress = ⟨.PubKeyCredential k, none⟩)
+    (accepted : cekExecuteProgram prog [toTerm c] bound = unitHalt)
+    (redirected : Support.rejectedWithin prog [toTerm (redirectContinuations c)] bound) : False := by
+  have input : ownInput? c = some own := by simp [ownInput?, sp, inputs]
+  have same : ∃ ys, redirectContinuations c = withOutputs c (first :: ys) := by
+    simp [redirectContinuations, input, outs, hk, adr]
+    exact ⟨_, rfl⟩
+  obtain ⟨ys, hy⟩ := same
+  have enc := encode hash c own other d sp inputs refs adr
+  change cekExecuteProgram prog [toTerm (withOutputs c c.scriptContextTxInfo.txInfoOutputs)]
+    bound = unitHalt at accepted
+  rw [outs, enc, hk] at accepted
+  rw [hy, enc, hk] at redirected
+  exact (atBound (tail (frame hash c own other first) c.scriptContextRedeemer d k
+    (txInfoOutputsToListData os) (txInfoOutputsToListData ys)) accepted).1 rfl redirected
 
 /-- A key head contradicts redirect rejection, even when a later output is a continuation.
     A script head is the exact output selected by the stake mutation. -/
@@ -126,6 +156,8 @@ theorem applies (prog : Program) (cert : Certificate prog) (hash : ByteString) (
   intro q replacement _ accepted redirected different _
   obtain ⟨own, other, d, first, os, sp, inputs, refs, adr, outs, _, layout⟩ :=
     FirstOutput.covered hash q
+  rcases layout with ⟨k, hk⟩ | ⟨old, hs⟩
+  · exact False.elim (keyImpossible cert.keyTail sp inputs refs adr outs k hk accepted redirected)
   let c := TxM016.spend hash q
   let f := frame hash c own other first
   have input : ownInput? c = some own := by simp [c, ownInput?, sp, inputs]
@@ -134,34 +166,24 @@ theorem applies (prog : Program) (cert : Certificate prog) (hash : ByteString) (
     bound = unitHalt at accepted
   have out : c.scriptContextTxInfo.txInfoOutputs = first :: os := outs
   rw [out, enc] at accepted
-  rcases layout with ⟨k, hk⟩ | ⟨old, hs⟩
-  · have same : ∃ ys, redirectContinuations c = withOutputs c (first :: ys) := by
-      simp [redirectContinuations, input, out, hk, adr]
-      exact ⟨_, rfl⟩
-    obtain ⟨ys, hy⟩ := same
-    change Support.rejectedWithin prog [toTerm (redirectContinuations c)] bound at redirected
-    rw [hy, enc, hk] at redirected
-    rw [hk] at accepted
-    exact False.elim ((atBound (cert.keyTail f c.scriptContextRedeemer d k
-      (txInfoOutputsToListData os) (txInfoOutputsToListData ys)) accepted).1 rfl redirected)
-  · have matched : isContinuation c first = true := by simp [isContinuation, input, hs, adr]
-    have found : firstContinuation? c = some first := by simp [firstContinuation?, out, matched]
-    change (firstContinuation? c).any
-      (fun o => o.txOutAddress.addressStakingCredential == replacement) = false at different
-    rw [found] at different
-    simp only [Option.any, hs] at different
-    let new := {first with txOutAddress :=
-      {first.txOutAddress with addressStakingCredential := replacement}}
-    have newAddr : new.txOutAddress = ⟨.ScriptCredential hash, replacement⟩ := by simp [new, hs]
-    have changed : changeContinuation c (fun o => {o with txOutAddress :=
-        {o.txOutAddress with addressStakingCredential := replacement}}) =
-        withOutputs c (new :: os) := by
-      simp only [changeContinuation, out, changeFirst, matched, if_true, new]
-    rw [hs] at accepted
-    change Support.rejectedWithin prog [toTerm (changeContinuation c (fun o =>
-      {o with txOutAddress := {o.txOutAddress with addressStakingCredential := replacement}}))] bound
-    rw [changed, enc, newAddr]
-    exact (atBound (cert.stake f c.scriptContextRedeemer d old replacement
-      (txInfoOutputsToListData os) different) accepted).2 rfl
+  have matched : isContinuation c first = true := by simp [isContinuation, input, hs, adr]
+  have found : firstContinuation? c = some first := by simp [firstContinuation?, out, matched]
+  change (firstContinuation? c).any
+    (fun o => o.txOutAddress.addressStakingCredential == replacement) = false at different
+  rw [found] at different
+  simp only [Option.any, hs] at different
+  let new := {first with txOutAddress :=
+    {first.txOutAddress with addressStakingCredential := replacement}}
+  have newAddr : new.txOutAddress = ⟨.ScriptCredential hash, replacement⟩ := by simp [new, hs]
+  have changed : changeContinuation c (fun o => {o with txOutAddress :=
+      {o.txOutAddress with addressStakingCredential := replacement}}) =
+      withOutputs c (new :: os) := by
+    simp only [changeContinuation, out, changeFirst, matched, if_true, new]
+  rw [hs] at accepted
+  change Support.rejectedWithin prog [toTerm (changeContinuation c (fun o =>
+    {o with txOutAddress := {o.txOutAddress with addressStakingCredential := replacement}}))] bound
+  rw [changed, enc, newAddr]
+  exact (atBound (cert.stake f c.scriptContextRedeemer d old replacement
+    (txInfoOutputsToListData os) different) accepted).2 rfl
 
 end Formal.Universal.Properties.UP007.HeadStake

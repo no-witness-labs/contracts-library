@@ -169,21 +169,33 @@ private theorem Common.searchPath (c : Common f i s) :
   rw [c.original, c.resume] at h
   exact h
 
-/-- The complete signer list determines a common, potentially unbounded
-    cost. Both executions retain exactly the same residual fuel. -/
-private theorem Common.pair (l : Common f i s) (r : Common f i t) {expected : State}
-    (after : transfer (ready i.mode s) (ready i.mode t) expected) : transfer s t expected := by
+/-- The signer list determines the common cost up to the value test. The
+    funding input and the output tail may differ between the two frames. -/
+private theorem Common.atValue {g : Frame} (l : Common f i s) (r : Common g i t)
+    (same : f.signers = g.signers) {expected : State}
+    (after : f.value = f.ownValue →
+      transfer (paid (reference i.mode s) true)
+        (paid (reference i.mode t) (g.value == g.ownValue)) expected) : transfer s t expected := by
   apply paired l.refOK r.refOK
   apply paired (prefixOfAdvance l.amountTest) (prefixOfAdvance r.amountTest)
   cases decide (0 < i.amount)
   · exact impossible l.low
   apply paired (prefixOfAdvance l.enters) (prefixOfAdvance r.enters)
-  apply paired l.searchPath r.searchPath
+  have path := r.searchPath
+  rw [← same] at path
+  apply paired l.searchPath path
   cases membership i.signer f.signers
   · exact impossible l.absent
   apply paired (prefixOfAdvance l.valueTest) (prefixOfAdvance r.valueTest)
-  cases f.value == f.ownValue
+  cases value : f.value == f.ownValue
   · exact impossible l.unpaid
+  exact after (eq_of_beq value)
+
+private theorem Common.pair (l : Common f i s) (r : Common f i t) {expected : State}
+    (after : transfer (ready i.mode s) (ready i.mode t) expected) : transfer s t expected := by
+  apply Common.atValue l r rfl
+  intro value
+  rw [value, beq_self_eq_true]
   apply paired (prefixOfAdvance l.scriptTest) (prefixOfAdvance r.scriptTest)
   cases f.refScript == Data.Constr 1 []
   · exact impossible l.hasScript
@@ -255,6 +267,26 @@ private theorem Paths.recognize (c : Paths prog) {red dat a : Data} {os : List D
   · obtain ⟨tag,k,q,n,tail,rfl⟩ := h
     exact ⟨⟨m,tag,k,q,n,tail⟩, rfl, rfl⟩
   · exact False.elim (contradicts (c.badDatum _ _ _ _ _ h) ok)
+
+/-- A value mismatch reaches explicit error within 40 more steps. On the
+    accepted branch the next comparison alone still requires 47 steps. -/
+theorem rejectValue (c : Paths prog) (l r : Frame) (red dat a b : Data) (xs ys : List Data)
+    (same : l.signers = r.signers) (own : l.ownValue = r.ownValue) (changed : l.value ≠ r.value) :
+    transfer (start prog l red dat a xs) (start prog r red dat b ys) .Error := by
+  intro fuel ok
+  obtain ⟨i, rfl, rfl⟩ := c.recognize ok
+  have left := c.common l i a xs
+  have right := c.common r i b ys
+  refine Common.atValue left right same ?_ fuel ok
+  intro equal
+  have ne : r.value ≠ r.ownValue := fun eq => changed (equal.trans (own.trans eq.symm))
+  rw [beq_eq_false_iff_ne.mpr ne]
+  apply Composition.cutpoint _ right.unpaid
+  intro remaining small
+  have early : remaining < 47 := Nat.lt_trans small (by decide)
+  rw [elapsed (prefixOfAdvance left.scriptTest) remaining, if_pos early]
+  intro impossible
+  cases impossible
 
 /-- Both action paths certify the original guarded rule on all transaction inputs. -/
 theorem certificate (c : Paths prog) : Certificate prog := by
