@@ -70,7 +70,22 @@ when the datum has one to three supported fields and the redeemer has
 fieldless constructors. A record must pass the same validity, acceptance,
 redirect and mutation checks. An example can establish applicability or
 refute the implication.
-For a positive result, a [sufficient condition](FirstStake.lean) proves
+
+For a datum with a byte string, a list of byte strings and an integer,
+and fieldless actions 0 and 1, the shared claim can try a
+[signer loop comparison](SignedTransition.lean). Two sample executions
+suggest where to find the loop. Lean must then check all proposed transitions
+against the supplied program, including malformed inputs and arbitrary signer
+lists. The comparison charges the same number of CEK steps on both paths.
+It handles a first script output whose stake changes and a first key payment
+whose acceptance survives redirecting later outputs.
+
+The generated claim for this shape allows 8,000,000 Lean heartbeats.
+This setting covers proof elaboration only. The CEK bound stays at 1,000,000
+steps and the pairing deadline stays at 300 seconds. A missed or unproved
+comparison leaves the original goal available to the other proof attempts.
+
+Another [sufficient condition](FirstStake.lean) proves
 explicit rejection for two kinds of first output. The first pays a key.
 The second returns to the script with a staking credential. An error
 within 1,024 steps persists to the original 1,000,000-step bound.
