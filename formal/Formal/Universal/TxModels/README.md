@@ -18,7 +18,7 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM022.lean
+    TxM023.lean
 ```
 
 | File | Contents |
@@ -64,6 +64,7 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-020 | `TxM020.spend` | [TxM020.lean](Definitions/TxM020.lean) |
 | TxM-021 | `TxM021.context` | [TxM021.lean](Definitions/TxM021.lean) |
 | TxM-022 | `TxM022.context` | [TxM022.lean](Definitions/TxM022.lean) |
+| TxM-023 | `TxM023.spend` | [TxM023.lean](Definitions/TxM023.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.
@@ -93,6 +94,13 @@ TxM-018 uses one spending constructor for UP-013. Its shared family binds the
 script credential to the selected target. The two pinned vesting programs also
 admit Claim and Cancel with their original symbolic script credentials. Each
 admitted component has a separate applicability check within the pairing.
+
+TxM-023 adds an optional exclusive end to the inclusive validity start
+in TxM-016. With no end, every original input gives exactly the same context.
+An end can be any later time. The [interval proofs](../Properties/Tests/SpendingTime.lean)
+show that `validTxRange` requires at least 2 ms between start and end.
+An existing acceptance or rejection witness transfers to TxM-023. A claim
+that no such witness exists must cover the finite intervals too.
 
 Use `Formal.Universal.TxModels.Index.toJson` when a JSON consumer needs the catalogue.
 There is no separately authored model JSON list. The application checks the
