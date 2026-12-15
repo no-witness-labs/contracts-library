@@ -5,6 +5,7 @@ namespace Formal.Universal.Properties.UP007.Tests.Transition
 open Lean Elab Tactic Meta
 open PlutusCore.UPLC.Term (Program)
 open CardanoLedgerApi.V3 (validScriptContext)
+open ContinuationRun (transitionLayout)
 
 example : transitionLayout [7, 3, 0, 1, 2, 1, 0] = true := by decide
 example : transitionLayout [7, 3, 0, 1, 2, 0] = false := by decide

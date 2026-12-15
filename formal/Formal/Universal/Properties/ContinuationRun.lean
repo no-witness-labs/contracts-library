@@ -14,6 +14,20 @@ def witnessTags (target : Workflow.TargetDescription) : Array Nat :=
     Workflow.Preparation.Compatibility.SimpleRecord.hints target
   else #[]
 
+/-- A search heuristic only. The proof independently checks both actions,
+    arbitrary raw data and the complete compiled program. -/
+def transitionLayout (tags : List Nat) : Bool :=
+  match Workflow.Preparation.Compatibility.SimpleRecord.unpack tags with
+  | some s => s.fields == [.bytes, .byteList, .integer] &&
+      s.actions.contains 0 && s.actions.contains 1
+  | none => false
+
+/-- Only the shared implication can need the signed transition proof. -/
+def transitionHeartbeats (target : Workflow.TargetDescription) (job : Workflow.CheckJob) : Option Nat :=
+  if job.role == .property && job.component == some "shared" &&
+      transitionLayout (witnessTags target).toList then some 8000000
+  else none
+
 def goal (name : Lean.Name) : Goal :=
   ⟨name, #["validScriptContext", "(accepts {fuel})", "(rejects {fuel})"]⟩
 

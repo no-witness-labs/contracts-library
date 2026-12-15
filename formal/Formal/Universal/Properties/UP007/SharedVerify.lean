@@ -2,7 +2,7 @@ import Formal.Universal.Properties.SharedContinuation
 import Formal.Universal.Properties.UP007.Verify
 import Formal.Universal.Properties.UP007.FirstStake
 import Formal.Universal.Properties.UP007.CheckTransition
-import Formal.Universal.Properties.UP007.Run
+import Formal.Universal.Properties.ContinuationRun
 
 namespace Formal.Universal.Properties.UP007
 
@@ -25,7 +25,7 @@ private def firstReturn (tags : List Nat) : TacticM Bool := do
   let ns ← getCurrNamespace
   let program := mkIdent (ns ++ `program)
   let hash := mkIdent (ns ++ `targetScriptHash)
-  if transitionLayout tags then
+  if ContinuationRun.transitionLayout tags then
     if ← signedTransition program hash then return true
   let attempt ← `(tactic| refine (iff_true_intro (FirstStake.applies $program 1024
       Support.ledgerFuel $hash CardanoLedgerApi.V3.validScriptContext (by decide) (by
