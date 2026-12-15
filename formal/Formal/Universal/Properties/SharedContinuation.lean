@@ -1,4 +1,5 @@
 import Formal.Universal.Properties.ContinuationCheck
+import Formal.Universal.Properties.SignerLoop
 import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.TxModels.SharedOutputs
 
@@ -47,6 +48,16 @@ private def reduce (vacuous excluded refuted witnessed : Name)
     before.restore
     if reached then return ← onReachable
   let close := mkIdent (if main then vacuous else excluded)
+  -- Try the equal-cost loop proof before asking the solver to unfold
+  -- arbitrarily long signer lists. This never changes the CEK allowance.
+  let loop ← `(term| $close $program _ _ _ (by proveSignerLoopExclusion $program))
+  let attempt ← if main then `(tactic| refine (iff_true_intro $loop).2 ?_)
+    else `(tactic| refine (iff_false_intro $loop).2 ?_)
+  let bounded ← `(tactic| set_option maxRecDepth 32768 in
+    set_option maxHeartbeats 26000000 in $attempt:tactic)
+  if ← checked bounded main then
+    logInfo "Shared continuation proved equal-cost signer search after redirect"
+    return true
   let guard ← `(term| SharedOutputs.unreachable $program _ $hash (by
     unfold SharedOutputs.Independent SharedOutputs.envelope
     constructor

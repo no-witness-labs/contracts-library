@@ -74,9 +74,15 @@ The positive verdict still requires an independent applicability witness.
 
 Alternatively, [output independence](../../TxModels/SharedOutputs.lean) proves
 that replacing the output list preserves acceptance. This rules out the
-redirect guard. The proof covers both possible input counts. When a proof
-attempt misses, the full goal remains available under the same deadline.
-A timeout leaves the result unresolved.
+redirect guard. The proof covers both possible input counts.
+
+A [signer search proof](../SignerLoop.lean) can establish this independence
+even when the signers form an arbitrary list. It finds a possible loop,
+checks the entry, every iteration and both exits on the supplied program,
+and proves that the two executions reach the same state at the same cost.
+It also proves explicit errors for inputs outside the recognized shapes.
+The CEK allowance stays fixed. When an attempt misses, the full goal
+remains available under the same deadline. A timeout leaves it unresolved.
 
 ### Reading the result
 
@@ -127,6 +133,14 @@ the same compiled fixture from `formal/`, run the shared check.
 
 ```sh
 ./plutus-upv run Formal/Universal/Properties/UP007/Tests/Standalone/Inputs/control.json --check UP-007
+```
+
+The signer search regression should report `shared  NOT APPLICABLE`.
+The saved obligations must show Valid for the implication and Falsified
+for its applicability.
+
+```sh
+./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json --validator controller_gate.controller_gate --check UP-007
 ```
 
 The standalone guide preserves the original formulas, attribution, dependency
