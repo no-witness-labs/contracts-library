@@ -48,8 +48,8 @@ terminal distinguishes ERROR from TIMEOUT.
 The default selection covers all logical validators and ten properties, each
 with one registered model. UP-000 and UP-004 share TxM-016. UP-001 uses TxM-017,
 UP-013 uses TxM-018, UP-015 v2 uses TxM-019 and UP-012 uses TxM-020.
-UP-011 and UP-014 use TxM-021. UP-007 and UP-008 use TxM-022. A registration can include
-several actions, each with its own eligibility and applicability evidence.
+UP-014 uses TxM-021. UP-007, UP-008 and UP-011 use TxM-022. A registration
+can include several actions, each with its own eligibility and applicability evidence.
 See the [property bank](../../Properties/README.md) for individual claims and limits.
 
 UP-007 preserves the standalone Claim formula's five premises, linked
@@ -81,14 +81,15 @@ UP-011 preserves the standalone Claim formula's five premises and
 1,000,000-step allowance. It changes only the first continuation's payment
 credential, preserving staking, value, and datum. Its redirect guard changes both
 address and datum and does not independently establish address reliance.
-TxM-021 retains Claim separately from wider outputs. Its fixed-input Cancel
-profile proves the redirect guard unreachable.
+TxM-022 keeps the narrow Claim PASS separate from the wider Claim FAIL.
+The fixed-input Cancel profile has an unreachable redirect guard. The shared
+profile checks other programs at their own script hash.
 The [UP-011 guide](../../Properties/UP011/README.md) records
 that scope and the compiled address-ignoring control. This integration supplies
 neither a full-address rule nor general parity with PR #47's schema-generated
 action models.
 
-UP-014 uses the same TxM-021 profiles and preserves all five standalone premises,
+UP-014 uses the pinned TxM-021 profiles and preserves all five standalone premises,
 separate applicability, and the 1,000,000-step bound. Its exact inline replacement
 contains two symbolic credentials, an empty vesting-asset list, and three symbolic
 integers, including on Rotate. Cancel has an unreachable guard. The compiled

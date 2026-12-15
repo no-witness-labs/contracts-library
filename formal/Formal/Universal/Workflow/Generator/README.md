@@ -33,9 +33,10 @@ selects one model per property. A pairing can generate several obligations.
   vesting program gets Claim, Cancel and shared spending.
 - [UP-011](../../Properties/UP011/README.md) and [UP-014](../../Properties/UP014/README.md)
   check the first matching output's payment credential and datum respectively.
-  TxM-021 keeps the original Claim and wider Claim separate. Each profile has
-  its own five guards and witness goal. UP-014 keeps its empty-list vesting
-  replacement on every action, including Rotate.
+  Both keep the original Claim and wider Claim separate. Each profile has
+  its own five guards and witness goal. UP-011 uses TxM-022 to add shared
+  spending for other admitted programs. UP-014 uses TxM-021 and keeps its
+  empty-list vesting replacement on every action, including Rotate.
 - [UP-015 v2](../../Properties/UP015/README.md) generates a baseline and
   permitted and forbidden reversal checks for each TxM-019 action. Each
   check links to its own applicability job.

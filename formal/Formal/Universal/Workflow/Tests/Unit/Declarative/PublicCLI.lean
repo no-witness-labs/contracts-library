@@ -122,7 +122,7 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
   check "default discovery selects only the merged purpose model for UP-001"
     (purposeChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption) == #[some "TxM-017"])
   for (property, model) in [("UP-007", "TxM-022"), ("UP-008", "TxM-022"),
-      ("UP-011", "TxM-021"), ("UP-014", "TxM-021")] do
+      ("UP-011", "TxM-022"), ("UP-014", "TxM-021")] do
     let checks := entries.filter fun row =>
       (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some property
     let #[entry] := checks | throw (IO.userError s!"expected one continuation binding for {property}")

@@ -13,11 +13,11 @@
   },
   "scope": {
     "relevance_conditions": [
-      "TxM-021 covers the pinned vault, two vesting programs, distribution receipt and quorum certificate. A profile needs its own applicability witness.",
+      "TxM-022 preserves the TxM-021 profiles for the pinned programs. Other admitted programs use the shared TxM-016 spending family. Each profile needs independent evidence of applicability.",
       "The property requires rejection after a combined address-and-datum redirection. That guard does not independently prove that the validator relies on continuation addresses."
     ],
     "preconditions": [
-      "The target is an unparameterized Plutus V3 spending program whose compiled bytes select the profile.",
+      "The target is an unparameterized Plutus V3 program with a spending handler.",
       "The original modeled context satisfies validScriptContext.",
       "The supplied program accepts the original context within 1,000,000 CEK steps.",
       "The supplied program explicitly rejects redirectContinuations of the original context within the same bound.",
@@ -25,6 +25,7 @@
       "The context with only the first continuation's payment credential changed still satisfies validScriptContext."
     ],
     "limitations": [
+      "The shared baseline binds the target script hash. It varies raw datum and redeemer data, signers, an optional fee input and one or two balanced outputs with at most one non-ADA asset. The result covers the program on this family without a verdict for each named action.",
       "Claim preserves the historical TxM-007 family on the reference artifact and the frozen vesting build. Its script credential p.script remains symbolic. One asset, one signer and two outputs are modeled. The unstaked continuation comes before the key payout.",
       "Wider Claim and Rotate bind the target hash. They allow one or two balanced outputs with independent inline datums and optional stake keys on script outputs. A result on this family can differ from a narrower result.",
       "Spend, Cancel, Update and Ratify vary all output lists on fixed inputs. Indexed and Unordered use two key payments. An unreachable redirect guard excludes the profile from mutation coverage.",
