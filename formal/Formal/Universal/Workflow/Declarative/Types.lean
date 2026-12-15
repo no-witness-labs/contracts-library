@@ -52,6 +52,9 @@ structure PropertyRun where
   witnessTags : TargetDescription → Array Nat := fun _ => #[]
   /-- Optional compiled-program proof. Its import is confined to the selected module. -/
   proofFor : TargetDescription → CheckJob → Option ProofMethod := fun _ _ => none
+  /-- Optional positive Lean elaboration limit for one theorem. The evaluator
+      bound and the pairing deadline are independent of this setting. -/
+  declarationHeartbeats : TargetDescription → CheckJob → Option Nat := fun _ _ => none
   theoremPrefix : String
   fuel : Nat
   scope : String

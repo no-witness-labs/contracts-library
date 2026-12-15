@@ -131,8 +131,12 @@ def generate (propertyId : String) (property : Property) (model : Model) (target
         unless proofImports.contains method.moduleName do
           proofImports := proofImports.push method.moduleName
         tactic := method.tactic
+      let mut options := ""
+      if let some limit := run.declarationHeartbeats target job then
+        if limit == 0 then throw ⟨.invalidPlan, "theorem heartbeat limit must be positive"⟩
+        options := s!"set_option maxHeartbeats {limit} in\n"
       declarations := declarations.push
-        s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {tactic}{tags}\n"
+        s!"{options}theorem {job.name} :\n    {job.statement} := by\n  unfold {definition}\n  {tactic}{tags}\n"
     let extraImports := proofImports.toList.map fun name => s!"import {name}"
     let checks := String.intercalate "\n" ([
       "-- Generated from property-owned Run.lean and the selected native model.",
