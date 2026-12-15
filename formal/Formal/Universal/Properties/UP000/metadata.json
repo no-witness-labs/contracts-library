@@ -8,7 +8,7 @@
   },
   "explanation": {
     "summary": "Check for a model-valid context accepted by the supplied program within 1,000,000 CEK steps.",
-    "claim": "There exists a model-valid spending context in TxM-016 on which the supplied compiled validator returns unit within 1,000,000 CEK steps.",
+    "claim": "There exists a model-valid spending context in TxM-023 on which the supplied compiled validator returns unit within 1,000,000 CEK steps.",
     "purpose": "Establish bounded acceptance for at least one spend of the supplied validator."
   },
   "scope": {
@@ -19,8 +19,10 @@
       "The supplied Plutus V3 program has a declared spending handler and no unapplied parameters. The own input uses the script hash computed from its compiled bytes."
     ],
     "limitations": [
-      "TxM-016 varies the inline datum, redeemer, signers, transaction IDs, amounts and output destinations. It constructs one script input, optionally one ADA fee input, one or two balanced outputs and at most one non-ADA asset. The validity range has a finite lower bound and no upper bound. Mint, withdrawals and reference inputs are empty.",
+      "TxM-023 varies the inline datum, redeemer, signers, transaction IDs, amounts and output destinations. It constructs one script input, optionally one ADA fee input, one or two balanced outputs and at most one non-ADA asset. Mint, withdrawals and reference inputs are empty.",
+      "TxM-023 keeps the inclusive start and every open-ended TxM-016 context. It also allows a later exclusive end. A model-valid finite interval spans at least 2 ms. An earlier witness transfers for the same program and bound. An earlier FAIL leaves the finite intervals open.",
       "The validator-level existential can be witnessed by any one action. Other actions and ledger reachability require independent evidence. The datum and redeemer range over Plutus Data; admission alone does not check a particular action encoding.",
+      "Optional blueprint suggestions use a datum constructor with one to three fields. Each field can hold an integer, a byte string or a list of byte strings. Fieldless redeemers allow suggestions with a separate fee input. An integer redeemer allows a finite interval suggestion. These examples do not restrict the full spending family.",
       "After checking the suggested inputs, the search can vary the input amount, fee, validity start and first payment on a fixed two-key output layout. A successful subfamily proof establishes the original existential. A failed subfamily attempt leaves the full model available. A FAIL requires a completed full-model falsification. A timeout or missing solver observation leaves the claim open."
     ]
   },
@@ -42,8 +44,12 @@
       "target": "formal/Formal/Universal/Properties/UP000/WitnessSearch.lean"
     },
     {
-      "label": "Hash-bound shared spending model",
-      "target": "formal/Formal/Universal/TxModels/Definitions/TxM016.lean"
+      "label": "Shared examples and optional blueprint suggestions",
+      "target": "formal/Formal/Universal/Properties/SpendingSearch.lean"
+    },
+    {
+      "label": "Spending model with the target script hash and an optional validity end",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM023.lean"
     },
     {
       "label": "Original standalone Claim and Cancel obligations",

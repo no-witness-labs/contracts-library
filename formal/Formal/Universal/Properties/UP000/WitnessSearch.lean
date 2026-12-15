@@ -1,6 +1,6 @@
 import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.Properties.UP000.Definition
-import Formal.Universal.TxModels.Definitions.TxM016
+import Formal.Universal.Properties.SpendingSearch
 import PlutusCore.UPLC
 
 namespace Formal.Universal.Properties.UP000
@@ -9,7 +9,8 @@ open CardanoLedgerApi.IsData.Class (toTerm)
 open PlutusCore.UPLC.Term (Program)
 open Support (noRawUnit trySolverCertificate)
 open CardanoLedgerApi.V3 (ScriptContext)
-open Formal.Universal.TxModels.TxM016 (Leaves candidates twoKeyPayments)
+open TxModels.TxM023 (Leaves)
+open SpendingSearch (candidates)
 
 private structure PaymentAmounts where
   ownAda : Int
@@ -18,7 +19,7 @@ private structure PaymentAmounts where
   firstAda : Int
 
 private def PaymentAmounts.leaves (p : PaymentAmounts) : Leaves :=
-  twoKeyPayments p.ownAda p.fee p.validFrom p.firstAda
+  ⟨TxModels.TxM016.twoKeyPayments p.ownAda p.fee p.validFrom p.firstAda, none⟩
 
 private def twoPaymentContext (ctx : Leaves → ScriptContext) (p : PaymentAmounts) : ScriptContext :=
   ctx p.leaves
@@ -56,29 +57,31 @@ open Lean Elab Tactic in
 the supplied program at its declared bound. After the concrete examples, try
 symbolic two-payment transactions and bounded nonacceptance before
 searching the entire original family. -/
-elab "verifyUP000" : tactic => do
-  for n in [:candidates.length] do
+elab "verifyUP000" tags:num* : tactic => do
+  let hints := tags.toList.map (·.getNat)
+  let inputs := quote hints
+  for n in [:(candidates hints).length] do
     let i := Syntax.mkNumLit (toString n)
-    let attempt ← `(tactic| exact ⟨candidates[$i]'(by decide),
+    let attempt ← `(tactic| exact ⟨(candidates $inputs)[$i]'(by decide),
       by native_decide, unitSound _ (by native_decide)⟩)
     let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
       evalTactic attempt
       unless (← getGoals).isEmpty do throwError "incomplete witness"
     if solved then
-      logInfo m!"UP-000 TxM-016 verified native witness {n}"
+      logInfo m!"UP-000 TxM-023 verified native witness {n}"
       return
   let before ← saveState
   let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
     evalTactic (← `(tactic| apply ofTwoPayments; unfold statement; blaster))
     unless (← getUnsolvedGoals).isEmpty do throwError "incomplete symbolic witness search"
   if solved then
-    logInfo "UP-000 TxM-016 proved existence in the symbolic two-payment search"
+    logInfo "UP-000 TxM-023 proved existence in the symbolic two-payment search"
     return
   -- Discard diagnostics from the subfamily before checking the full existential.
   before.restore
   if ← tryNoWitness then
-    logInfo "UP-000 TxM-016 proved no serialized input can reach unit"
+    logInfo "UP-000 TxM-023 proved no serialized input can reach unit"
   else
-    logInfo "UP-000 TxM-016 searching the full model"
+    logInfo "UP-000 TxM-023 searching the full model"
   evalTactic (← `(tactic| blaster))
 end Formal.Universal.Properties.UP000

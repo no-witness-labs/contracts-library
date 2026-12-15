@@ -1,4 +1,5 @@
-import Formal.Universal.TxModels.Definitions.TxM016
+import Formal.Universal.Properties.Tests.SpendingTime
+import Formal.Universal.TxModels.Definitions.TxM023
 import Formal.Universal.Properties.UP004.Tests.ActionWitnesses
 import Formal.Universal.Properties.UP004.Tests.Search
 import Formal.Universal.Properties.UP004.Run
@@ -13,10 +14,10 @@ namespace Formal.Universal.Properties.UP004.Tests
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal.Universal.Workflow.Tests.Support
 
 private def model : Model := {
-  moduleName := "Formal.Universal.TxModels.Definitions.TxM016"
-  runnable := TxModels.TxM016.runnable }
+  moduleName := "Formal.Universal.TxModels.Definitions.TxM023"
+  runnable := TxModels.TxM023.runnable }
 
-private def id : CheckId := ⟨"UP-004", 1, "TxM-016"⟩
+private def id : CheckId := ⟨"UP-004", 1, "TxM-023"⟩
 
 private def property (run : PropertyRun := UP004.run) : Property := {
   run
@@ -53,7 +54,7 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
   check s!"{target.name}: evaluate the actual supplied program on the hash-bound spend" (
     contains types.source s!"singleCborEncodedScriptFromHexM {reprStr target.compiledCode.toLower}" &&
     contains types.source s!"def targetScriptHash : ByteString := ⟨{reprStr (String.mk bytes)}⟩" &&
-    contains tx.source "abbrev spend := Formal.Universal.TxModels.TxM016.spend targetScriptHash" &&
+    contains tx.source "abbrev spend := Formal.Universal.TxModels.TxM023.spend targetScriptHash" &&
     contains types.source "Formal.Universal.Support.rejectedWithin program (args ctx) fuel" &&
     contains checks.source "unfold Formal.Universal.Properties.UP004.statement\n  verifyUP004")
 
@@ -70,7 +71,7 @@ private def checkSearch (configured : Generator.ConfiguredCheck) : IO Unit := do
   check "constructor hints change only the proof call, leaving the full proposition available"
     (original.jobs.map (·.statement) == unknown.jobs.map (·.statement) &&
      contains source "verifyUP004\n" &&
-     checkSource original == some (source.replace "verifyUP004\n" "verifyUP004 0 1\n"))
+     checkSource original == some (source.replace "verifyUP004\n" "verifyUP004 1 0 1 0 0 1\n"))
   let tag := fun (i : Nat) => Json.mkObj [("dataType", .str "constructor"),
     ("index", toJson i), ("fields", .arr #[]), ("title", .str "arbitrary input")]
   let red : ArgumentDescription := {
@@ -79,7 +80,11 @@ private def checkSearch (configured : Generator.ConfiguredCheck) : IO Unit := do
   let handlers := input.target.handlers.map (fun h => {h with redeemer := some red})
   let sparse ← planFor {input.target with handlers}
   check "sparse tags preserve declaration order and ignore names"
-    (checkSource sparse == some (source.replace "verifyUP004\n" "verifyUP004 41 7\n"))
+    (checkSource sparse == some (source.replace "verifyUP004\n" "verifyUP004 1 0 1 0 41 7\n"))
+  let untyped ← planFor {input.target with
+    handlers := input.target.handlers.map (fun h => {h with datum := none})}
+  check "an untyped datum still permits declared fieldless comparisons"
+    (checkSource untyped == some (source.replace "verifyUP004\n" "verifyUP004 0 0 1\n"))
   Search.actions input.target
   Search.output
 
@@ -99,7 +104,7 @@ def unit : IO Unit := do
     binding.txModel.id? == some id.modelId && binding.txModel.plutusVersion? == some "v3" &&
     !UP004.run.models[0]!.limitations.isEmpty &&
     (binding.combinedCheck.toJson.getObjVal? "limitations").toOption == some (toJson UP004.run.models[0]!.limitations))
-  for old in #["TxM-007", "TxM-008", "TxM-010", "TxM-011"] do
+  for old in #["TxM-007", "TxM-008", "TxM-010", "TxM-011", "TxM-016"] do
     check s!"{old}: the retired binding cannot silently select another family"
       (catalogue.loadCheck { id with modelId := old }).toOption.isNone
   let reference ← IO.ofExcept ((← Input.read "Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json"

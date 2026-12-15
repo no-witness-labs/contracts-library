@@ -8,7 +8,7 @@
   },
   "explanation": {
     "summary": "Check for a model-valid context explicitly rejected by the supplied program within 1,000,000 CEK steps.",
-    "claim": "There is a TxM-016 spending context satisfying validScriptContext on which the supplied compiled program reaches an explicit error or a non-unit halt within 1,000,000 CEK steps.",
+    "claim": "There is a TxM-023 spending context satisfying validScriptContext on which the supplied compiled program reaches an explicit error or a non-unit halt within 1,000,000 CEK steps.",
     "purpose": "Check for bounded explicit rejection within each selected transaction family and record the result for that family."
   },
   "scope": {
@@ -20,8 +20,10 @@
       "The supplied Plutus V3 program has a declared spending handler and no unapplied parameters. The selected script hash binds the spending input."
     ],
     "limitations": [
-      "TxM-016 supplies a spending input with an inline datum, an optional ADA key input and one or two balanced outputs. The signers, datum, redeemer, amounts, destinations and lower validity bound vary. There is at most one additional asset. Ledger inclusion needs separate evidence.",
+      "TxM-023 supplies a spending input with an inline datum, an optional ADA key input and one or two balanced outputs. The signers, datum, redeemer, amounts, destinations and lower validity bound vary. There is at most one additional asset. Ledger inclusion needs separate evidence.",
+      "TxM-023 keeps the inclusive start and every open-ended TxM-016 context. It also allows a later exclusive end. A model-valid finite interval spans at least 2 ms. An earlier witness transfers for the same program and bound. An earlier FAIL leaves the finite intervals open.",
       "Datum and redeemer range over Plutus Data. A validator-level rejection may result from decoding. Action-level evidence requires a transaction with the intended encoding and a separately checked accepted control when one exists.",
+      "The search can pair a rejection with an accepted baseline. A same-action pair keeps the input and redeemer. A cross-action pair uses two distinct fieldless redeemer tags and only demonstrates rejection on the second action. A rejection alone can also witness the property.",
       "An explicit CEK error or non-unit halt on a model-valid context supplies a witness. Fuel exhaustion supplies none. A completed full-model falsification means there is no qualifying rejection in the family at the bound. An unsuccessful search or timeout leaves the result unresolved."
     ]
   },
@@ -39,8 +41,12 @@
       "target": "formal/Formal/Universal/Properties/UP004/Run.lean"
     },
     {
-      "label": "Shared spending model",
-      "target": "formal/Formal/Universal/TxModels/Definitions/TxM016.lean"
+      "label": "Same-action, cross-action and unpaired rejection witnesses",
+      "target": "formal/Formal/Universal/Properties/UP004/WitnessSearch.lean"
+    },
+    {
+      "label": "Spending model with the target script hash and an optional validity end",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM023.lean"
     },
     {
       "label": "Original standalone Claim and Cancel obligations",

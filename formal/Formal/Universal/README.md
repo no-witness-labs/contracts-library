@@ -15,7 +15,7 @@ support code, and their tests. Run public commands from the Lake workspace at
 | [docs](docs/README.md), [tests](tests/README.md), `scripts/` | M1.1 guides, utility tests, and blueprint translation |
 
 The CLI selects one model for each of [10 registered properties](Properties/README.md).
-These 10 pairings use six of the [22 model definitions](TxModels/README.md).
+These 10 pairings use six of the [23 model definitions](TxModels/README.md).
 A pairing can check several actions. Read the [component results](Workflow/Docs/USER-GUIDE.md#read-the-terminal-and-run-files)
 to see which actions had a reachable case. The [test runner](Workflow/Tests/Runner.lean)
 lists 39 suites.

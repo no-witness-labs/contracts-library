@@ -8,13 +8,15 @@ open Formal.Universal.Workflow.Declarative
 
 /-- One target-bound spending model supplies the bounded acceptance-existence check. -/
 def run : PropertyRun := {
-  models := #[{ id := "TxM-016", limitations := #[
+  models := #[{ id := "TxM-023", limitations := #[
     "One script input, an optional ADA fee input, an optional single asset and one or two balanced outputs. The actual spending script hash is fixed by the supplied program.",
+    "The inclusive start can have no upper bound or a later exclusive end. The validity predicate filters every candidate.",
     "The signer list, inline datum and redeemer vary. The existence of an accepted transaction in this family establishes reachability for at least one spend. Separate witnesses are needed for individual actions."] }]
   statement := {
     definition := ``statement
     arguments := #["validScriptContext", "(accepts {fuel})"] }
   proofTactic := "verifyUP000"
+  witnessTags := Workflow.Preparation.Compatibility.SimpleRecord.hints
   theoremPrefix := "someAccepted"
   fuel := 1000000
   scope := "Require one model-valid transaction which the compiled spending validator accepts within 1,000,000 CEK steps. " ++

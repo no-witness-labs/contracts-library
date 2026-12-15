@@ -115,8 +115,8 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
     let matched := entries.filter fun row =>
       (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some property
     let #[entry] := matched | throw (IO.userError s!"expected one shared spending binding for {property}")
-    check s!"default discovery selects TxM-016 for {property}"
-      ((entry.getObjValAs? String "tx_model").toOption == some "TxM-016")
+    check s!"default discovery selects TxM-023 for {property}"
+      ((entry.getObjValAs? String "tx_model").toOption == some "TxM-023")
   let purposeChecks := entries.filter fun row =>
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-001"
   check "default discovery selects only the merged purpose model for UP-001"

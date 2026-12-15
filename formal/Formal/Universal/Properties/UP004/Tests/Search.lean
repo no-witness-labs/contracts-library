@@ -8,7 +8,7 @@ open PlutusCore.ByteString (ByteString)
 open PlutusCore.UPLC.ScriptEncoding.Internal (hexStringToString singleCborEncodedScriptFromHex?)
 open Formal.Universal.Properties.Tests.SharedExamples (control)
 open Workflow (TargetDescription)
-open TxModels.TxM016 (spend)
+open TxModels.TxM023 (spend)
 
 /-- The two declared actions differ only in both copies of the redeemer. -/
 def actions (target : TargetDescription) : IO Unit := do
@@ -19,8 +19,9 @@ def actions (target : TargetDescription) : IO Unit := do
   let some raw := hexStringToString digest.data [] | throw (IO.userError "invalid script hash")
   let hash : ByteString := ⟨String.mk raw⟩
   let program ← IO.ofExcept (singleCborEncodedScriptFromHex? target.compiledCode)
-  let allowed := spend hash (withTag 0)
-  let denied := spend hash (withTag 1)
+  let pair := liftPair (withTag 0, withTag 1)
+  let allowed := spend hash pair.1
+  let denied := spend hash pair.2
   let some own := findOwnInput allowed | throw (IO.userError "missing own input")
   let purpose : CardanoLedgerApi.V3.ScriptPurpose := .Spending own.txInInfoOutRef
   let expected := {allowed with
@@ -36,8 +37,8 @@ def actions (target : TargetDescription) : IO Unit := do
 /-- A different destination can supply a rejection without changing action. -/
 def output : IO Unit := do
   let (hash, program) ← control "UP010" "output_dependent" "c988dd668151710cdb060a1509185ab5301a7ec151a7373dcbc00b2d"
-  let before := spend hash returnPair.1
-  let after := spend hash returnPair.2
+  let before := spend hash (liftPair returnPair).1
+  let after := spend hash (liftPair returnPair).2
   let expected := {before with scriptContextTxInfo := {before.scriptContextTxInfo with
     txInfoOutputs := after.scriptContextTxInfo.txInfoOutputs}}
   unless validScriptContext before && validScriptContext after && before != after && after == expected do

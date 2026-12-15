@@ -217,7 +217,7 @@ Repository examples from `formal/`:
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json controller_gate.controller_gate --check UP-012 --timeout-ms 300000
 ```
 
-For the `missing_signature` example, TxM-016 includes an optional second input.
+For the `missing_signature` example, TxM-023 includes an optional second input.
 The frozen fixture can explicitly reject a transaction because of input count.
 Historical TxM-010 and TxM-011 runs recorded that difference separately.
 See [UP-004](../../Properties/UP004/README.md).

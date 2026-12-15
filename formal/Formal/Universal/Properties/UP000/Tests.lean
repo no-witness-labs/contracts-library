@@ -1,9 +1,10 @@
+import Formal.Universal.Properties.Tests.SpendingTime
 import Formal.Universal.Properties.UP000.Run
 import Formal.Universal.Properties.UP000.Tests.ActionWitnesses
 import Formal.Universal.Properties.UP000.Tests.Parity
 import Formal.Universal.Properties.UP000.Tests.SharedFamily
 import Formal.Universal.Properties.UP000.Tests.WitnessSearch
-import Formal.Universal.TxModels.Definitions.TxM016
+import Formal.Universal.TxModels.Definitions.TxM023
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
 import Formal.Universal.Workflow.Tests.Support
@@ -19,10 +20,10 @@ private def property (run : PropertyRun := UP000.run) : Property := {
   metadataPath := "Formal/Universal/Properties/UP000/metadata.json" }
 
 private def model : Model := {
-  moduleName := "Formal.Universal.TxModels.Definitions.TxM016"
-  runnable := TxModels.TxM016.runnable }
+  moduleName := "Formal.Universal.TxModels.Definitions.TxM023"
+  runnable := TxModels.TxM023.runnable }
 
-private def id : CheckId := ⟨"UP-000", 1, "TxM-016"⟩
+private def id : CheckId := ⟨"UP-000", 1, "TxM-023"⟩
 
 private def contains (source fragment : String) : Bool := (source.splitOn fragment).length > 1
 
@@ -36,7 +37,7 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
   let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated.UP000").mapError toString)
   let #[job] := plan.jobs | throw (IO.userError "expected one existential job")
   check s!"{target.name}: one property job preserves the model, bound and candidate fallback"
-    (job.name == "someAccepted_spend" && job.propertyId == "UP-000" && job.txModelId == some "TxM-016" &&
+    (job.name == "someAccepted_spend" && job.propertyId == "UP-000" && job.txModelId == some "TxM-023" &&
       job.role == .property && job.expected == .valid && job.applicability.isNone &&
       job.statement == "Formal.Universal.Properties.UP000.statement validScriptContext (accepts 1000000) spend" &&
       job.binding == some configured.context.binding && plan.propertyDefinition == some configured.context.propertyDefinition)
@@ -57,7 +58,7 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
   check s!"{target.name}: the script and own input use the supplied compiled target"
     (contains types.source s!"singleCborEncodedScriptFromHexM {reprStr target.compiledCode}" &&
       contains types.source s!"def targetScriptHash : ByteString := ⟨{reprStr (String.mk raw)}⟩" &&
-      contains tx.source "abbrev spend := Formal.Universal.TxModels.TxM016.spend targetScriptHash" &&
+      contains tx.source "abbrev spend := Formal.Universal.TxModels.TxM023.spend targetScriptHash" &&
       contains types.source "def args (ctx : ScriptContext) : List Term := [toTerm ctx]" &&
       contains types.source "cekExecuteProgram program (args ctx) fuel = .Halt (.VCon Const.Unit)")
 
@@ -77,7 +78,7 @@ def unit : IO Unit := do
      binding.txModel.id? == some id.modelId && binding.txModel.plutusVersion? == some "v3" &&
      !UP000.run.models[0]!.limitations.isEmpty &&
      (binding.combinedCheck.toJson.getObjVal? "limitations").toOption == some (toJson UP000.run.models[0]!.limitations))
-  for old in #["TxM-007", "TxM-008", "TxM-010", "TxM-011"] do
+  for old in #["TxM-007", "TxM-008", "TxM-010", "TxM-011", "TxM-016"] do
     check s!"{old}: retired UP-000 binding cannot silently select another model"
       (catalogue.loadCheck { id with modelId := old }).toOption.isNone
   let examples := "Formal/Universal/Workflow/Tests/Projects/"

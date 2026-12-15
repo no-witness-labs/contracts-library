@@ -1,11 +1,11 @@
 # UP-004 workflow scenario
 
-The workflow generates one bounded rejection-existence job on TxM-016 for
+The workflow generates one bounded rejection-existence job on TxM-023 for
 each admitted spending program. It uses the original reference vesting artifact
 for an accepted/rejected pair and the permissive compiled vault as a negative
 control. It also checks unsupported admission and timeout handling.
 The public run retains its generated code, target, model, diagnostic route
-and assessed obligation under `UP-004-v1-TxM-016`.
+and assessed obligation under `UP-004-v1-TxM-023`.
 
 From `formal/` run:
 

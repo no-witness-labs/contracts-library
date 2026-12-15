@@ -1,17 +1,19 @@
+import Formal.Universal.Properties.SpendingSearch
 import Blaster
 import Formal.Universal.Properties.UP004.Definition
 import Formal.Universal.Support.Execution
-import Formal.Universal.TxModels.Definitions.TxM016
+import Formal.Universal.TxModels.Definitions.TxM023
 
 namespace Formal.Universal.Properties.UP004
 
 open CardanoLedgerApi.V3 (ScriptContext findOwnInput)
 open CardanoLedgerApi.IsData.Class (toTerm)
 open PlutusCore.ByteString (ByteString)
-open PlutusCore.UPLC.CekMachine (State initialState applyParams)
+open PlutusCore.UPLC.CekMachine (State initialState applyParams cekExecuteProgram)
 open PlutusCore.UPLC.Term (Program)
 open Formal.Universal.Support (rejectedWithin runFor)
-open Formal.Universal.TxModels.TxM016 (Leaves candidates)
+open Formal.Universal.TxModels
+open TxM016 (Leaves candidates)
 
 private def key (n : Nat) : ByteString := ⟨String.mk (List.replicate 28 (Char.ofNat n))⟩
 
@@ -86,16 +88,45 @@ def returnPair : Leaves × Leaves :=
 def withTag (tag : Nat) : Leaves :=
   { candidates[0]'(by decide) with redeemer := .Constr tag [] }
 
+/-- Embed each historical probe without changing either validity interval. -/
+def liftPair (pair : Leaves × Leaves) : TxM023.Leaves × TxM023.Leaves :=
+  (⟨pair.1, none⟩, ⟨pair.2, none⟩)
+
 private theorem fromPair (program : Program) (fuel : Nat) (valid : ScriptContext → Bool)
-    (context : Leaves → ScriptContext) (related : ScriptContext → ScriptContext → Bool)
-    (pair : Leaves × Leaves)
+    (context : TxM023.Leaves → ScriptContext) (related : ScriptContext → ScriptContext → Bool)
+    (pair : TxM023.Leaves × TxM023.Leaves)
     (_ : valid (context pair.1) = true ∧ isUnit (terminal program fuel (context pair.1)) = true ∧
          related (context pair.1) (context pair.2) = true)
     (hv : valid (context pair.2) = true) (hr : isRejection (terminal program fuel (context pair.2)) = true) :
     statement valid (fun ctx => rejectedWithin program [toTerm ctx] fuel) context :=
   ⟨pair.2, hv, explicitReject _ _ _ hr⟩
 
+/-- A uniform unit result rules out explicit rejection for both interval
+    shapes. Validity is unnecessary for this stronger sufficient condition. -/
+private theorem noRejection (program : Program) (fuel : Nat) (valid : ScriptContext → Bool)
+    (h : ByteString)
+    (allUnit : ∀ hash p, cekExecuteProgram program [toTerm (TxM023.spend hash p)] fuel = .Halt (.VCon .Unit)) :
+    ¬ statement valid (fun c => rejectedWithin program [toTerm c] fuel) (TxM023.spend h) :=
+  fun ⟨p, _, rejected⟩ => Support.acceptance_excludes_rejection _ _ _ (allUnit h p) rejected
+
 open Lean Elab Tactic
+
+private def tryUniformUnit : TacticM Bool := do
+  let before ← saveState
+  let ns ← getCurrNamespace
+  let program := mkIdent (ns ++ `program)
+  let hash := mkIdent (ns ++ `targetScriptHash)
+  let attempt ← `(tactic| set_option maxRecDepth 16384 in
+    set_option maxHeartbeats 8000000 in
+      refine (iff_false_intro (noRejection $program Support.ledgerFuel
+        CardanoLedgerApi.V3.validScriptContext $hash (by
+          rintro h ⟨base, _ | n⟩ <;> rfl))).2 ?_)
+  let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+    evalTactic attempt
+    let [g] ← getUnsolvedGoals | throwError "unfinished uniform unit proof"
+    unless ← Meta.isDefEq (← g.getType) (mkConst ``False) do throwError "unexpected unit proof result"
+  unless solved do before.restore
+  return solved
 
 private def tryPair (pair : Term) (same : Bool) : TacticM Bool := do
   let relation := mkIdent (if same then ``sameSpend else ``differentAction)
@@ -108,34 +139,51 @@ private def tryPair (pair : Term) (same : Bool) : TacticM Bool := do
 /-- Prefer a rejection on the same spend. The first declared tag also
     anchors comparisons with each other fieldless alternative, in either
     direction. Only a checked pair earns the cross-action diagnostic. -/
-elab "verifyUP004" tags:num* : tactic => do
+elab "verifyUP004" args:num* : tactic => do
   for n in [:searchPairs.length] do
     let i := Syntax.mkNumLit (toString n)
-    if ← tryPair (← `(term| searchPairs[$i]'(by decide))) true then
-      logInfo m!"UP-004 TxM-016 verified accepted baseline and same-action rejection {n}"
-      logInfo m!"UP-004 TxM-016 verified native witness {n}"
+    if ← tryPair (← `(term| liftPair (searchPairs[$i]'(by decide)))) true then
+      logInfo m!"UP-004 TxM-023 verified accepted baseline and same-action rejection {n}"
+      logInfo m!"UP-004 TxM-023 verified native witness {n}"
       return
   -- Keep the historical unpaired witness index at searchPairs.length.
-  if ← tryPair (← `(term| returnPair)) true then
-    logInfo "UP-004 TxM-016 verified same-action rejection after changing a script return to a key payment"
-    logInfo m!"UP-004 TxM-016 verified native witness {searchPairs.length + 1}"
+  if ← tryPair (← `(term| liftPair returnPair)) true then
+    logInfo "UP-004 TxM-023 verified same-action rejection after changing a script return to a key payment"
+    logInfo m!"UP-004 TxM-023 verified native witness {searchPairs.length + 1}"
     return
+  let (record, actions) : List Nat × List Nat := match args.toList.map (·.getNat) with
+    | 0 :: actions => ([], actions)
+    | 1 :: fields =>
+      let layout := Workflow.Preparation.Compatibility.SimpleRecord.unpack fields
+      (fields, (layout.map Workflow.Preparation.Compatibility.SimpleRecord.Layout.actions).getD [])
+    | _ => ([], [])
+  let tags := actions.toArray.map fun tag => Syntax.mkNumLit (toString tag)
+  let inputs := quote record
+  for n in [:(SpendingSearch.variations record).length] do
+    let i := Syntax.mkNumLit (toString n)
+    if ← tryPair (← `(term| (SpendingSearch.variations $inputs)[$i]'(by native_decide))) true then
+      let label := if actions.isEmpty then "exclusive end" else "inline datum"
+      logInfo m!"UP-004 TxM-023 verified same-action rejection after changing the {label}"
+      logInfo m!"UP-004 TxM-023 verified native witness {searchPairs.length + 2 + 2 * tags.size + n}"
+      return
   if let some first := tags[0]? then
     for other in tags.extract 1 tags.size, i in [0:tags.size] do
       for (a, b) in [(first, other), (other, first)], j in [:2] do
-        if ← tryPair (← `(term| (withTag $a, withTag $b))) false then
-          logInfo m!"UP-004 TxM-016 verified cross-action rejection from tag {a.getNat} to tag {b.getNat}"
-          logInfo m!"UP-004 TxM-016 verified native witness {searchPairs.length + 2 + 2 * i + j}"
+        if ← tryPair (← `(term| liftPair (withTag $a, withTag $b))) false then
+          logInfo m!"UP-004 TxM-023 verified cross-action rejection from tag {a.getNat} to tag {b.getNat}"
+          logInfo m!"UP-004 TxM-023 verified native witness {searchPairs.length + 2 + 2 * i + j}"
           return
   let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-    evalTactic (← `(tactic| exact ⟨candidates[0]'(by decide), by native_decide,
+    evalTactic (← `(tactic| exact ⟨⟨candidates[0]'(by decide), none⟩, by native_decide,
       explicitReject _ _ _ (by native_decide)⟩))
     unless (← getGoals).isEmpty do throwError "incomplete rejection witness"
   if solved then
-    logInfo "UP-004 TxM-016 verified explicit rejection without an accepted baseline"
-    logInfo m!"UP-004 TxM-016 verified native witness {searchPairs.length}"
+    logInfo "UP-004 TxM-023 verified explicit rejection without an accepted baseline"
+    logInfo m!"UP-004 TxM-023 verified native witness {searchPairs.length}"
     return
-  logInfo "UP-004 TxM-016 searching the full model"
+  logInfo "UP-004 TxM-023 searching the full model"
+  if ← tryUniformUnit then
+    logInfo "UP-004 TxM-023 proved unit on every spend for both upper-bound shapes"
   evalTactic (← `(tactic| blaster))
 
 end Formal.Universal.Properties.UP004

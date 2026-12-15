@@ -5,11 +5,13 @@ namespace Formal.Universal.Properties.UP000.Tests.WitnessSearch
 
 open CardanoLedgerApi.V3 (ScriptContext)
 open PlutusCore.UPLC.CekMachine (State)
-open Formal.Universal.TxModels.TxM016 (Leaves candidates spend)
+open Formal.Universal.TxModels.TxM023 (Leaves spend)
+
+private def candidates := SpendingSearch.candidates []
 
 /-- Vary only the fee to exercise the symbolic payment search. -/
 private def byFee (p : Leaves) : ScriptContext :=
-  spend "hash" { candidates[0]'(by decide) with fee := p.fee }
+  spend "hash" ⟨{ (candidates[0]'(by decide)).base with fee := p.base.fee }, none⟩
 
 /-- Synthetic acceptance succeeds exactly at zero fee. -/
 private def feeResult (ctx : ScriptContext) : State :=
@@ -25,7 +27,7 @@ example : candidates.all (fun p => (byFee p).scriptContextTxInfo.txInfoFee != 0)
 
 -- The route and solver observation belong to this theorem.
 /--
-info: UP-000 TxM-016 proved existence in the symbolic two-payment search
+info: UP-000 TxM-023 proved existence in the symbolic two-payment search
 ---
 info: ✅ Valid
 -/
@@ -40,15 +42,15 @@ private def unsignedResult (ctx : ScriptContext) : State :=
 private def acceptsUnsigned (ctx : ScriptContext) : Prop :=
   unsignedResult ctx = .Halt (.VCon .Unit)
 
-example : candidates.all (fun p => !p.signers.isEmpty) := by native_decide
+example : candidates.all (fun p => !p.base.signers.isEmpty) := by native_decide
 
 example (ownAda fee validFrom firstAda : Int) :
     unsignedResult (spend "hash"
-      (Formal.Universal.TxModels.TxM016.twoKeyPayments ownAda fee validFrom firstAda)) = .Error := rfl
+      ⟨Formal.Universal.TxModels.TxM016.twoKeyPayments ownAda fee validFrom firstAda, none⟩) = .Error := rfl
 
 -- The failed numeric search must leave no falsification or error on the full goal.
 /--
-info: UP-000 TxM-016 searching the full model
+info: UP-000 TxM-023 searching the full model
 ---
 info: ✅ Valid
 -/
@@ -62,6 +64,17 @@ open CardanoLedgerApi.IsData.Class (toTerm)
 open CardanoLedgerApi.V3 (ScriptContext)
 open PlutusCore.UPLC.CekMachine (cekExecuteProgram)
 open PlutusCore.UPLC.Term (Program)
+
+/-- A schema suggestion may help find a witness. The lack of an
+    applicable schema never removes the original eight examples. -/
+example : (SpendingSearch.candidates []).length = TxModels.TxM016.candidates.length := rfl
+
+example : (SpendingSearch.windows [6, 2, 2, 2]).length = 9 ∧
+    (SpendingSearch.windows [6, 2, 2, 2]).all (fun p => p.extra == some 1) = true := by
+  native_decide
+
+example : (SpendingSearch.records [6, 2, 0, 1, 17, 3]).any
+    (fun p => p.redeemer == .Constr 17 []) = true := by native_decide
 
 private def yes : Program := .Program (.Version 1 1 0) (.Lam "context" (.Const .Unit))
 private def accepts (ctx : ScriptContext) : Prop :=
@@ -85,6 +98,6 @@ info: Rejected the negative shortcut and preserved the exact goal
 theorem checkedMiss : statement unsigned accepts (spend "hash") := by
   unfold statement
   checkUP000Miss
-  exact ⟨{ candidates[0]'(by decide) with signers := [] }, rfl, rawAcceptance _⟩
+  exact ⟨⟨{ (candidates[0]'(by decide)).base with signers := [] }, none⟩, rfl, rawAcceptance _⟩
 
 end Formal.Universal.Properties.UP000.Tests.WitnessSearch
