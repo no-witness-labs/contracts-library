@@ -56,8 +56,30 @@ private def checkTags : IO Unit := do
       { direct with handlers := direct.handlers.map fun h => { h with redeemer := none } }] do
     unless (tags ambiguous).isEmpty do throw (IO.userError "FAIL: ambiguous redeemer hints")
 
+private def checkRecords : IO Unit := do
+  let hints := Preparation.Compatibility.SimpleRecord.hints
+  let int := Json.mkObj [("dataType", .str "integer")]
+  let bytes := Json.mkObj [("dataType", .str "bytes")]
+  let list := Json.mkObj [("dataType", .str "list"), ("items", bytes)]
+  let field := Json.mkObj [("$ref", .str "#/definitions/field")]
+  let record := fun fields => Json.mkObj [("dataType", .str "constructor"),
+    ("index", toJson 6), ("fields", Json.arr fields)]
+  let base := target "{}" "{}" (some (Json.mkObj [("field", int)]))
+  let exampleTarget := fun data action => {base with handlers := base.handlers.map fun h =>
+    {h with datum := some (argument data), redeemer := some (argument action)}}
+  let numeric := exampleTarget (record #[field, int, int]) int
+  let mixed := exampleTarget (record #[bytes, list, int]) (parse nullary)
+  unless hints numeric == #[6, 3, 2, 2, 2] && hints mixed == #[6, 3, 0, 1, 2, 0] &&
+      hints {mixed with name := "renamed", compiledCode := ""} == hints mixed do
+    throw (IO.userError "FAIL: numeric or mixed record lost its declared shape")
+  for unknown in [exampleTarget (record #[]) int, exampleTarget (record #[int,int,int,int]) int,
+      exampleTarget (record #[Json.null]) int, exampleTarget (record #[int]) bytes,
+      {numeric with definitions := some (Json.mkObj [("field", field)])}] do
+    unless (hints unknown).isEmpty do throw (IO.userError "FAIL: unsupported record produced hints")
+
 def run : IO Unit := do
   checkTags
+  checkRecords
   let original ← IO.FS.readFile "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json"
   for selector in ["vault.vault", "vault_buggy.vault_buggy"] do
     match Formal.Universal.Workflow.Input.parse original selector with

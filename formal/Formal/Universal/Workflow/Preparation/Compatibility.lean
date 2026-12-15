@@ -117,4 +117,82 @@ def fieldlessSpendTags (target : TargetDescription) : Array Nat := Id.run do
   let some redeemer := handler.redeemer | return #[]
   return (collectTags 128 target.definitions [] redeemer.schema #[]).toOption.getD #[]
 
+namespace SimpleRecord
+
+/-- A plain constructor of up to three primitive fields. -/
+inductive Kind | bytes | byteList | integer deriving BEq, Repr
+
+private def code : Kind → Nat | .bytes => 0 | .byteList => 1 | .integer => 2
+private def decode : Nat → Option Kind | 0 => some .bytes | 1 => some .byteList | 2 => some .integer | _ => none
+
+structure Layout where
+  constructorTag : Nat
+  fields : List Kind
+  /-- Empty only for a declared integer redeemer. -/
+  actions : List Nat
+  deriving BEq, Repr
+
+/-- Numeric proof arguments only. The arity separates field kinds from action indices. -/
+def pack (s : Layout) : Array Nat :=
+  ([s.constructorTag, s.fields.length] ++ s.fields.map code ++ s.actions).toArray
+
+def unpack : List Nat → Option Layout
+  | tag :: arity :: rest => do
+    guard (0 < arity && arity ≤ 3 && rest.length ≥ arity)
+    let fields ← (rest.take arity).mapM decode
+    let actions := rest.drop arity
+    guard (actions.eraseDups == actions)
+    return ⟨tag, fields, actions⟩
+  | _ => none
+
+/-- Follow local definitions and singleton unions only. -/
+private def resolved (defs : Option Json) : Nat → Json → Except String Json
+  | 0, _ => .error "unsupported depth"
+  | n+1, schema => do
+    let names ← keys schema
+    if names.contains "$ref" then
+      only names ["$ref"]
+      resolved defs n (← resolve defs (← schema.getObjValAs? String "$ref"))
+    else if names.contains "anyOf" then
+      only names ["anyOf"]
+      let #[one] ← (← schema.getObjVal? "anyOf").getArr? | throw "not a singleton"
+      resolved defs n one
+    else return schema
+
+private def shape (defs : Option Json) (raw : Json) : Except String Kind := do
+  let field ← resolved defs 16 raw
+  let names ← keys field
+  match ← field.getObjValAs? String "dataType" with
+  | "bytes" => only names ["dataType"]; return .bytes
+  | "integer" => only names ["dataType"]; return .integer
+  | "list" =>
+    only names ["dataType","items"]
+    let item ← resolved defs 16 (← field.getObjVal? "items")
+    only (← keys item) ["dataType"]
+    unless (← item.getObjValAs? String "dataType") == "bytes" do throw "unsupported list"
+    return .byteList
+  | _ => throw "unsupported field"
+
+private def layout (target : TargetDescription) : Except String Layout := do
+  let #[handler] := target.handlers.filter (·.purpose == some .spend) | throw "ambiguous spend"
+  let some datum := handler.datum | throw "missing datum"
+  let schema ← resolved target.definitions 16 datum.schema
+  only (← keys schema) ["dataType","index","fields"]
+  unless (← schema.getObjValAs? String "dataType") == "constructor" do throw "unsupported datum"
+  let idx ← (← schema.getObjVal? "index").getNat?
+  let fields ← (← schema.getObjVal? "fields").getArr?
+  unless 0 < fields.size && fields.size ≤ 3 do throw "unsupported arity"
+  let actions := fieldlessSpendTags target
+  if actions.isEmpty then
+    let some redeemer := handler.redeemer | throw "missing redeemer"
+    let red ← resolved target.definitions 16 redeemer.schema
+    only (← keys red) ["dataType"]
+    unless (← red.getObjValAs? String "dataType") == "integer" do throw "unsupported action"
+  return ⟨idx, ← fields.toList.mapM (shape target.definitions), actions.toList⟩
+
+def hints (t : TargetDescription) : Array Nat :=
+  ((layout t).toOption.map pack).getD #[]
+
+end SimpleRecord
+
 end Formal.Universal.Workflow.Preparation.Compatibility
