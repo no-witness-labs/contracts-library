@@ -72,4 +72,48 @@ def variations (tags : List Nat) : List (TxM023.Leaves × TxM023.Leaves) :=
 def candidates (tags : List Nat) : List TxM023.Leaves :=
   ((TxM016.candidates ++ records tags).map (fun p => ⟨p, none⟩)) ++ windows tags
 
+/-- Wider opt-in suggestions share a bound with the blueprint reader.
+    The standard candidate search remains available to other properties. -/
+def maxRecordFields : Nat := 4
+
+private def sample (key : ByteString) : Kind → Data
+  | .bytes => .B key
+  | .byteList => .List []
+  | .integer => .I 1
+
+private def sampleKey (index : Nat) : ByteString := key (index + 3)
+
+private def sampleFields (offset : Nat) (fields : List Kind) : List Data :=
+  fields.zipIdx.map fun (kind, i) => sample (sampleKey (offset + i)) kind
+
+/-- Keep the old candidates first. Avoid a product of datum and return
+    values for four-field datums and constructors carrying arguments. -/
+def acceptanceCandidates (tags : List Nat) : List TxM023.Leaves := Id.run do
+  let prior := candidates tags
+  let seed := TxM016.candidates[0]'(by decide)
+  let value := sample (seed.signers[0]'(by decide))
+  if let some (tag, fields, actions) := unpackPayloads maxRecordFields tags then
+    let datum := Data.Constr tag (sampleFields 0 fields)
+    -- Try each tag before revisiting it. The two-key sample is in ascending order.
+    let first := sampleKey 0
+    let second := sampleKey 1
+    let extra := [[first], [first, second], [second]].flatMap fun signers =>
+      actions.map fun (n, args) =>
+        let redeemer := Data.Constr n (sampleFields fields.length args)
+        ({base := {seed with datum, redeemer, signers}} : TxM023.Leaves)
+    return prior ++ extra.take extraLimit
+  let some layout := unpackUpTo maxRecordFields tags | return prior
+  if layout.fields.length != maxRecordFields then return prior
+  let base := {seed with datum := .Constr layout.constructorTag (layout.fields.map value)}
+  if layout.actions.isEmpty then
+    return prior ++ [⟨{base with redeemer := .I 0}, some 1⟩]
+  -- Try all tags at the original start before varying only the lower bound.
+  let starts := if layout.fields.contains .integer then
+      (TxM016.candidates.map (·.validFrom)).eraseDups
+    else [base.validFrom]
+  let extra := starts.flatMap fun validFrom =>
+    (layout.actions.take extraLimit).map fun tag =>
+      ({base := {base with validFrom, redeemer := .Constr tag []}} : TxM023.Leaves)
+  return prior ++ extra.take extraLimit
+
 end Formal.Universal.Properties.SpendingSearch
