@@ -100,4 +100,7 @@ private theorem ofSample (a : Action) (q : Leaves × PubKeyHash)
 theorem indexed : supportedFailure .indexed :=
   ofSample _ (sample false) (by native_decide) (by native_decide)
 
+theorem unordered : supportedFailure .unordered :=
+  ofSample _ (sample true) (by native_decide) (by native_decide)
+
 end Formal.Universal.Properties.UP012.Tests.ReceiptSigners
