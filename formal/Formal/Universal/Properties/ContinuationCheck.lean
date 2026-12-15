@@ -69,7 +69,7 @@ open Lean Elab Tactic Meta
 
 /-- Accept a reduction only when the proof discharges the original proposition
     up to one constant truth value. Otherwise resume the unmodified goal. -/
-private def checked (proof : Syntax) (truth : Bool) : TacticM Bool := do
+def checked (proof : Syntax) (truth : Bool) : TacticM Bool := do
   let before ← saveState
   let ok ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
     evalTactic proof

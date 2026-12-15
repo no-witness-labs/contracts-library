@@ -18,7 +18,7 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM021.lean
+    TxM022.lean
 ```
 
 | File | Contents |
@@ -29,6 +29,7 @@ TxModels/
 | [OrderProfiles.lean](OrderProfiles.lean) | Exact program and action selection for output checks |
 | [ContinuationProfiles.lean](ContinuationProfiles.lean) | Separate narrow and wider Claim profiles and the other seven spending actions |
 | [ContinuationGuards.lean](ContinuationGuards.lean) | Proofs that original acceptance and redirect rejection cannot both hold on six action families |
+| [SharedOutputs.lean](SharedOutputs.lean) | A sufficient condition for redirect rejection to be unreachable on the shared spending family |
 | [OutputAcceptance.lean](OutputAcceptance.lean) | Acceptance for arbitrary output lists on fixed inputs |
 | [OrderActions.lean](OrderActions.lean) | Output-parametric Spend, Cancel, Update and Ratify inputs |
 | [Receipt.lean](Receipt.lean) | Two-payment receipt context and its pinned compiled program |
@@ -62,6 +63,7 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-019 | `TxM019.context` | [TxM019.lean](Definitions/TxM019.lean) |
 | TxM-020 | `TxM020.spend` | [TxM020.lean](Definitions/TxM020.lean) |
 | TxM-021 | `TxM021.context` | [TxM021.lean](Definitions/TxM021.lean) |
+| TxM-022 | `TxM022.context` | [TxM022.lean](Definitions/TxM022.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.
