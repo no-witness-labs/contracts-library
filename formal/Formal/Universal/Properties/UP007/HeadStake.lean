@@ -2,9 +2,9 @@ import Formal.Universal.Properties.UP007.Definition
 import Formal.Universal.Properties.FirstOutput
 import Formal.Universal.Properties.UP013.VestingRange.Composition
 
-/-! A sufficient condition for the full stake check on the shared spending model.
+/-! A sufficient condition for address changes on the shared spending model.
 An accepted key payment must survive changes to the output tail. An accepted first
-script payment must explicitly reject a different stake at the same fuel. -/
+script payment must explicitly reject a different address at the same fuel. -/
 
 set_option autoImplicit false
 
@@ -12,7 +12,7 @@ namespace Formal.Universal.Properties.UP007.HeadStake
 
 open TxModels Support.Continuations
 open CardanoLedgerApi.IsData.Class (IsData toTerm)
-open CardanoLedgerApi.V3 (ScriptContext TxOut TxInInfo StakingCredential)
+open CardanoLedgerApi.V3 (Address ScriptContext TxOut TxInInfo StakingCredential)
 open CardanoLedgerApi.V2.Contexts (txInfoOutputsToListData)
 open CardanoLedgerApi.V3.Contexts (txInfoInputsToListData)
 open CardanoLedgerApi.V1.Contexts (txInfoSignatoriesToListData)
@@ -68,9 +68,10 @@ def KeyTail (prog : Program) : Prop :=
 
 structure Certificate (prog : Program) : Prop where
   keyTail : KeyTail prog
-  stake : ∀ (f : Frame) (red dat : Data) (old new : Option StakingCredential) (os : List Data),
-    (old == new) = false →
-    transfer (start prog f red dat (script f.h old) os) (start prog f red dat (script f.h new) os) .Error
+  /-- An accepted script head must have the original unstaked address. -/
+  changeAddress : ∀ (f : Frame) (red dat : Data) (old : Option StakingCredential) (new : Data)
+    (os : List Data), (old = none → (new == script f.h none) = false) →
+    transfer (start prog f red dat (script f.h old) os) (start prog f red dat new os) .Error
 
 def frame (hash : ByteString) (c : ScriptContext) (own : TxInInfo)
     (other : List TxInInfo) (o : TxOut) : Frame :=
@@ -146,14 +147,17 @@ theorem keyImpossible {prog : Program} {hash : ByteString} {bound : Nat}
   exact (atBound (tail (frame hash c own other first) c.scriptContextRedeemer d k
     (txInfoOutputsToListData os) (txInfoOutputsToListData ys)) accepted).1 rfl redirected
 
-/-- A key head contradicts redirect rejection, even when a later output is a continuation.
-    A script head is the exact output selected by the stake mutation. -/
-theorem applies (prog : Program) (cert : Certificate prog) (hash : ByteString) (bound : Nat)
-    (valid : ScriptContext → Bool) :
-    UP007.statement valid
-      (fun c => cekExecuteProgram prog [toTerm c] bound = .Halt (.VCon .Unit))
-      (fun c => Support.rejectedWithin prog [toTerm c] bound) (TxM016.spend hash) := by
-  intro q replacement _ accepted redirected different _
+/-- The redirect excludes a key head. A script head is the exact output
+    selected by the mutation. Only the changed address must be compared. -/
+theorem addressEdit (prog : Program) (cert : Certificate prog) (hash : ByteString) (bound : Nat)
+    (q : TxM016.Leaves) (edit : Address → Address) (same : Address → Bool)
+    (accepted : cekExecuteProgram prog [toTerm (TxM016.spend hash q)] bound = unitHalt)
+    (redirected : Support.rejectedWithin prog [toTerm (redirectContinuations (TxM016.spend hash q))] bound)
+    (different : (firstContinuation? (TxM016.spend hash q)).any (fun o => same o.txOutAddress) = false)
+    (mismatch : same ⟨.ScriptCredential hash, none⟩ = false →
+      (IsData.toData (edit ⟨.ScriptCredential hash, none⟩) == script hash none) = false) :
+    Support.rejectedWithin prog [toTerm (changeContinuation (TxM016.spend hash q)
+      (fun o => { o with txOutAddress := edit o.txOutAddress }))] bound := by
   obtain ⟨own, other, d, first, os, sp, inputs, refs, adr, outs, _, layout⟩ :=
     FirstOutput.covered hash q
   rcases layout with ⟨k, hk⟩ | ⟨old, hs⟩
@@ -168,22 +172,39 @@ theorem applies (prog : Program) (cert : Certificate prog) (hash : ByteString) (
   rw [out, enc] at accepted
   have matched : isContinuation c first = true := by simp [isContinuation, input, hs, adr]
   have found : firstContinuation? c = some first := by simp [firstContinuation?, out, matched]
-  change (firstContinuation? c).any
-    (fun o => o.txOutAddress.addressStakingCredential == replacement) = false at different
+  change (firstContinuation? c).any (fun o => same o.txOutAddress) = false at different
   rw [found] at different
   simp only [Option.any, hs] at different
-  let new := {first with txOutAddress :=
-    {first.txOutAddress with addressStakingCredential := replacement}}
-  have newAddr : new.txOutAddress = ⟨.ScriptCredential hash, replacement⟩ := by simp [new, hs]
-  have changed : changeContinuation c (fun o => {o with txOutAddress :=
-      {o.txOutAddress with addressStakingCredential := replacement}}) =
+  let new := {first with txOutAddress := edit first.txOutAddress}
+  have changed : changeContinuation c (fun o => { o with txOutAddress := edit o.txOutAddress }) =
       withOutputs c (new :: os) := by
     simp only [changeContinuation, out, changeFirst, matched, if_true, new]
   rw [hs] at accepted
-  change Support.rejectedWithin prog [toTerm (changeContinuation c (fun o =>
-    {o with txOutAddress := {o.txOutAddress with addressStakingCredential := replacement}}))] bound
-  rw [changed, enc, newAddr]
-  exact (atBound (cert.stake f c.scriptContextRedeemer d old replacement
-    (txInfoOutputsToListData os) different) accepted).2 rfl
+  change Support.rejectedWithin prog [toTerm (changeContinuation c
+    (fun o => { o with txOutAddress := edit o.txOutAddress }))] bound
+  rw [changed, enc]
+  refine (atBound (cert.changeAddress f c.scriptContextRedeemer d old (IsData.toData new.txOutAddress)
+    (txInfoOutputsToListData os) ?_) accepted).2 rfl
+  rintro rfl
+  change (IsData.toData (edit first.txOutAddress) == script hash none) = false
+  rw [hs]
+  exact mismatch different
+
+theorem applies (prog : Program) (cert : Certificate prog) (hash : ByteString) (bound : Nat)
+    (valid : ScriptContext → Bool) :
+    UP007.statement valid
+      (fun c => cekExecuteProgram prog [toTerm c] bound = .Halt (.VCon .Unit))
+      (fun c => Support.rejectedWithin prog [toTerm c] bound) (TxM016.spend hash) := by
+  intro q replacement _ accepted redirected different _
+  refine addressEdit prog cert hash bound q
+    (fun a => { a with addressStakingCredential := replacement })
+    (fun a => a.addressStakingCredential == replacement) accepted redirected different ?_
+  intro ne
+  cases replacement with
+  | none => cases ne
+  | some sc =>
+    apply beq_eq_false_iff_ne.mpr
+    intro eq
+    cases eq
 
 end Formal.Universal.Properties.UP007.HeadStake

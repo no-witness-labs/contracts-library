@@ -215,20 +215,17 @@ private theorem different (h : ByteString) (sc : StakingCredential) :
     Data.Constr 0 [.Constr 1 [.B h], .Constr 1 []] at eq
   cases eq
 
-private theorem Progress.stake {h : ByteString} {old new : Option StakingCredential}
-    (l : Progress h (script h old) s) (r : Progress h (script h new) t)
-    (ne : (old == new) = false) : transfer s t .Error := by
+private theorem Progress.changeAddress {h : ByteString} {old : Option StakingCredential} {new : Data}
+    (l : Progress h (script h old) s) (r : Progress h new t)
+    (ne : old = none → (new == script h none) = false) : transfer s t .Error := by
   cases old with
   | some sc => exact l.wrong (different h sc) _
   | none =>
-    cases new with
-    | none => cases ne
-    | some sc =>
-      apply paired (prefixOfAdvance l.test) (prefixOfAdvance r.test)
-      rw [beq_self_eq_true, different]
-      apply paired (prefixOfAdvance l.busy) (prefixOfAdvance r.miss)
-      intro fuel _
-      cases fuel <;> rfl
+    apply paired (prefixOfAdvance l.test) (prefixOfAdvance r.test)
+    rw [beq_self_eq_true, ne rfl]
+    apply paired (prefixOfAdvance l.busy) (prefixOfAdvance r.miss)
+    intro fuel _
+    cases fuel <;> rfl
 
 private theorem Finish.tail {k : ByteString} {a : Data}
     (l : Finish f k a s) (r : Finish f k a t) : transfer s t unitHalt := by
@@ -310,12 +307,12 @@ theorem certificate (c : Paths prog) : Certificate prog := by
   · intro fr red dat old new os ne fuel ok
     obtain ⟨i, rfl, rfl⟩ := c.recognize ok
     refine Common.pair (c.common fr i (script fr.h old) os)
-      (c.common fr i (script fr.h new) os) ?_ fuel ok
+      (c.common fr i new os) ?_ fuel ok
     cases mode : i.mode with
     | progress =>
       by_cases h : ∃ xs, i.queue = .List xs
       · obtain ⟨xs, eq⟩ := h
-        exact Progress.stake (c.progress _ _ _ _ mode xs eq) (c.progress _ _ _ _ mode xs eq) ne
+        exact Progress.changeAddress (c.progress _ _ _ _ mode xs eq) (c.progress _ _ _ _ mode xs eq) ne
       · exact impossible (c.badProgress _ _ _ _ mode (fun xs eq => h ⟨xs, eq⟩))
     | finish =>
       by_cases h : i.queue = .List []
