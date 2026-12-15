@@ -21,14 +21,14 @@ private theorem noApplicability {A : Type} (program : Program) (fuel : Nat)
   fun ⟨_, _, accepted, _⟩ => h _ accepted
 
 open Lean Elab Tactic Meta in
-def tryRangeVacuity (isMain : Bool) : TacticM Bool := do
+def tryRangeVacuity (isMain : Bool) (profile := "shared") : TacticM Bool := do
   let attempt ← if isMain then
     `(tactic| refine (iff_true_intro (vacuousClaim _ _ _ _ _ (by unfold noRawUnit; intro d; blaster))).2 ?_)
   else
     `(tactic| refine (iff_false_intro (noApplicability _ _ _ _ (by unfold noRawUnit; intro d; blaster))).2 ?_)
   let found ← trySolverCertificate attempt (if isMain then ``True else ``False)
     "UP-013 auxiliary nonacceptance proof"
-  if found then logInfo "UP-013 shared proved no serialized input can reach unit"
+  if found then logInfo m!"UP-013 {profile} proved no serialized input can reach unit"
   return found
 
 end Formal.Universal.Properties.UP013

@@ -22,9 +22,10 @@
       "Removing the first signer preserves validScriptContext."
     ],
     "limitations": [
-      "TxM-020 retains the one-signer Claim and Cancel families for two pinned vesting programs and the keyDatum family for compatible spending schemas. Each keeps its symbolic script credential and independent applicability witness.",
-      "The shared profile binds the own input to the supplied program hash. It allows a free signer list, inline datum and redeemer, one script input, an optional ADA key input, at most one additional asset, and one or two balanced outputs.",
-      "An accepted original with a valid, accepted signer-removed transaction falsifies this universal rule. The removed key can be unrelated to authorization. That outcome alone does not establish a missing required signature.",
+      "TxM-024 retains the one-signer Claim and Cancel families for two pinned vesting programs and the keyDatum family for compatible spending schemas. Each keeps its symbolic script credential and independent applicability witness.",
+      "Both shared and timed profiles bind the own input to the supplied program hash. They allow a free signer list, inline datum and redeemer, one script input, an optional ADA key input, at most one additional asset, and one or two balanced outputs.",
+      "The two pinned vesting programs keep the open-ended shared profile. Other admitted programs use the timed profile with an optional exclusive end. A valid finite interval spans at least 2 ms. The timed profile includes all earlier open-ended inputs. A proof over those inputs alone does not cover the additional intervals.",
+      "An accepted original with a valid, accepted signer-removed transaction falsifies this universal rule. The rule only tests position zero. The removed key can be unrelated to authorization. That outcome alone does not establish a missing required signature.",
       "The check needs a reachable applicability witness for a qualified property verdict. A vacuous conditional or fuel exhaustion cannot establish the corresponding rejection result.",
       "Verdicts concern the selected model, compiled program and bound. Authorization policy, other transaction families and ledger inclusion require separate evidence."
     ]
@@ -43,8 +44,8 @@
       "target": "formal/Formal/Universal/Properties/UP012/Definition.lean"
     },
     {
-      "label": "Shared spending and one-signer profiles",
-      "target": "formal/Formal/Universal/TxModels/Definitions/TxM020.lean"
+      "label": "Shared, timed and one-signer profiles",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM024.lean"
     },
     {
       "label": "Legacy comparison property and applicability generator",
@@ -69,6 +70,10 @@
     {
       "label": "Hash-bound spending family with variable signers",
       "target": "formal/Formal/Universal/TxModels/Definitions/TxM016.lean"
+    },
+    {
+      "label": "Spending with an optional finite exclusive end",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM023.lean"
     }
   ]
 }

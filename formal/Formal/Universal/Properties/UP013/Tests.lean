@@ -4,6 +4,8 @@ import Formal.Universal.Properties.UP013.Tests.SharedActions
 import Formal.Universal.Properties.UP013.Tests.CandidateRouting
 import Formal.Universal.Properties.UP013.Tests.Domains
 import Formal.Universal.Properties.UP013.Tests.Merged
+import Formal.Universal.Properties.Tests.TimedProfiles
+import Formal.Universal.Properties.UP013.TimedRange
 import Formal.Universal.Properties.UP013.Run
 import Formal.Universal.Properties.UP013.Tests.Parity
 import Formal.Universal.Workflow.Declarative.Catalogue
@@ -15,9 +17,9 @@ namespace Formal.Universal.Properties.UP013.Tests
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal.Universal.Workflow.Tests.Support
 
 private def model : Model :=
-  ⟨"Formal.Universal.TxModels.Definitions.TxM018", TxModels.TxM018.runnable⟩
+  ⟨"Formal.Universal.TxModels.Definitions.TxM024", TxModels.TxM024.runnable⟩
 
-private def id : CheckId := ⟨"UP-013", 1, "TxM-018"⟩
+private def id : CheckId := ⟨"UP-013", 1, "TxM-024"⟩
 
 private def property (run : PropertyRun := UP013.run) : Property := {
   run
@@ -36,9 +38,12 @@ private def expectError (label : String) (kind : Generator.ErrorKind)
 private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetDescription)
     (profiles : Array String) : IO Unit := do
   let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated.UP013").mapError toString)
-  let allProfiles := #["claim", "cancel", "shared"]
+  let pinned := TxModels.TxM018.admitsVesting target
+  let tags := Preparation.Compatibility.SimpleRecord.hints target
+  check "only the timed search receives numeric hints" (UP013.run.witnessTags target == if pinned then #[] else tags)
+  let args := tags.foldl (fun s tag => s ++ " " ++ toString tag) ""
   check "only the ineligible profiles are skipped"
-    (plan.skippedComponents == allProfiles.filter (fun name => !profiles.contains name))
+    (plan.skippedComponents == if pinned then #[] else #["claim", "cancel"])
   check "each eligible profile has a claim and its own applicability obligation"
     (plan.jobs.size == 2 * profiles.size && plan.propertyDefinition == some configured.context.propertyDefinition &&
      plan.jobs.all fun job => job.expected == .valid && job.propertyId == id.propertyId &&
@@ -62,12 +67,15 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
       (mainJob.statement == s!"Formal.Universal.Properties.UP013.statement validScriptContext (accepts 1000000) (rejects 1000000) {ctx}" &&
        support.statement == s!"Formal.Universal.Properties.UP013.applicability validScriptContext (accepts 1000000) {ctx}")
     for (job, defn) in [(mainJob, "statement"), (support, "applicability")] do
-      let useProof := profiles == allProfiles && name == "shared" && job.role == .property
-      let tactic := if useProof then "verifyVestingRange" else "verifyUP013"
+      let useProof := pinned && name == "shared" && job.role == .property
+      let tactic := if useProof then "verifyVestingRange"
+        else if name == "timed" then "verifyTimedRange" ++ args
+        else "verifyUP013"
       check s!"{job.name} uses its intended proof and the native definition"
         (plan.modules.any fun m => m.name == job.moduleName &&
           contains m.source s!"theorem {job.name} :\n    {job.statement} := by\n  unfold Formal.Universal.Properties.UP013.{defn}\n  {tactic}\n" &&
-          contains m.source "import Formal.Universal.Properties.UP013.VestingRange.Verify" == useProof)
+          contains m.source "import Formal.Universal.Properties.UP013.VestingRange.Verify" == useProof &&
+          contains m.source "import Formal.Universal.Properties.UP013.TimedRange" == (name == "timed"))
   let some types := plan.modules.find? (·.name == "Generated.UP013.Types")
     | throw (IO.userError "missing evaluator module")
   let hash ← IO.ofExcept (Preparation.Program.scriptHashHex target.compiledCode)
@@ -134,11 +142,16 @@ def unit : IO Unit := do
   checkPlan configured input.target vestingProfiles
   checkPlan configured { input.target with name := "alias.renamed" } vestingProfiles
   for project in examples do
-    checkPlan configured project.target (if project.target == rebuiltVesting.target then vestingProfiles else #["shared"])
+    checkPlan configured project.target (if project.target == rebuiltVesting.target then vestingProfiles else #["timed"])
+  let raw ← IO.ofExcept ((← Input.read "Formal/Universal/Properties/UP010/Tests/Standalone/Inputs/control.json"
+    "output_dependent.output_dependent").mapError toString)
+  check "unrestricted Data still gets the complete timed family without schema hints"
+    (UP013.run.witnessTags raw.target).isEmpty
+  checkPlan configured raw.target #["timed"]
   let some handler := input.target.handlers.find? (·.purpose == some .spend)
     | throw (IO.userError "missing reference spending handler")
-  checkPlan configured { input.target with handlers := input.target.handlers.push {handler with purpose := some .mint} } #["shared"]
-  checkPlan configured { vault.target with name := input.target.name } #["shared"]
+  checkPlan configured { input.target with handlers := input.target.handlers.push {handler with purpose := some .mint} } #["timed"]
+  checkPlan configured { vault.target with name := input.target.name } #["timed"]
   let parameter : ArgumentDescription := {schema := .null, title := none, description := none}
   for unsupported in #[{input.target with plutusVersion := "v2"},
       {input.target with parameters := some #[parameter]}, {input.target with handlers := #[]}] do
@@ -163,7 +176,7 @@ def unit : IO Unit := do
     context := {configured.context with binding := {binding with txModel := otherMetadata}}}
   expectError "another model's metadata cannot replace its binding" .invalidPlan
     (Generator.generateOne mismatched input.target "Generated.Mismatched")
-  for historicalId in #["TxM-007", "TxM-008", "TxM-016"] do
+  for historicalId in #["TxM-007", "TxM-008", "TxM-016", "TxM-018", "TxM-023"] do
     check s!"{historicalId} cannot silently run a different domain"
       ((catalogue.loadCheck {id with modelId := historicalId}).toOption.isNone)
   for invalid in [

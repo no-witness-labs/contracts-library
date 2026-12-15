@@ -132,12 +132,12 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-012"
   check "default discovery selects only the merged signer model for UP-012"
     (signerChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption.getD "") ==
-      #["TxM-020"])
+      #["TxM-024"])
   let rangeChecks := entries.filter fun row =>
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-013"
   check "default discovery selects only the merged range model for UP-013"
     (rangeChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption.getD "") ==
-      #["TxM-018"])
+      #["TxM-024"])
   check "unapplied parameters skip every registered combination"
     (results.size == 10 && results.all fun checkResult =>
       (checkResult.getObjValAs? String "status").toOption == some "INCONCLUSIVE" &&

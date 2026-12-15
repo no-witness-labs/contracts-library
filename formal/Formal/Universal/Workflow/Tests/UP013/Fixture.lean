@@ -1,5 +1,5 @@
 import Formal.Universal.Properties.UP013.Run
-import Formal.Universal.TxModels.Definitions.TxM018
+import Formal.Universal.TxModels.Definitions.TxM024
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
 
@@ -11,13 +11,13 @@ def blueprint := "Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json"
 
 def selector := "linear_vesting.linear_vesting"
 
-def merged : CheckId := { propertyId := "UP-013", definitionVersion := 1, modelId := "TxM-018" }
+def merged : CheckId := { propertyId := "UP-013", definitionVersion := 1, modelId := "TxM-024" }
 
 def selection := #[merged]
 
 def model : Model := {
-    moduleName := "Formal.Universal.TxModels.Definitions.TxM018"
-    runnable := Formal.Universal.TxModels.TxM018.runnable }
+    moduleName := "Formal.Universal.TxModels.Definitions.TxM024"
+    runnable := Formal.Universal.TxModels.TxM024.runnable }
 
 def property : Property := {
     run := Formal.Universal.Properties.UP013.run
