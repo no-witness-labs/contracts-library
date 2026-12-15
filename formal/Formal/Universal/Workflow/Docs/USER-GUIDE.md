@@ -98,9 +98,14 @@ profiles. Other unparameterized V3 programs with a spending handler get one
 An unsupported program has no obligations.
 [Stake](../../Properties/UP007/README.md) · [Added asset](../../Properties/UP008/README.md) · [Payment credential](../../Properties/UP011/README.md) · [Datum](../../Properties/UP014/README.md)
 
-UP-012 reports the shared first-signer check and each applicable one-signer
-profile in a single TxM-020 pairing. The first key can be redundant on a wider
-transaction, so a shared FAIL can accompany a one-signer PASS.
+UP-012 and UP-013 each use one TxM-024 pairing. Both pinned vesting programs
+keep Claim, Cancel and the open-ended `shared` profile. Other admitted programs
+use `timed`, which allows an optional finite end.
+
+[UP-012](../../Properties/UP012/README.md) also checks `keyDatum` on compatible
+schemas. It removes the first signer. An extra key in that position can give
+a FAIL alongside a one-signer PASS. [UP-013](../../Properties/UP013/README.md)
+replaces both time bounds with the fully unbounded interval.
 
 UP-015 v2 lists `baseline`, `permitted` and `forbidden` for each admitted action. **NOT APPLICABLE** on a reorder branch means its witness
 was proved unreachable. An inconclusive witness leaves the branch unresolved.
@@ -213,7 +218,7 @@ Repository examples from `formal/`:
 # Original vesting artifact: expected qualified FAIL for this experimental rule
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-008 --timeout-ms 300000
 
-# Reusable key-datum admission alongside the shared spending profile
+# Reusable key-datum admission alongside the timed spending profile
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json controller_gate.controller_gate --check UP-012 --timeout-ms 300000
 ```
 

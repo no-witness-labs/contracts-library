@@ -10,17 +10,22 @@ these obligations with [shared test-only preparation](../Profiles/LinearVesting.
 which owns the pinned artifact guard and imports the native types/models from Formal/Universal/TxModels.
 The historical UP-015 fixture uses the same compiled validator and TxM-007 Claim model.
 
-## Shared profile evidence
+## Spending profile evidence
 
-The current UP-012 v1 workflow uses TxM-020. On the frozen `never_accept`
-control the single-signer key datum and shared profiles each have a valid
-conditional and falsified applicability. Their combined assessment is
-INCONCLUSIVE. The Claim and Cancel profiles are excluded for this target.
+UP-012 v1 uses TxM-024. Both pinned vesting programs keep Claim, Cancel
+and open-ended `shared` spending. Other admitted programs use `timed`,
+which allows an optional finite end. The `keyDatum` profile retains its
+schema check. Every profile removes the signer at position zero.
+
+The frozen `never_accept` control admits `keyDatum` and `timed`. Each
+conditional should be Valid with Falsified applicability, giving an
+INCONCLUSIVE assessment. Earlier TxM-020 results used `keyDatum` and
+`shared` for this program.
 
 From `formal/`, run `lake exe workflow_up012_tests --check-shared-vacuity RUN_DIRECTORY`
-to recheck this result. The command selects either historical TxM-016 or
-current TxM-020 from the run index and verifies the generated sources, compiler
-observations and applicability links against the recorded assessment.
+to recheck retained results. The command reads TxM-016, TxM-020 or TxM-024
+from the run index. It checks the generated sources, compiler observations
+and applicability links against the recorded assessment.
 
 ## Legacy scenarios
 

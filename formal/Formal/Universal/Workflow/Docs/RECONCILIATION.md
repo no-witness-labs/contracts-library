@@ -46,8 +46,8 @@ terminal distinguishes ERROR from TIMEOUT.
 ## Current delivery status
 
 The default selection covers all logical validators and ten properties, each
-with one registered model. UP-000 and UP-004 share TxM-023. UP-001 uses TxM-017,
-UP-013 uses TxM-018, UP-015 v2 uses TxM-019 and UP-012 uses TxM-020.
+with one registered model. UP-000 and UP-004 share TxM-023. UP-001 uses
+TxM-017 and UP-015 v2 uses TxM-019. UP-012 and UP-013 share TxM-024.
 UP-007, UP-008, UP-011 and UP-014 share TxM-022. Each keeps the pinned
 TxM-021 profiles and uses one shared spending profile for other admitted
 programs. Each profile has its own eligibility and applicability evidence.
@@ -57,6 +57,12 @@ See the [property bank](../../Properties/README.md) for individual claims and li
 [UP-004](../../Properties/UP004/README.md) keep the original TxM-016
 contexts and allow a finite validity end. Earlier witnesses transfer to
 the same program and bound. A FAIL must cover the wider family.
+
+TxM-024 preserves Claim, Cancel and open-ended shared spending on the two
+pinned vesting programs. Other admitted programs use `timed` with an optional
+finite end. [UP-013](../../Properties/UP013/README.md) still replaces both
+bounds with the fully unbounded interval. Removing only the start gives
+the same change on the original open-ended intervals.
 
 UP-007 preserves the standalone Claim formula's five premises, linked
 applicability, and 1,000,000-step allowance. It changes only the first
@@ -150,10 +156,11 @@ inspection and earlier modular-provider experiments; PR #47's original proofs
 were not rerun. This documentation refresh adds no new proof-suite result.
 
 [UP-012](../../Properties/UP012/README.md) removes the first signer and
-checks applicability separately for each TxM-020 profile. Claim, Cancel and
-keyDatum keep their one-signer inputs. Shared spending allows a variable list,
-so removing the first key can preserve all required approvals. The positional
-rule from PR #55 and issue #33 differs from PR #47's UP-002 no-signature check.
+checks applicability separately for each TxM-024 profile. Claim, Cancel and
+`keyDatum` keep their one-signer inputs. Both `shared` and `timed` allow
+variable signer lists. Removing the first key can leave all required approvals
+intact. The positional rule from PR #55 and issue #33 differs from PR #47's
+UP-002 no-signature check.
 
 ## Reviewed UP-001 scope
 
