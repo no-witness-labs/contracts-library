@@ -21,6 +21,12 @@ private def sample (key : PlutusCore.ByteString.ByteString) : Kind → PlutusCor
   | .byteList => .List []
   | .integer => .I 1
 
+private def sampleKey (index : Nat) : PlutusCore.ByteString.ByteString :=
+  ⟨String.mk (List.replicate 28 (Char.ofNat (index + 3)))⟩
+
+private def sampleFields (offset : Nat) (fields : List Kind) : List PlutusCore.Data.Data :=
+  fields.zipIdx.map fun (kind, i) => sample (sampleKey (offset + i)) kind
+
 /-- Keep the old candidates first. Avoid a product of datum and return
     values for four-field datums and constructors carrying arguments. -/
 def suggestions (tags : List Nat) : List Leaves := Id.run do
@@ -28,9 +34,15 @@ def suggestions (tags : List Nat) : List Leaves := Id.run do
   let seed := TxModels.TxM016.candidates[0]'(by decide)
   let value := sample (seed.signers[0]'(by decide))
   if let some (tag, fields, actions) := unpackPayloads maxRecordFields tags then
-    let datum := PlutusCore.Data.Data.Constr tag (fields.map value)
-    return prior ++ (actions.take 8).map fun (n, args) =>
-      ⟨{seed with datum, redeemer := .Constr n (args.map value)}, none⟩
+    let datum := PlutusCore.Data.Data.Constr tag (sampleFields 0 fields)
+    -- Try each tag before revisiting it. The two-key sample is in ascending order.
+    let first := sampleKey 0
+    let second := sampleKey 1
+    let extra := [[first], [first, second], [second]].flatMap fun signers =>
+      (actions.take 8).map fun (n, args) =>
+        let redeemer := PlutusCore.Data.Data.Constr n (sampleFields fields.length args)
+        ({base := {seed with datum, redeemer, signers}} : Leaves)
+    return prior ++ extra.take 8
   let some layout := unpackUpTo maxRecordFields tags | return prior
   if layout.fields.length != maxRecordFields then return prior
   let base := {seed with datum := .Constr layout.constructorTag (layout.fields.map value)}

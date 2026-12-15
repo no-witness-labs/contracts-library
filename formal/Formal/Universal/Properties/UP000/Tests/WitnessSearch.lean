@@ -65,6 +65,23 @@ example :
     extra.map (fun p => p.base.redeemer) == [17, 0, 4, 9, 1, 8, 7, 5].map (fun n => .Constr n []) := by
   native_decide
 
+-- Sparse constructor indices are independent of field positions and signer count.
+private def mixed := suggestions [6, 0, 4, 0, 0, 0, 2, 17, 0, 2, 1, 2, 11, 2, 0, 2]
+
+example :
+    let extra := mixed.drop candidates.length
+    extra.length == 8 && extra.any fun p =>
+      match p.base.datum, p.base.redeemer, p.base.signers with
+      | .Constr 6 [.B x, .B y, .B z, .I n], .Constr 11 [.B w, .I m], [a, b] =>
+          x != y && z != w && n == m && a == x && b == y
+      | _, _, _ => false := by
+  native_decide
+
+-- A malformed payload description must not produce a partial set of actions.
+example : [[6, 0, 1, 0, 2, 2, 1], [6, 0, 1, 0, 2, 0, 2, 1, 0],
+    [6, 0, 1, 0, 2, 1, 99]].all (fun tags => (suggestions tags).length == candidates.length) := by
+  native_decide
+
 -- A miss with a well-formed wider hint still reaches the original existential.
 /--
 info: UP-000 TxM-023 searching the full model
