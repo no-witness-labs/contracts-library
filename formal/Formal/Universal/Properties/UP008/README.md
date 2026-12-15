@@ -93,8 +93,10 @@ values and destinations. The baseline permits an optional fee input and
 one or two balanced outputs with at most one non-ADA asset. A verdict covers
 this family without identifying individual actions.
 
-The [shared verifier](SharedVerify.lean) tries one script return with a fresh
-funding input. This example can establish applicability or refute the rule.
+The [shared verifier](SharedVerify.lean) tries a single script return and
+can also use [declared records](../UP007/README.md#other-spending-programs).
+Both routes check the funding edit. A concrete example can establish
+applicability or refute the rule.
 A PASS needs an independent witness and a proof for all eligible inputs,
 funding references and lovelace amounts. The [first-output proof](FirstJunk.lean)
 requires an explicit error if the first output pays a key. This forces

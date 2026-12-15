@@ -84,8 +84,9 @@ values and destinations. The baseline permits an optional fee input and one
 or two balanced outputs with at most one non-ADA asset. The verdict covers
 this family without identifying individual actions.
 
-The [shared verifier](SharedVerify.lean) tries a single return. Its
-applicability probe uses a key. To refute the rule it tries a key or a
+The [shared verifier](SharedVerify.lean) tries a single return and can
+also use [declared records](../UP007/README.md#other-spending-programs).
+Its applicability probe uses a key. To refute the rule it tries a key or a
 different script. Both changes keep the staking credential and datum.
 For example, `output_dependent` accepts the other script even when it
 rejects the key. A single accepted change under all five guards suffices

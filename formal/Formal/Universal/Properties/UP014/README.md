@@ -93,8 +93,10 @@ values and destinations. The baseline permits an optional fee input and
 one or two balanced outputs with at most one non-ADA asset. A verdict covers
 this family without identifying individual actions.
 
-The [shared verifier](SharedVerify.lean) tries a single return. A concrete
-example can establish applicability or refute the rule. A PASS requires an
+The [shared verifier](SharedVerify.lean) tries a single return and can
+also use [declared records](../UP007/README.md#other-spending-programs).
+The replacement keeps the empty asset list in both cases. An example
+can establish applicability or refute the rule. A PASS requires an
 independent witness and a proof for all eligible inputs and replacements.
 
 The [first-output proof](FirstDatum.lean) checks a stronger condition in

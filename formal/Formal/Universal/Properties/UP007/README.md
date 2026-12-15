@@ -65,7 +65,11 @@ outputs and at most one asset in addition to ADA. The result covers the
 program on this family. It gives no separate verdict for each redeemer tag.
 
 The [shared verifier](SharedVerify.lean) first tries a single script return.
-That example can establish applicability or refute the implication.
+It can also try [records derived from the declared types](../SpendingSearch.lean)
+when the datum has one to three supported fields and the redeemer has
+fieldless constructors. A record must pass the same validity, acceptance,
+redirect and mutation checks. An example can establish applicability or
+refute the implication.
 For a positive result, a [sufficient condition](FirstStake.lean) proves
 explicit rejection for two kinds of first output. The first pays a key.
 The second returns to the script with a staking credential. An error
