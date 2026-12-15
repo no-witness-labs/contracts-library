@@ -10,7 +10,7 @@ open Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal.Univ
 private def contains (source fragment : String) : Bool := (source.splitOn fragment).length > 1
 
 private def checkProfiles (configured : Generator.ConfiguredCheck) (id : CheckId)
-    (theoremPrefix : String) (sharedTactic : Option String)
+    (theoremPrefix : String) (sharedTactic : String)
     (target : TargetDescription) (profiles : Array String) : IO Unit := do
   let code := id.propertyId.replace "-" ""
   let family := s!"Formal.Universal.Properties.{code}"
@@ -36,7 +36,7 @@ private def checkProfiles (configured : Generator.ConfiguredCheck) (id : CheckId
     let #[main, support] := plan.jobs.filter (·.component == some profile)
       | throw (IO.userError s!"expected one check and one support for {profile}")
     let name := s!"{theoremPrefix}_context_{profile}"
-    let arg := if sharedTactic.isSome && profile != "shared" then s!"(.pinned .{profile})" else s!".{profile}"
+    let arg := if profile != "shared" then s!"(.pinned .{profile})" else s!".{profile}"
     let args := s!"validScriptContext (accepts 1000000) (rejects 1000000) (context {arg})"
     check s!"{profile} retains the guarded statement and independent support at the registered bound"
       (main.name == name && support.name == name ++ "_applies" &&
@@ -46,27 +46,25 @@ private def checkProfiles (configured : Generator.ConfiguredCheck) (id : CheckId
        support.moduleName == s!"Generated.Applicability_{profile}" &&
        main.applicability == some ⟨support.moduleName, support.name⟩ && support.applicability.isNone &&
        main.statement == s!"{statement} {args}" && support.statement == s!"{applicability} {args}")
-    let (proofModule, tactic) := match profile, sharedTactic with
-      | "shared", some t => ("SharedVerify", t)
-      | _, _ => ("Verify", s!"verify{code}")
+    let (proofModule, tactic) := if profile == "shared" then
+      ("SharedVerify", sharedTactic) else ("Verify", s!"verify{code}")
     for (job, defn) in [(main, statement), (support, applicability)] do
       check s!"{job.name} verifies the selected proposition"
         (plan.modules.any fun m => m.name == job.moduleName &&
           contains m.source s!"import {family}.{proofModule}\n" &&
           contains m.source s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {defn}\n  {tactic}\n")
 
-/-- A shared proof tactic selects the TxM-022 contract. TxM-021 keeps its exact pin exclusions. -/
+/-- Every continuation check keeps one binding and two exclusive routes. -/
 def run (property : Property) (propertyId theoremPrefix : String)
-    (sharedTactic : Option String := none) : IO Unit := do
-  let (modelId, runnable) := if sharedTactic.isSome then ("TxM-022", TxModels.TxM022.runnable)
-    else ("TxM-021", TxModels.TxM021.runnable)
-  let model : Model := ⟨"Formal.Universal.TxModels.Definitions." ++ modelId.replace "-" "", runnable⟩
+    (sharedTactic : String) : IO Unit := do
+  let modelId := "TxM-022"
+  let model : Model := ⟨"Formal.Universal.TxModels.Definitions.TxM022", TxModels.TxM022.runnable⟩
   let catalogue ← IO.ofExcept (← Catalogue.load #[property] #[model])
   let id : CheckId := ⟨propertyId, 1, modelId⟩
   check "one v1 registration preserves the bound and excludes other model IDs"
     (catalogue.checks == #[id] && property.run.fuel == 1000000 &&
-     #["TxM-007", "TxM-016", "TxM-021", "TxM-022"].all fun other =>
-       other == modelId || (catalogue.loadCheck {id with modelId := other}).toOption.isNone)
+     #["TxM-007", "TxM-016", "TxM-021"].all fun other =>
+       (catalogue.loadCheck {id with modelId := other}).toOption.isNone)
   let configured ← IO.ofExcept (catalogue.loadCheck id)
   let profilesFor := checkProfiles configured id theoremPrefix sharedTactic
   let vesting := #["claim", "claimWide", "cancel"]
@@ -97,9 +95,8 @@ def run (property : Property) (propertyId theoremPrefix : String)
     "never_accept.never_accept").mapError toString)
   for other in [unpinned.target, {unpinned.target with name := target.name},
       {target with handlers := target.handlers.push mint}] do
-    if sharedTactic.isSome then profilesFor other #["shared"] else reject other .unsupported
+    profilesFor other #["shared"]
   -- A malformed program may clear the V3 spending gate, but cannot produce an evaluator.
-  reject {target with compiledCode := target.compiledCode ++ "00"}
-    (if sharedTactic.isSome then .invalidPlan else .unsupported)
+  reject {target with compiledCode := target.compiledCode ++ "00"} .invalidPlan
 
 end Formal.Universal.Properties.Tests.ContinuationSelection

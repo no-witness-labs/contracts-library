@@ -21,7 +21,7 @@ def names : Array String :=
 theorem selected (statement applicability : Lean.Name) :
     ((ContinuationRun.sharedComponents statement applicability).filter
       (fun c => c.appliesTo target)).map (·.name) = names target := by
-  simp only [names, ContinuationRun.sharedComponents, ContinuationRun.components,
+  simp only [names, ContinuationRun.sharedComponents,
     Array.filter_push, Array.filter_map, apply_ite (Array.map _), Array.map_push, Array.map_map]
   let names := (TxM021.profiles.filter (fun p => (TxM019.actions target).contains p.action)).map (·.name)
   change (if (TxM019.actions target).isEmpty then names.push "shared" else names) = _

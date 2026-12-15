@@ -34,9 +34,9 @@ selects one model per property. A pairing can generate several obligations.
 - [UP-011](../../Properties/UP011/README.md) and [UP-014](../../Properties/UP014/README.md)
   check the first matching output's payment credential and datum respectively.
   Both keep the original Claim and wider Claim separate. Each profile has
-  its own five guards and witness goal. UP-011 uses TxM-022 to add shared
-  spending for other admitted programs. UP-014 uses TxM-021 and keeps its
-  empty-list vesting replacement on every action, including Rotate.
+  its own five guards and witness goal. Both use TxM-022 for shared spending
+  on other admitted programs. UP-014 keeps its empty-list vesting replacement
+  on every profile, including Rotate and shared spending.
 - [UP-015 v2](../../Properties/UP015/README.md) generates a baseline and
   permitted and forbidden reversal checks for each TxM-019 action. Each
   check links to its own applicability job.

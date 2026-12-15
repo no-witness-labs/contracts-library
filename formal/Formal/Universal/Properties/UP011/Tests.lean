@@ -6,6 +6,7 @@ import Formal.Universal.Properties.UP011.Tests.SharedProfiles
 import Formal.Universal.Properties.UP011.Tests.SharedExamples
 import Formal.Universal.Properties.UP011.SharedVerify
 import Formal.Universal.Properties.Tests.ContinuationSelection
+import Formal.Universal.Properties.Tests.ContinuationFallback
 import Formal.Universal.Properties.UP011.Tests.Parity
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
@@ -173,7 +174,7 @@ private def checkHistorical : IO Unit := do
 def unit : IO Unit := do
   checkHistorical
   SharedExamples.run
-  Properties.Tests.ContinuationSelection.run (property UP011.run) "UP-011" "continuationElsewhere" (some "verifySharedPayment")
+  Properties.Tests.ContinuationSelection.run (property UP011.run) "UP-011" "continuationElsewhere" "verifySharedPayment"
   IO.println "UP-011 historical Claim and current continuation profile checks passed."
 
 end Formal.Universal.Properties.UP011.Tests

@@ -48,8 +48,9 @@ terminal distinguishes ERROR from TIMEOUT.
 The default selection covers all logical validators and ten properties, each
 with one registered model. UP-000 and UP-004 share TxM-016. UP-001 uses TxM-017,
 UP-013 uses TxM-018, UP-015 v2 uses TxM-019 and UP-012 uses TxM-020.
-UP-014 uses TxM-021. UP-007, UP-008 and UP-011 use TxM-022. A registration
-can include several actions, each with its own eligibility and applicability evidence.
+UP-007, UP-008, UP-011 and UP-014 share TxM-022. Each keeps the pinned
+TxM-021 profiles and uses one shared spending profile for other admitted
+programs. Each profile has its own eligibility and applicability evidence.
 See the [property bank](../../Properties/README.md) for individual claims and limits.
 
 UP-007 preserves the standalone Claim formula's five premises, linked
@@ -89,10 +90,11 @@ that scope and the compiled address-ignoring control. This integration supplies
 neither a full-address rule nor general parity with PR #47's schema-generated
 action models.
 
-UP-014 uses the pinned TxM-021 profiles and preserves all five standalone premises,
-separate applicability, and the 1,000,000-step bound. Its exact inline replacement
-contains two symbolic credentials, an empty vesting-asset list, and three symbolic
-integers, including on Rotate. Cancel has an unreachable guard. The compiled
+UP-014 preserves all five premises, separate applicability and the
+1,000,000-step bound. Every profile, including Rotate and shared spending,
+uses two symbolic credentials, an empty vesting-asset list and three symbolic
+integers. The narrow Claim PASS and wider Claim FAIL remain separate.
+Cancel has an unreachable guard. The compiled
 continuation-gate control checks the payment credential while ignoring the datum.
 It requires a Falsified main goal with Valid applicability. The
 [UP-014 guide](../../Properties/UP014/README.md) distinguishes

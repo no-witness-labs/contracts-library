@@ -4,19 +4,23 @@ import Formal.Universal.Properties.ContinuationRun
 namespace Formal.Universal.Properties.UP014
 
 open Workflow.Declarative (PropertyRun)
-open ContinuationRun (goal components)
+open ContinuationRun (goal sharedComponents)
 
 def run : PropertyRun := {
-  models := #[{ id := "TxM-021", limitations := #[
-    "This pairing covers the declared action families of the pinned spending programs.",
+  models := #[{ id := "TxM-022", limitations := #[
+    "Pinned spending programs retain all TxM-021 action profiles. Other admitted programs use one shared TxM-016 spending family.",
+    "Shared spending binds the program hash and varies the datum, redeemer and signers with one or two balanced outputs. It gives a program-level result without identifying named actions.",
     "Claim retains the symbolic script credential of TxM-007. Wider Claim and Rotate bind the script hash and permit two independently staked continuations.",
     "The redirect changes the address and removes the datum of every payment-matched output. Only the first matching output undergoes the inline datum change.",
     "The replacement always uses two credentials, an empty asset list and three integers, including on Rotate."] }]
   statement := goal ``statement
   applicability := some (goal ``applicability)
-  components := fun _ => components ``statement ``applicability
+  components := fun _ => sharedComponents ``statement ``applicability
   applicabilityFirst := fun _ => true
-  proofFor := fun _ _ => some ⟨"Formal.Universal.Properties.UP014.Verify", "verifyUP014"⟩
+  proofFor := fun _ job =>
+    if job.component == some "shared" then
+      some ⟨"Formal.Universal.Properties.UP014.SharedVerify", "verifySharedDatum"⟩
+    else some ⟨"Formal.Universal.Properties.UP014.Verify", "verifyUP014"⟩
   theoremPrefix := "continuationOtherDatum"
   fuel := 1000000
   scope := "Require explicit rejection after replacing only the first continuation's inline datum. " ++

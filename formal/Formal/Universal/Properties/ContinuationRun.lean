@@ -16,16 +16,12 @@ private def component (statement applicability : Lean.Name) (name arg : String)
   name, statement := goal statement, applicability := some (goal applicability)
   optionalBranch := true, contextArgument := some arg, appliesTo := eligible }
 
-def components (statement applicability : Lean.Name) : Array Component :=
-  profiles.map fun part =>
-    component statement applicability part.name ("." ++ part.name)
-      (fun target => (TxModels.TxM019.actions target).contains part.action)
-
-/-- TxM-022 uses the original action families on their exact pins. A program
-    without a pinned action gets just the shared spending pair. -/
+/-- A program receives all the profiles of its pinned actions or just
+    the shared spending profile. Both choices keep independent support. -/
 def sharedComponents (statement applicability : Lean.Name) : Array Component :=
-  let pinned := (components statement applicability).map fun part =>
-    { part with contextArgument := some ("(.pinned ." ++ part.name ++ ")") }
+  let pinned := profiles.map fun part =>
+    component statement applicability part.name ("(.pinned ." ++ part.name ++ ")")
+      (fun target => (TxModels.TxM019.actions target).contains part.action)
   pinned.push (component statement applicability "shared" ".shared"
     (fun target => (TxModels.TxM019.actions target).isEmpty))
 

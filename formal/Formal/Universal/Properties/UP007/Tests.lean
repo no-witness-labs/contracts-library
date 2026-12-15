@@ -183,7 +183,7 @@ private def checkHistorical : IO Unit := do
 def unit : IO Unit := do
   checkHistorical
   SharedExamples.run
-  Properties.Tests.ContinuationSelection.run (property UP007.run) "UP-007" "continuationStake" (some "verifySharedStake")
+  Properties.Tests.ContinuationSelection.run (property UP007.run) "UP-007" "continuationStake" "verifySharedStake"
   IO.println "UP-007 historical Claim and current continuation profile checks passed."
 
 end Formal.Universal.Properties.UP007.Tests

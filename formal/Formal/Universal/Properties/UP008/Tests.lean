@@ -226,7 +226,7 @@ def unit : IO Unit := do
   mutationShape
   checkHistorical
   SharedExamples.run
-  Properties.Tests.ContinuationSelection.run (property UP008.run) "UP-008" "junkToken" (some "verifySharedJunk")
+  Properties.Tests.ContinuationSelection.run (property UP008.run) "UP-008" "junkToken" "verifySharedJunk"
   IO.println "UP-008 historical Claim and current continuation profile checks passed."
 
 end Formal.Universal.Properties.UP008.Tests

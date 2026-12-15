@@ -14,11 +14,12 @@ checkpoints. Start with the guide for the component you are working on:
 | Retained blueprint translator | [Blueprint foundation](BLUEPRINT.md) |
 
 The [UP-007 stake check](../Properties/UP007/README.md),
-[UP-008 asset check](../Properties/UP008/README.md) and
-[UP-011 payment check](../Properties/UP011/README.md) use TxM-022.
+[UP-008 asset check](../Properties/UP008/README.md),
+[UP-011 payment check](../Properties/UP011/README.md) and
+[UP-014 datum check](../Properties/UP014/README.md) use TxM-022.
 They keep the pinned action profiles and check other unparameterized
-V3 spending programs through the shared profile. Each eligible profile has its own applicability
-check. The standalone
+V3 spending programs through the shared profile. Each eligible profile
+has its own applicability check. The standalone
 [UP-002](UP002.md), [UP-007](UP007.md) and [UP-008](UP008.md) guides
 retain the original statements, compiled programs, controls and results.
 

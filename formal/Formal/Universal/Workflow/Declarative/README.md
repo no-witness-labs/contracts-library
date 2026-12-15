@@ -63,7 +63,7 @@ Components without a support goal also get their own checks module.
 | A component's `skipReason` returns a reason | The component appears as SKIPPED without proof jobs. |
 | An optional branch has a valid implication and a falsified linked witness goal | The assessor records both observations and marks the branch NOT APPLICABLE. |
 
-For example, when all TxM-021 profiles prove inapplicable, the CLI counts
+For example, when all selected TxM-022 profiles prove inapplicable, the CLI counts
 the pairing under SKIPPED. Its [saved obligations](../Docs/USER-GUIDE.md#read-the-terminal-and-run-files)
 show both observations for each profile.
 
