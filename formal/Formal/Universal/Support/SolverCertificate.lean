@@ -10,6 +10,20 @@ def noRawUnit (program : Program) (fuel : Nat) : Prop :=
   ∀ d : PlutusCore.Data.Data, cekExecuteProgram program [.Const (.Data d)] fuel ≠ .Halt (.VCon .Unit)
 
 open Lean Elab Tactic Meta in
+/-- Some nested tactics report an error and return control to the caller.
+    Accept a reduction only if elaboration was clean and the sole remaining
+    goal is the requested truth value. A miss restores the original state. -/
+def tryReduction (attempt : Syntax) (expected : Name) : TacticM Bool := do
+  let before ← saveState
+  let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+    evalTactic attempt
+    if (← getThe Core.State).messages.hasErrors then throwError "invalid reduction"
+    let [goal] ← getUnsolvedGoals | throwError "unfinished reduction"
+    unless ← isDefEq (← goal.getType) (mkConst expected) do throwError "unexpected residual"
+  unless solved do before.restore
+  return solved
+
+open Lean Elab Tactic Meta in
 /-- Try an auxiliary proof that leaves exactly the expected residual. Its solver
     messages are kept distinct from the verdict for the original declaration.
     An unsuccessful attempt restores the goal and diagnostics. -/

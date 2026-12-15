@@ -1,5 +1,5 @@
 import Formal.Universal.Properties.SpendingSearch
-import Blaster
+import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.Properties.UP004.Definition
 import Formal.Universal.Support.Execution
 import Formal.Universal.TxModels.Definitions.TxM023
@@ -112,7 +112,6 @@ private theorem noRejection (program : Program) (fuel : Nat) (valid : ScriptCont
 open Lean Elab Tactic
 
 private def tryUniformUnit : TacticM Bool := do
-  let before ← saveState
   let ns ← getCurrNamespace
   let program := mkIdent (ns ++ `program)
   let hash := mkIdent (ns ++ `targetScriptHash)
@@ -121,12 +120,7 @@ private def tryUniformUnit : TacticM Bool := do
       refine (iff_false_intro (noRejection $program Support.ledgerFuel
         CardanoLedgerApi.V3.validScriptContext $hash (by
           rintro h ⟨base, _ | n⟩ <;> rfl))).2 ?_)
-  let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-    evalTactic attempt
-    let [g] ← getUnsolvedGoals | throwError "unfinished uniform unit proof"
-    unless ← Meta.isDefEq (← g.getType) (mkConst ``False) do throwError "unexpected unit proof result"
-  unless solved do before.restore
-  return solved
+  Support.tryReduction attempt ``False
 
 private def tryPair (pair : Term) (same : Bool) : TacticM Bool := do
   let relation := mkIdent (if same then ``sameSpend else ``differentAction)

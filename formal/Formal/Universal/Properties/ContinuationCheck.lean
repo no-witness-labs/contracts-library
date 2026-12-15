@@ -1,4 +1,4 @@
-import Blaster
+import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.TxModels.ContinuationGuards
 import Formal.Universal.TxModels.Definitions.TxM022
 
@@ -70,14 +70,7 @@ open Lean Elab Tactic Meta
 /-- Accept a reduction only when the proof discharges the original proposition
     up to one constant truth value. Otherwise resume the unmodified goal. -/
 def checked (proof : Syntax) (truth : Bool) : TacticM Bool := do
-  let before ← saveState
-  let ok ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-    evalTactic proof
-    let [g] ← getUnsolvedGoals | throwError "unfinished continuation proof"
-    unless ← isDefEq (← g.getType) (mkConst (if truth then ``True else ``False)) do
-      throwError "unexpected continuation proof result"
-  unless ok do before.restore
-  return ok
+  Support.tryReduction proof (if truth then ``True else ``False)
 
 /-- Select a proof attempt by the model's domain. The checked proof itself
     must match the generated program, bound, context and full proposition. -/
