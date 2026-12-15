@@ -1,4 +1,5 @@
 import Formal.Universal.Properties.ContinuationCheck
+import Formal.Universal.Properties.SpendingSearch
 import Formal.Universal.Properties.SignerLoop
 import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.TxModels.SharedOutputs
@@ -17,9 +18,27 @@ def suggestion : TxM016.Leaves := {
   ownAda := 5200000, fee := 200000
   outputs := .one (.continuation (.Constr 0 [])), signers := [] }
 
+open PlutusCore.UPLC.Term (Program)
+open PlutusCore.ByteString (ByteString)
+open CardanoLedgerApi.V3 (validScriptContext)
+open CardanoLedgerApi.IsData.Class (toTerm)
+open PlutusCore.UPLC.CekMachine (cekExecuteProgram)
+open Support.Continuations
+open ContinuationCheck (isUnit errors)
+
+/-- Candidate selection is a heuristic. The actual theorem independently
+    checks every guard, including the validity of the specific edit. -/
+private def recordCandidate (program : Program) (hash : ByteString) (tags : List Nat) : TxModels.TxM016.Leaves :=
+  ((SpendingSearch.records tags).find? fun p =>
+    let c := TxModels.TxM016.spend hash p
+    (firstContinuation? c).isSome && validScriptContext c &&
+    isUnit (cekExecuteProgram program [toTerm c] Support.ledgerFuel) &&
+    errors program Support.ledgerFuel (redirectContinuations c)).getD
+    suggestion
+
 /-- The actual proof must match the generated program and entire statement.
     A concrete check may only establish applicability or refute the claim. -/
-private def reduce (vacuous excluded refuted witnessed : Name)
+private def reduce (vacuous excluded refuted witnessed : Name) (hints : List Nat)
     (onReachable : TacticM Bool) : TacticM Bool := do
   let goal ← getMainTarget
   let main := goal.isForall
@@ -30,23 +49,30 @@ private def reduce (vacuous excluded refuted witnessed : Name)
   let program := mkIdent (ns ++ `program)
   let hash := mkIdent (ns ++ `targetScriptHash)
   let lemma := mkIdent (if main then refuted else witnessed)
-  let proof ← `(term| $lemma $program _ _ _ suggestion (by native_decide))
-  let attempt ← if main then `(tactic| refine (iff_false_intro $proof).2 ?_)
-    else `(tactic| refine (iff_true_intro $proof).2 ?_)
-  if ← checked attempt (!main) then
-    logInfo "Shared continuation checked a single script return"
-    return true
-  if main then
-    -- An established guard rules out output independence. This probe only
-    -- selects a proof attempt. The linked witness job remains separate.
-    let witness := mkIdent witnessed
-    let before ← saveState
-    let reached ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-      evalTactic (← `(tactic| have := $witness $program Support.ledgerFuel
-        CardanoLedgerApi.V3.validScriptContext (TxM016.spend $hash) suggestion (by native_decide)))
-      unless (← getUnsolvedGoals).length == 1 do throwError "unfinished applicability probe"
-    before.restore
-    if reached then return ← onReachable
+  let mut probes := [((← `(term| suggestion)), "a single script return")]
+  if !(SpendingSearch.records hints).isEmpty then
+    let tags := quote hints
+    probes := probes ++ [((← `(term| recordCandidate $program $hash $tags)), "a declared record")]
+  let mut hasWitness := false
+  for (candidate, label) in probes do
+    let proof ← `(term| $lemma $program _ _ _ $candidate (by native_decide))
+    let attempt ← if main then `(tactic| refine (iff_false_intro $proof).2 ?_)
+      else `(tactic| refine (iff_true_intro $proof).2 ?_)
+    if ← checked attempt (!main) then
+      logInfo m!"Shared continuation checked {label}"
+      return true
+    if main && !hasWitness then
+      -- A checked guard rules out output independence. Keep the witness
+      -- job separate. This probe never proves the implication.
+      let witness := mkIdent witnessed
+      let before ← saveState
+      let reached ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+        evalTactic (← `(tactic| have := $witness $program Support.ledgerFuel
+          CardanoLedgerApi.V3.validScriptContext (TxM016.spend $hash) $candidate (by native_decide)))
+        unless (← getUnsolvedGoals).length == 1 do throwError "unfinished applicability probe"
+      before.restore
+      hasWitness := reached
+  if hasWitness then return ← onReachable
   let close := mkIdent (if main then vacuous else excluded)
   -- Try the equal-cost loop proof before asking the solver to unfold
   -- arbitrarily long signer lists. This never changes the CEK allowance.
@@ -75,8 +101,8 @@ private def reduce (vacuous excluded refuted witnessed : Name)
   return false
 
 def verify (vacuous excluded refuted witnessed : Name)
-    (onReachable : TacticM Bool := pure false) : TacticM Unit := do
-  unless ← reduce vacuous excluded refuted witnessed onReachable do
+    (onReachable : TacticM Bool := pure false) (hints : List Nat := []) : TacticM Unit := do
+  unless ← reduce vacuous excluded refuted witnessed hints onReachable do
     ContinuationCheck.unfoldProfile
     logInfo "Shared continuation checking the original full goal"
   evalTactic (← `(tactic| blaster))

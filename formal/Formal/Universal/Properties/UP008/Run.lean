@@ -17,6 +17,7 @@ def run : PropertyRun := {
   applicability := some (goal ``applicability)
   components := fun _ => sharedComponents ``statement ``applicability
   applicabilityFirst := fun _ => true
+  witnessTags := ContinuationRun.witnessTags
   proofFor := fun _ job =>
     if job.component == some "shared" then
       some ⟨"Formal.Universal.Properties.UP008.SharedVerify", "verifySharedJunk"⟩

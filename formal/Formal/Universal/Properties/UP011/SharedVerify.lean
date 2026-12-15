@@ -22,7 +22,7 @@ private def firstReturn : TacticM Bool := do
     return true
   return false
 
-elab "verifySharedPayment" : tactic =>
-  SharedContinuation.verify ``vacuous ``excluded ``refutedShared ``witnessed firstReturn
+elab "verifySharedPayment" tags:num* : tactic =>
+  SharedContinuation.verify ``vacuous ``excluded ``refutedShared ``witnessed firstReturn (tags.toList.map (·.getNat))
 
 end Formal.Universal.Properties.UP011

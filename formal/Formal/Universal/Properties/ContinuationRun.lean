@@ -1,10 +1,18 @@
 import Formal.Universal.TxModels.ContinuationProfiles
 import Formal.Universal.Workflow.Declarative.Types
+import Formal.Universal.Workflow.Preparation.Compatibility
 
 namespace Formal.Universal.Properties.ContinuationRun
 
 open Workflow.Declarative (Component Goal)
 open TxModels.TxM021 (profiles)
+
+/-- Only shared spending jobs use the record search. The pinned tactics
+    retain their original declarations and arguments. -/
+def witnessTags (target : Workflow.TargetDescription) : Array Nat :=
+  if (TxModels.TxM019.actions target).isEmpty then
+    Workflow.Preparation.Compatibility.SimpleRecord.hints target
+  else #[]
 
 def goal (name : Lean.Name) : Goal :=
   ⟨name, #["validScriptContext", "(accepts {fuel})", "(rejects {fuel})"]⟩

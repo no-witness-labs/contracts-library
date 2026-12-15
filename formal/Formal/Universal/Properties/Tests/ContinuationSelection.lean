@@ -1,4 +1,5 @@
 import Formal.Universal.TxModels.Definitions.TxM022
+import Formal.Universal.Workflow.Preparation.Compatibility
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
 import Formal.Universal.Workflow.Tests.Support
@@ -48,11 +49,13 @@ private def checkProfiles (configured : Generator.ConfiguredCheck) (id : CheckId
        main.statement == s!"{statement} {args}" && support.statement == s!"{applicability} {args}")
     let (proofModule, tactic) := if profile == "shared" then
       ("SharedVerify", sharedTactic) else ("Verify", s!"verify{code}")
+    let inputs := if profile == "shared" then Preparation.Compatibility.SimpleRecord.hints target else #[]
+    let arguments := inputs.foldl (fun text tag => text ++ " " ++ toString tag) ""
     for (job, defn) in [(main, statement), (support, applicability)] do
       check s!"{job.name} verifies the selected proposition"
         (plan.modules.any fun m => m.name == job.moduleName &&
           contains m.source s!"import {family}.{proofModule}\n" &&
-          contains m.source s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {defn}\n  {tactic}\n")
+          contains m.source s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {defn}\n  {tactic}{arguments}\n")
 
 /-- Every continuation check keeps one binding and two exclusive routes. -/
 def run (property : Property) (propertyId theoremPrefix : String)
