@@ -65,14 +65,23 @@ def write (run : RunRecord) : IO Unit := do
       let directory := checkDirectory validator.name check.id
       let checkFiles := retained.filter (under directory)
       let generated := checkFiles.filter (fun path => path.toString.endsWith ".lean")
+      let title := (check.modelTitle?.map (fun t => " / " ++ markdown t)).getD ""
       lines := lines ++ #[
-        s!"### {markdown check.id.propertyId} v{check.id.definitionVersion} / {markdown check.id.modelId}", ""]
+        s!"### {markdown check.id.propertyId} v{check.id.definitionVersion} / {markdown check.id.modelId}{title}", ""]
       if !generated.isEmpty then
         lines := lines ++ #["Generated Lean:", ""] ++ fileLines generated ++ #[""]
       else
         lines := lines ++ #["No generated Lean is retained for this attempt.", ""]
       if let some result := check.result then
-        lines := lines ++ #[s!"Recorded verdict: **{result.status.label}**.", ""]
+        let label := if !result.skippedComponents.isEmpty && check.notRunReason.isSome then
+          check.displayStatus else result.status.label
+        lines := lines ++ #[s!"Recorded verdict: **{label}**.", ""]
+        let components := check.componentVerdicts
+        if !components.isEmpty then
+          lines := lines ++ #["| Component | Verdict |", "| --- | --- |"]
+          for (name, verdict) in components do
+            lines := lines.push s!"| {markdown name} | {verdict} |"
+          lines := lines.push ""
         for reason in result.reasons do
           lines := lines.push ("- " ++ markdown reason)
         if !result.reasons.isEmpty then lines := lines.push ""

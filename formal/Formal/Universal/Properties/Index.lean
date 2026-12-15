@@ -8,7 +8,7 @@ import Formal.Universal.Properties.UP011.Definition
 import Formal.Universal.Properties.UP012.Definition
 import Formal.Universal.Properties.UP013.Definition
 import Formal.Universal.Properties.UP014.Definition
-import Formal.Universal.Properties.UP015.Definition
+import Formal.Universal.Properties.UP015.OrderPolicy
 
 namespace Formal.Universal.Properties.Index
 
@@ -68,8 +68,8 @@ def up014 : Entry := {
 
 def up015 : Entry := {
   id := "UP-015"
-  definitionVersion := 1
-  primary := ``Formal.Universal.Properties.UP015.statement
+  definitionVersion := 2
+  primary := ``Formal.Universal.Properties.UP015.OrderPolicy.statement
   metadataPath := "Formal/Universal/Properties/UP015/metadata.json" }
 
 def entries : Array Entry := #[up000, up001, up004, up007, up008, up011, up012, up013, up014, up015]

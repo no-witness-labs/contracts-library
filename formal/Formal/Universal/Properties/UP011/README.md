@@ -6,7 +6,7 @@ retain their original revisions, models, and bounds. Run commands from `formal/`
 unless a section says otherwise.
 
 UP-011 checks rejection after changing the first continuation output's payment
-credential in the fixed linear-vesting Claim model. The change preserves that
+credential on the selected action. The change preserves that
 output's staking credential, value, and datum. Continuations match the spent
 input's payment credential alone. This guarded claim does not
 establish the full address rule or protection for arbitrary output positions.
@@ -45,67 +45,33 @@ witness transfers in the reverse direction. TxM-008, TxM-010 and TxM-011 pay onl
 to keys; redirecting their continuations leaves the context unchanged, ruling out
 the applicability guard at every CEK bound. [Shared domain lemmas](../Tests/ContinuationFamilies.lean)
 
-## Run the reference check
+## Action profiles
 
-With the [workflow prerequisites](../../Workflow/Docs/USER-GUIDE.md#prepare-once)
-available, run from `formal/`:
+From a [validator example](../../Workflow/Tests/Projects/README.md), run
+`plutus-upv run --check UP-011`. [Run.lean](Run.lean) uses the shared
+[TxM-021 profiles](../UP007/README.md#action-families-and-interpretation).
+The historical Claim keeps its symbolic script credential on both vesting
+programs. Wider Claim and Rotate use the target hash and allow two independent
+continuations. Each eligible profile has separate applicability and property
+observations under one 300-second pairing deadline.
 
-```sh
-./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-011 --timeout-ms 300000
-```
+The payment credential changes only on the first matching output. Redirecting
+all matches can cause rejection while a second matching output still satisfies
+the program after the first changes. A supported failure on this wider model
+can coexist with a supported PASS on the one-continuation Claim family.
 
-[Run.lean](Run.lean) registers only TxM-007 Claim. Its single combination emits
-two linked obligations:
+The [profile proofs](Tests/ContinuationFamilies.lean) retain complete contexts,
+redirects and changes for every earlier input. [Matched examples](Tests/Examples.lean)
+check one and two continuations on the same program. The [verifier](Verify.lean)
+uses concrete inputs only to establish applicability or refute a universal.
+It keeps the original full goal when a suggested proof fails. The native checks
+trust Lean's compiler and Blaster retains the `blasterProven` SMT assumption.
+Bounded execution on model-valid transactions leaves ledger reachability open.
 
-| Role | Obligation | Expected reference observation |
-| --- | --- | --- |
-| Primary | `continuationElsewhere_claim` | Valid |
-| Applicability | `continuationElsewhere_claim_applies` | Valid |
-
-These observations qualify one PASS combination, not two checks. A primary
-observation cannot establish PASS without trustworthy linked applicability.
-Missing, falsified, timed-out, or untrusted applicability leaves the property
-unresolved. The command and expectations are not a record of a fresh run; consult
-the [validation record](VALIDATION.md) and retained execution evidence.
-
-Open the terminal's `Review` path. The
-`validators/linear_vesting.linear_vesting/UP-011-v1-TxM-007/` directory retains
-generated `Types.lean`, `Tx.lean`, and `Checks.lean`, plus result and execution
-records. The shared source snapshot captures imported property and model modules.
-A zero app exit records completed orchestration and retention, separately from
-the proof outcome.
-
-## Scope and admission
-
-The run declaration admits only the original compiled artifact in
-`Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json`. It skips the second vesting artifact
-recognized by native TxM-007 admission. Unknown artifacts remain unsupported.
-These paths produce no proof obligations and establish no passing property.
-Default selection and the existing all-enabled example switch file include UP-011.
-
-TxM-007 has two inputs and two outputs: a script continuation with an inline datum
-first, then a payout. It uses one signer, one vested asset under fixed `policyA`,
-key credentials for the beneficiary and locker, and addresses without staking
-credentials. The model does not constrain its symbolic script credential to the
-supplied program's hash. It excludes reference inputs, minting, and withdrawals. The mutation
-preserves staking, value, and datum even though this model constructs addresses
-without staking credentials.
-
-Cancel is not a runnable UP-011 combination. TxM-008 has no continuation, so
-redirection leaves its context unchanged. An accepted baseline cannot also meet
-the redirect-rejection premise. The earlier generator emitted the same guarded
-check for both action models; emission did not establish applicability. The
-[standalone guide](../../Standalone/LinearVesting/UP011.md) retains the Cancel
-property's vacuous Valid result and expected false applicability diagnostic.
-Neither supplies Cancel mutation coverage.
-
-Results retain the fixed model, artifact, 1,000,000-step allowance, and Blaster
-SMT trust boundary. They do not establish full-address protection, arbitrary
-transaction coverage, ledger reachability, source correspondence, or funds safety.
-The CEK bound is separate from ledger execution budgets and the CLI wall-clock
-timeout. A timeout or compiler/solver error leaves the affected claim unresolved.
-Broader address protection remains open in
-[issue #32](https://github.com/no-witness-labs/contracts-library/issues/32).
+A proved unreachable joint guard makes the profile **NOT APPLICABLE**. If
+all profiles are inapplicable, the CLI counts the pairing under SKIPPED and
+retains the obligations. Unsupported programs have no generated obligations.
+Missing proof evidence or a timeout leaves a check unresolved.
 
 ## Tests and provenance
 
@@ -118,8 +84,8 @@ lake exe workflow_up011_tests --unit
 lake exe workflow_up011_tests --negative-control
 ```
 
-[Tests.lean](Tests.lean) checks the Claim-only binding, original-artifact
-restriction, and equivalence to the preserved standalone formulas. The
+[Tests.lean](Tests.lean) checks the shared pairing and the historical
+reference-only Claim binding against the preserved standalone formulas. The
 [workflow scenario](../../Workflow/Tests/UP011/README.md) exercises the
 native app API, retained output, skip paths, and linked applicability assessment.
 The public CLI command above is a separate end-to-end check. Both suites are

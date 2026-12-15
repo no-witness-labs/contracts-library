@@ -2,66 +2,59 @@
   "schema_version": 2,
   "identity": {
     "id": "UP-015",
-    "definition_version": 1,
-    "title": "Experimental Claim output-reversal acceptance",
+    "definition_version": 2,
+    "title": "Bounded output-order policy compliance",
     "category": "universal"
   },
   "explanation": {
-    "summary": "Check bounded acceptance after swapping the two outputs in the fixed vesting Claim integration scenario.",
-    "claim": "For each modeled Claim transaction, if the original context satisfies validScriptContext and is accepted within 1,000,000 CEK steps, and reversing its outputs preserves that validity predicate, the changed context is accepted within the same bound. A separate applicability obligation requires a valid accepted original with a valid reversal whose output list actually differs.",
-    "purpose": "Exercise output reversal and its nontrivial applicability qualification in the pinned vesting integration example."
+    "summary": "Check the compiled validator against the output-order rule supplied by the selected action model.",
+    "claim": "Every model-valid accepted original must obey the declared order policy. If reversing its outputs gives a model-valid transaction, the validator must accept a permitted order and explicitly reject a forbidden one within 1,000,000 CEK steps.",
+    "purpose": "Report baseline compliance and each reachable reversal branch separately."
   },
   "scope": {
     "relevance_conditions": [
-      "Relevant to output-order independence in the pinned linear-vesting Claim transaction shape.",
-      "The current workflow binding is an experimental integration test."
+      "The selected action model supplies an output-order rule independently of validator execution."
     ],
     "preconditions": [
-      "The original modeled context satisfies validScriptContext and is accepted within the 1,000,000-step allowance.",
-      "The context with its outputs reversed still satisfies validScriptContext.",
-      "The separate applicability witness must have an output list that differs after reversal."
+      "Baseline applicability requires a model-valid accepted original.",
+      "A reorder branch requires a policy-compliant accepted original with a valid nonidentity reversal that enters that branch."
     ],
     "limitations": [
-      "The current adapter shares UP-012's two exact unparameterized Plutus V3 linear-vesting artifacts: the original PR #55 fixture and the reviewed vault-demo build using Aiken 1.1.21 with stdlib 3.0.0. Unknown compiled artifacts remain unsupported; this is not a generic validator adapter.",
-      "TxM-007 has two outputs, one signer, and one vested asset. Reversal swaps those two outputs; wider permutations and arbitrary transaction shapes are outside this check.",
-      "The 1,000,000 CEK-step allowance is not a ledger CPU or memory budget.",
-      "Applicability strengthens the original PR #62 support goal by requiring the output list to change. The primary acceptance proposition is unchanged.",
-      "The binding excludes the singleton Cancel reversal and the duplicate two-output rotation scenario.",
-      "These modeled obligations do not establish deployed-ledger reachability, behavior of index-sensitive validators, or general audit readiness."
+      "TxM-019 selects actions by the pinned compiled program. Each action has its own order policy, baseline and reversal witnesses.",
+      "Vault Spend, vesting Cancel, quorum Update and Ratify vary arbitrary output lists with fixed spending inputs, authorisations and timing.",
+      "Vesting Claim retains the two outputs, one signer, one vested asset and symbolic script credential. Both pinned vesting programs admit both actions.",
+      "Indexed requires the primary recipient first. Unordered permits both orders of the two key payments. Rotate permits either order of its proposed successor and key payout with committee, rotation and signatures fixed.",
+      "Each check uses output reversal with a fixed redeemer and a 1,000,000-step CEK bound. Arbitrary permutations, other transaction families and ledger reachability need separate evidence."
     ]
   },
   "formalization": {
-    "primary": "Formal.Universal.Properties.UP015.statement",
+    "primary": "Formal.Universal.Properties.UP015.OrderPolicy.statement",
     "theorems": []
   },
   "references": [
     {
-      "label": "Shared primary property definition and nontrivial applicability predicate",
+      "label": "Order policy, component equivalence and branch applicability",
+      "target": "formal/Formal/Universal/Properties/UP015/OrderPolicy.lean"
+    },
+    {
+      "label": "Action-indexed spending model",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM019.lean"
+    },
+    {
+      "label": "Receipt model ordering rules",
+      "target": "formal/Formal/Universal/TxModels/ReceiptOrderPolicy.lean"
+    },
+    {
+      "label": "Quorum Rotate context and ordering rule",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM014.lean"
+    },
+    {
+      "label": "Vault Spend context and ordering rule",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM015.lean"
+    },
+    {
+      "label": "Earlier version 1 unconditional reversal-preservation formula",
       "target": "formal/Formal/Universal/Properties/UP015/Definition.lean"
-    },
-    {
-      "label": "Legacy Claim property and applicability comparison generator",
-      "target": "formal/Formal/Universal/Workflow/Tests/Legacy/Candidates/UP015.lean"
-    },
-    {
-      "label": "Fixed vesting Claim transaction model",
-      "target": "formal/Formal/Universal/TxModels/Definitions/TxM007.lean"
-    },
-    {
-      "label": "Pinned shared vesting artifact guard and support preparation",
-      "target": "formal/Formal/Universal/Workflow/Tests/Profiles/LinearVesting.lean"
-    },
-    {
-      "label": "Experimental Claim output-reversal workflow profile",
-      "target": "formal/Formal/Universal/Workflow/Tests/UP015/Profile.lean"
-    },
-    {
-      "label": "Original bounded output-order candidate",
-      "target": "https://github.com/no-witness-labs/contracts-library/blob/7c5dce717ca1d2b1d975c1c1b044bc48c07e0687/formal/Formal/Universal/Standalone/LinearVesting/OutputOrder.lean"
-    },
-    {
-      "label": "Original output-order pull request",
-      "target": "https://github.com/no-witness-labs/contracts-library/pull/62"
     }
   ]
 }

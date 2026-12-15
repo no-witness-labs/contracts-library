@@ -1,41 +1,26 @@
 import Formal.Universal.Properties.UP011.Definition
-import Formal.Universal.Workflow.Declarative.Types
-import Formal.Universal.TxModels.Artifacts.LinearVesting
+import Formal.Universal.Properties.ContinuationRun
 
 namespace Formal.Universal.Properties.UP011
 
-open Formal.Universal.Workflow Formal.Universal.Workflow.Declarative
+open Workflow.Declarative (PropertyRun)
+open ContinuationRun (goal components)
 
-private def skipOutsideReferenceArtifact (target : TargetDescription) (_model : Model) :
-    Except Generator.Error (Option String) := do
-  if target.compiledCode == Formal.Universal.TxModels.Artifacts.LinearVesting.referenceCompiledCode then
-    return none
-  return some "UP-011 requires the reference linear-vesting compiled artifact; the selected program is outside this property's pinned scope."
-
-/-- Claim supplies a rejection obligation and a separate witness to all five applicability guards. -/
 def run : PropertyRun := {
-  models := #[
-    { id := "TxM-007", limitations := #[
-      "Covers Claim for the reference linear-vesting compiled artifact only. The second artifact admitted by the shared model is skipped for UP-011. Cancel has no native binding; its standalone applicability observation remains inapplicable.",
-      "Claim has two inputs, two outputs, one signer, and one vested asset under fixed policyA. Its first output continues the script with an inline datum; the second pays the signer. Symbolic fields vary within that shape; arbitrary transactions are not covered.",
-      "The mutation changes only the first continuation's payment credential, preserving its staking credential, datum, value, and other fields. Continuations match the spent input's payment credential only; this does not establish the full address rule or arbitrary output-order coverage.",
-      "The redirect guard changes every matching output's entire address to the fixed attacker key address and removes its datum. Rejection after this combined address-and-datum change does not independently prove address reliance. Applicability witnesses all five original guards, including redirect rejection and the explicit credential inequality guard.",
-      "The script credential p.script remains symbolic and is not constrained to the supplied program's hash. Model validity does not establish full ledger reachability. Acceptance and explicit rejection use 1,000,000 CEK steps; fuel exhaustion does not establish rejection."] }]
-  statement := {
-    definition := ``statement
-    arguments := #["validScriptContext", "(accepts {fuel})", "(rejects {fuel})"] }
-  applicability := some {
-    definition := ``applicability
-    arguments := #["validScriptContext", "(accepts {fuel})", "(rejects {fuel})"] }
+  models := #[{ id := "TxM-021", limitations := #[
+    "This pairing covers the declared action families of the pinned spending programs.",
+    "Claim retains the symbolic script credential of TxM-007. Wider Claim and Rotate bind the script hash and permit two independently staked continuations.",
+    "The redirect changes the address and removes the datum of every payment-matched output. Only the first matching output undergoes the payment credential change.",
+    "The payment change leaves the staking credential and datum intact. Another payment match can remain."] }]
+  statement := goal ``statement
+  applicability := some (goal ``applicability)
+  components := fun _ => components ``statement ``applicability
+  applicabilityFirst := fun _ => true
+  proofFor := fun _ _ => some ⟨"Formal.Universal.Properties.UP011.Verify", "verifyUP011"⟩
   theoremPrefix := "continuationElsewhere"
   fuel := 1000000
-  skipReason := skipOutsideReferenceArtifact
-  scope := "For Claim, replace only the first continuation's payment credential with a different credential. " ++
-    "Require a model-valid accepted baseline, explicit rejection after redirecting its continuations and removing their datums, " ++
-    "the original first-continuation credential inequality guard, and a model-valid changed context. " ++
-    "Under these five guards, require explicit rejection within 1,000,000 CEK steps; check applicability separately. " ++
-    "The redirect guard combines address and datum changes and does not independently establish address reliance. " ++
-    "This covers the reference linear-vesting Claim artifact and fixed model only, not the full address rule, arbitrary transactions, or full ledger reachability. " ++
-    "Fuel exhaustion does not establish rejection, and the CEK bound is not a ledger CPU or memory budget." }
+  scope := "Require explicit rejection after replacing only the first continuation's payment credential. " ++
+    "Check baseline validity and acceptance, redirect rejection, the original Option.any difference guard and changed validity together. " ++
+    "Fuel exhaustion does not establish rejection within 1,000,000 CEK steps." }
 
 end Formal.Universal.Properties.UP011

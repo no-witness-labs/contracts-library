@@ -49,7 +49,7 @@ def CheckContext.validatePlan (context : CheckContext) (target : TargetDescripti
         | throw s!"missing or ambiguous applicability obligation for {job.name}"
       unless job.role == .property && candidate.role == .applicability &&
           candidate.expected == .valid && candidate.applicability.isNone &&
-          candidate.binding == job.binding do
+          candidate.binding == job.binding && candidate.component == job.component do
         throw s!"invalid applicability obligation for {job.name}"
     if job.role == .applicability then
       unless job.expected == .valid && job.applicability.isNone do

@@ -67,6 +67,24 @@ def CheckRun.displayStatus (check : CheckRun) : String :=
         if check.notRunReason.isSome then "SKIPPED"
         else if check.timedOut then "TIMEOUT" else "ERROR"
 
+/-- Model title from the binding retained with this check's assessment. -/
+def CheckRun.modelTitle? (check : CheckRun) : Option String := do
+  let result ← check.result
+  let title ← (result.check.binding.txModel.toJson.getObjValAs? String "title").toOption
+  if title.trim.isEmpty then none else some title
+
+/-- The assessor has already qualified each property component with its own support. -/
+def CheckRun.componentVerdicts (check : CheckRun) : Array (String × String) := Id.run do
+  let some result := check.result | return #[]
+  let executed := result.obligations.filterMap fun row => do
+    guard (row.job.role == .property)
+    let name ← row.job.component
+    let label := if row.status == .inconclusive && !row.inapplicable then
+      if row.timedOut then "TIMEOUT" else "UNRESOLVED"
+      else row.label
+    return (name, label)
+  return executed ++ result.skippedComponents.map (fun name => (name, "SKIPPED"))
+
 def CheckRun.toJson (check : CheckRun) : Json := Json.mkObj [
   ("property", Json.mkObj [("id", .str check.id.propertyId),
     ("definition_version", Lean.toJson check.id.definitionVersion)]),
@@ -125,6 +143,28 @@ private def padRight (text : String) (width : Nat) : String :=
 private def padLeft (text : String) (width : Nat) : String :=
   String.mk (List.replicate (width - text.length) ' ') ++ text
 
+private def modelDetails (validator : ValidatorRun) : Array String × Array String := Id.run do
+  if validator.preparationError.isSome then return (#[], #[])
+  let executed := validator.checks.filter (fun c => c.result.any (fun r =>
+    !r.obligations.isEmpty || !r.skippedComponents.isEmpty))
+  let key := fun (c : CheckRun) => (c.id.propertyId, c.id.definitionVersion)
+  let mut mixed := #[]
+  let mut components := #[]
+  for property in (executed.map key).toList.eraseDups do
+    let group := executed.filter (fun c => key c == property)
+    let hasComponents := group.any (fun c => !c.componentVerdicts.isEmpty)
+    let hasMixed := group.any (fun c => c.displayStatus == "PASS") &&
+      group.any (fun c => c.displayStatus == "FAIL")
+    unless hasComponents || hasMixed do continue
+    let mut lines := #[s!"{terminalText validator.name} / {terminalText property.1} v{property.2}"]
+    for check in group do
+      let title := (check.modelTitle?.map (fun t => "  " ++ terminalText t)).getD ""
+      lines := lines.push s!"  {terminalText check.id.modelId}{title}  {check.displayStatus}"
+      for (name, verdict) in check.componentVerdicts do
+        lines := lines.push s!"    {terminalText name}  {verdict}"
+    if hasComponents then components := components ++ lines else mixed := mixed ++ lines
+  return (mixed, components)
+
 def RunRecord.text (run : RunRecord) : String := Id.run do
   let labels := run.validators.map fun validator =>
     let label := terminalText validator.name
@@ -148,8 +188,13 @@ def RunRecord.text (run : RunRecord) : String := Id.run do
     "  FAIL: did not meet the check expectations; inspect the recorded result.",
     "  SKIPPED: not applicable or unsupported for this validator/model combination.",
     "  ERROR: no reliable result for another reason; see the recorded details.",
-    "  TIMEOUT: verification exceeded its execution time limit.",
-    "", s!"Recorded checks: {recorded}/{total}", s!"Elapsed: {run.elapsedMs} ms"]
+    "  TIMEOUT: verification exceeded its execution time limit."]
+  let details := run.validators.map modelDetails
+  let mixed := details.flatMap Prod.fst
+  let components := details.flatMap Prod.snd
+  if !mixed.isEmpty then lines := lines ++ #["", "Mixed verdicts by model"] ++ mixed
+  if !components.isEmpty then lines := lines ++ #["", "Verdicts by component"] ++ components
+  lines := lines ++ #["", s!"Recorded checks: {recorded}/{total}", s!"Elapsed: {run.elapsedMs} ms"]
   if total == 0 && run.errors.isEmpty then
     lines := lines.push "No checks selected; verification was not run."
   for validator in run.validators do

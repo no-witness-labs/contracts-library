@@ -52,6 +52,12 @@ structure CheckJob where
   /-- Model selected by registered construction code, independently of descriptions. -/
   txModelId : Option String := none
   binding : Option CheckBinding := none
+  /-- A named part of a multi-part claim, shared with its applicability job. -/
+  component : Option String := none
+  /-- A proved empty guard can make this property branch inapplicable. -/
+  optionalBranch : Bool := false
+  /-- Optional branches with no group retain the original single-group semantics. -/
+  branchGroup : Option String := none
 
 inductive GenerationStatus where
   | ready | noObligations
@@ -65,10 +71,38 @@ structure GenerationPlan where
   status : GenerationStatus := .ready
   propertyDefinition : Option PropertyDefinition := none
   bindingsRequired : Bool := false
+  /-- Named components excluded for this target before execution. -/
+  skippedComponents : Array String := #[]
 
 /-- Validate retained identities without using descriptions to choose executable code. -/
 def GenerationPlan.validateBindings (plan : GenerationPlan) : Except String Unit := do
+  for component in plan.skippedComponents do
+    if component.trim.isEmpty || (plan.skippedComponents.filter (· == component)).size != 1 ||
+        plan.jobs.any (·.component == some component) then
+      throw s!"invalid skipped component: {component}"
   for job in plan.jobs do
+    if let some group := job.branchGroup then
+      if !job.optionalBranch || group.trim.isEmpty then
+        throw s!"invalid optional branch group for {job.name}"
+    if job.optionalBranch && (job.role != .property || job.component.isNone ||
+        job.applicability.isNone || job.expected != .valid) then
+      throw s!"invalid optional branch metadata for {job.name}"
+    if let some component := job.component then
+      let siblings := plan.jobs.filter fun other =>
+        other.propertyId == job.propertyId && other.txModelId == job.txModelId &&
+        other.binding == job.binding && other.component == some component
+      let properties := siblings.filter (·.role == .property)
+      let supports := siblings.filter (·.role == .applicability)
+      let [main] := properties.toList
+        | throw s!"component {component} requires one property obligation"
+      unless !component.trim.isEmpty do throw s!"empty component for {job.name}"
+      match main.applicability, supports.toList with
+      | none, [] => pure ()
+      | some link, [support] =>
+        unless link == { moduleName := support.moduleName, name := support.name } &&
+            support.expected == .valid && support.applicability.isNone do
+          throw s!"invalid component or applicability link for {job.name}"
+      | _, _ => throw s!"invalid component or applicability link for {job.name}"
     match job.binding with
     | none =>
       if plan.bindingsRequired then throw s!"missing model binding for {job.name}"

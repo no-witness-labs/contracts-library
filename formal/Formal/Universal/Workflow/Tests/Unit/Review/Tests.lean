@@ -25,7 +25,7 @@ private def assessment (model := "TxM-one") : IO Assessor.CheckResult := do
   let propertyDefinition ← IO.ofExcept (PropertyDefinition.parse (Json.mkObj [
     ("identity", Json.mkObj [("id", .str "UP-fixture"), ("definition_version", toJson (1 : Nat))])]))
   let txModel ← IO.ofExcept (TransactionModel.parse (Json.mkObj [
-    ("id", .str model), ("plutus_version", .str "v3")]))
+    ("id", .str model), ("title", .str "A [model]"), ("plutus_version", .str "v3")]))
   let combinedCheck ← IO.ofExcept (CombinedCheck.parse (Json.mkObj [
     ("property", Json.mkObj [("id", .str "UP-fixture"), ("definition_version", toJson (1 : Nat))]),
     ("tx_model", .str model)]))
@@ -62,6 +62,55 @@ private def linksResolve (directory : System.FilePath) : IO Unit := do
     ensure "review links stay in the copied bundle"
       (resolved.toString.startsWith (root.toString ++ "/"))
 
+private def componentRow (name : String) (status : Assessor.Status) (inapplicable := false) :
+    Assessor.Row := {
+  job := {
+    propertyId := "UP-fixture", name, moduleName := "Review", statement := "True"
+    expected := .valid, scope := "1,000,000 CEK steps", component := some name }
+  observed := none, status, issues := #[], inapplicable }
+
+private def checkComponents (directory : System.FilePath) : IO Unit := do
+  let baseline := componentRow "baseline" .pass
+  let permitted := componentRow "permitted" .inconclusive true
+  let support := { permitted with job := { permitted.job with role := .applicability } }
+  let forbidden := componentRow "forbidden|reorder" .pass
+  let result := { (← assessment) with
+    status := .pass, obligations := #[baseline, permitted, support, forbidden]
+    reasons := #["1,000,000 CEK steps"] }
+  let check : CheckRun := { id := {id "TxM-one" with definitionVersion := 2}, result := some result }
+  let validator : ValidatorRun := { name := "receipt", checks := #[check] }
+  let run : RunRecord := { directory, validators := #[validator], finished := true }
+  let terminal := run.text
+  ensure "a uniform model verdict still shows each named component exactly once"
+    (contains terminal "Verdicts by component" && contains terminal "receipt / UP-fixture v2" &&
+     contains terminal "TxM-one  A [model]  PASS" && contains terminal "baseline  PASS" &&
+     (terminal.splitOn "permitted  NOT APPLICABLE").length == 2 &&
+     contains terminal "forbidden|reorder  PASS")
+  Review.write run
+  let page ← IO.FS.readFile (directory / "README.md")
+  ensure "the component table escapes names and includes the unreachable branch and bound"
+    (contains page "| baseline | PASS |" && (page.splitOn "| permitted | NOT APPLICABLE |").length == 2 &&
+     contains page "| forbidden\\|reorder | PASS |" && contains page "1,000,000 CEK steps")
+  let failed := { (← assessment "TxM-two") with
+    status := .fail
+    obligations := #[{baseline with status := .fail}, {permitted with inapplicable := false}] }
+  let failedCheck : CheckRun := { id := {check.id with modelId := "TxM-two"}, result := some failed }
+  let mixed := { run with validators := #[{ validator with checks := #[check, failedCheck] }] }
+  ensure "distinct failed and unresolved components stay visible without duplicating a mixed model group"
+    (contains mixed.text "baseline  FAIL" && contains mixed.text "permitted  UNRESOLVED" &&
+     (mixed.text.splitOn "receipt / UP-fixture v2").length == 2 && !contains mixed.text "Mixed verdicts by model")
+
+  let partialResult := { result with
+    status := .inconclusive, timedOut := true
+    obligations := #[baseline, {forbidden with status := .inconclusive, timedOut := true}] }
+  let partialCheck := {check with result := some partialResult}
+  let partialRun := {run with validators := #[{validator with checks := #[partialCheck]}]}
+  Review.write partialRun
+  let partialPage ← IO.FS.readFile (directory / "README.md")
+  ensure "the terminal and saved review retain completed and timed-out component results"
+    (contains partialRun.text "baseline  PASS" && contains partialRun.text "forbidden|reorder  TIMEOUT" &&
+     contains partialPage "| baseline | PASS |" && contains partialPage "| forbidden\\|reorder | TIMEOUT |")
+
 def run : IO Unit := do
   IO.FS.withTempDir fun temporary => do
     let directory := temporary / "original"
@@ -93,6 +142,7 @@ def run : IO Unit := do
           { id := id "TxM-pending" }] },
         { name := "broken", preparationError := some "invalid blueprint",
           checks := #[{ id := id "TxM-missing" }] }] }
+    checkComponents directory
     Review.write run
     let page ← IO.FS.readFile (directory / "README.md")
     ensure "every selected check appears, including preparation failures"
@@ -108,6 +158,9 @@ def run : IO Unit := do
     ensure "recorded verdict and reasons survive without a new overall verdict"
       (contains page "**INCONCLUSIVE**" && contains page "Controlled \\[reason\\]" &&
         !contains page "Overall")
+    ensure "review headings include the escaped title retained with a result"
+      (contains page "### UP-fixture v1 / TxM-one / A \\[model\\]" &&
+       contains page "### UP-fixture v1 / TxM-pending\n")
     ensure "labels escape Markdown and links escape literal percent and UTF-8 bytes"
       (contains page "name \\[a\\]\\(b\\)%" && contains page "%25" &&
         contains page "%25C3%25A9")

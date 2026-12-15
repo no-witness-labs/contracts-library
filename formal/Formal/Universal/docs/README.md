@@ -13,13 +13,11 @@ checkpoints. Start with the guide for the component you are working on:
 | Linear-vesting specification proofs | [Validator guide](../../LinearVesting/README.md), [M1.2 suite](../../LinearVesting/Tests/README.md) |
 | Retained blueprint translator | [Blueprint foundation](BLUEPRINT.md) |
 
-The native [UP-007 guide](../Properties/UP007/README.md) and
-[UP-008 guide](../Properties/UP008/README.md) cover their Claim-only
-workflows and expected official FAIL results. The standalone
-[UP-002](UP002.md), [UP-007](UP007.md), and [UP-008](UP008.md)
-guides retain their property statements, artifact provenance, expected controls,
-and historical validation. Other candidate guides live with their existing
-definition or test folders and are linked from those owners.
+The [UP-007 stake check](../Properties/UP007/README.md) and
+[UP-008 asset check](../Properties/UP008/README.md) share TxM-021. Each
+eligible profile has its own applicability check. The standalone
+[UP-002](UP002.md), [UP-007](UP007.md) and [UP-008](UP008.md) guides
+retain the original statements, compiled programs, controls and results.
 
 The linear-vesting specification proofs belong to M1.2. Vesting artifacts used
 by M1.1 properties and workflow tests remain M1.1 fixtures.

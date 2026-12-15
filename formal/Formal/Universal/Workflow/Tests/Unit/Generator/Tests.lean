@@ -1,4 +1,6 @@
 import Formal.Universal.Workflow.Generator
+import Formal.Universal.Workflow.Declarative.Generator
+import Formal.Universal.TxModels.Definitions.TxM001
 
 open Lean Formal.Universal.Workflow
 open Formal.Universal.Workflow.Generator
@@ -15,7 +17,47 @@ private def target (purposes : Array Purpose := #[.spend]) : TargetDescription :
         datum := none, redeemer := none, declaredHash := none }
     parameters := none, definitions := none, compiler := none }
 
+private def componentPlan (names : Array String) (supportFirst := false) :=
+  let goal : Declarative.Goal := { definition := `Fixture.statement, arguments := #[] }
+  let model : Declarative.Model := ⟨"Fixture.Model", Formal.Universal.TxModels.TxM001.runnable⟩
+  let property : Declarative.Property := {
+    runModule := "Fixture.Run", definitionModule := "Fixture.Definition", metadataPath := "fixture.json"
+    run := { models := #[{ id := "TxM-001" }], theoremPrefix := "rule", statement := goal,
+             fuel := 1, scope := "component generation", applicabilityFirst := fun _ => supportFirst,
+             components := fun _ => names.map fun name =>
+               { name, statement := goal, applicability := goal } } }
+  Declarative.generate "fixture" property model target "Generated"
+
+private def componentNames : IO Unit := do
+  let badName := "invalid or duplicate component name"
+  let collision := "duplicate generated theorem name"
+  for (names, reason) in [(#[""], badName), (#["disallowed name"], badName),
+      (#["part", "part"], badName), (#["part", "part_applies"], collision)] do
+    match componentPlan names with
+    | .error e => check s!"bad component names {names} rejected" (e.kind == .invalidPlan && e.message == reason)
+    | .ok _ => throw (IO.userError s!"bad component names accepted: {names}")
+
+private def componentModules : IO Unit := do
+  let names := #["first", "second"]
+  let grouped ← IO.ofExcept ((componentPlan names).mapError toString)
+  check "ordinary linked component claims and witnesses share a module"
+    (grouped.modules.map (·.name) == #["Generated.Types", "Generated.Tx", "Generated.Checks"])
+  let separate ← IO.ofExcept ((componentPlan names true).mapError toString)
+  check "each support completes before its claim and the next component"
+    (separate.modules.map (·.name) == #["Generated.Types", "Generated.Tx",
+      "Generated.Applicability_first", "Generated.Checks_first",
+      "Generated.Applicability_second", "Generated.Checks_second"])
+  for name in names do
+    let claim := separate.jobs.find? fun j => j.component == some name && j.role == .property
+    let support := separate.jobs.find? fun j => j.component == some name && j.role == .applicability
+    let some c := claim | throw (IO.userError "missing component claim")
+    let some s := support | throw (IO.userError "missing component support")
+    check "link identifies the component's independent support" (c.moduleName != s.moduleName &&
+      c.applicability == some { moduleName := s.moduleName, name := s.name })
+
 def run : IO Unit := do
+  componentNames
+  componentModules
   let sampleProvider : Provider := {
     id := "fixture-witness"
     generate := fun input modulePrefix => .ok {

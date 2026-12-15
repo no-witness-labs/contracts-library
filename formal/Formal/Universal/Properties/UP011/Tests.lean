@@ -1,5 +1,8 @@
 import Formal.Universal.Properties.UP011.Tests.Domains
 import Formal.Universal.Properties.UP011.Run
+import Formal.Universal.Properties.UP011.Tests.Historical
+import Formal.Universal.Properties.UP011.Tests.Examples
+import Formal.Universal.Properties.Tests.ContinuationSelection
 import Formal.Universal.Properties.UP011.Tests.Parity
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
@@ -9,11 +12,11 @@ namespace Formal.Universal.Properties.UP011.Tests
 
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal.Universal.Workflow.Tests.Support
 
-private def models : Array Model := #[
+private def historicalModels : Array Model := #[
   { moduleName := "Formal.Universal.TxModels.Definitions.TxM007", runnable := TxModels.TxM007.runnable },
   { moduleName := "Formal.Universal.TxModels.Definitions.TxM008", runnable := TxModels.TxM008.runnable }]
 
-private def property (run : PropertyRun := UP011.run) : Property := {
+private def property (run : PropertyRun := Historical.run) : Property := {
   run
   runModule := "Formal.Universal.Properties.UP011.Run"
   definitionModule := "Formal.Universal.Properties.UP011.Definition"
@@ -27,13 +30,13 @@ private def expectError (label : String) (kind : Generator.ErrorKind)
   | .error error => check label (error.kind == kind)
   | .ok _ => throw (IO.userError s!"FAIL: {label}: generated an unexpected plan")
 
-def unit : IO Unit := do
-  let catalogue ← IO.ofExcept (← Catalogue.load #[property] models)
+private def checkHistorical : IO Unit := do
+  let catalogue ← IO.ofExcept (← Catalogue.load #[property] historicalModels)
   let id : CheckId := { propertyId := "UP-011", definitionVersion := 1, modelId := "TxM-007" }
-  check "UP-011 registers exactly Claim" (catalogue.checks == #[id])
+  check "historical UP-011 registers exactly Claim" (catalogue.checks == #[id])
   check "the rejection check keeps the original bound, names, and applicability"
-    (UP011.run.fuel == 1000000 && UP011.run.theoremPrefix == "continuationElsewhere" &&
-     UP011.run.applicability.isSome)
+    (Historical.run.fuel == 1000000 && Historical.run.theoremPrefix == "continuationElsewhere" &&
+     Historical.run.applicability.isSome)
   let metadata ← IO.ofExcept (← PropertyDefinition.readRecord (property).metadataPath)
   check "metadata identifies the native UP-011 definition"
     (metadata.id? == some "UP-011" && metadata.version? == some 1 &&
@@ -58,9 +61,9 @@ def unit : IO Unit := do
     (alternate.target.compiledCode == TxModels.Artifacts.LinearVesting.aiken1121CompiledCode &&
      alternate.target.compiledCode != input.target.compiledCode)
   let configured ← IO.ofExcept (catalogue.loadCheck id)
-  let some selected := UP011.run.models.find? (·.id == id.modelId)
+  let some selected := Historical.run.models.find? (·.id == id.modelId)
     | throw (IO.userError "missing selected model")
-  let some model := models.find? (·.runnable.metadata.id == id.modelId)
+  let some model := historicalModels.find? (·.runnable.metadata.id == id.modelId)
     | throw (IO.userError "missing native model")
   let nativeMetadata ← IO.ofExcept (TransactionModel.parse model.runnable.metadata.toJson)
   let binding := configured.context.binding
@@ -143,7 +146,7 @@ def unit : IO Unit := do
         binding := { binding with combinedCheck := malformed } } }
     expectError "inconsistent binding identity stops before execution" .invalidPlan
       (Generator.generateOne bad input.target "Generated.Malformed")
-  let some cancelModel := models.find? (·.runnable.metadata.id == "TxM-008")
+  let some cancelModel := historicalModels.find? (·.runnable.metadata.id == "TxM-008")
     | throw (IO.userError "missing Cancel model fixture")
   let cancelMetadata ← IO.ofExcept (TransactionModel.parse cancelModel.runnable.metadata.toJson)
   let mismatched : Generator.ConfiguredCheck := { configured with
@@ -156,14 +159,18 @@ def unit : IO Unit := do
   expectError "Cancel cannot bypass selection through direct generation" .unsupported
     (Formal.Universal.Workflow.Declarative.generate "UP-011" property cancelModel input.target "Generated.Cancel")
   for invalid in [
-      { UP011.run with models := #[{ id := "TxM-999" }] },
-      { UP011.run with models := #[{ id := "TxM-007" }, { id := "TxM-007" }] },
-      { UP011.run with statement := { UP011.run.statement with definition := ``Nat.add } }] do
+      { Historical.run with models := #[{ id := "TxM-999" }] },
+      { Historical.run with models := #[{ id := "TxM-007" }, { id := "TxM-007" }] },
+      { Historical.run with statement := { Historical.run.statement with definition := ``Nat.add } }] do
     check "unknown models, duplicate selections, and mismatched definitions are rejected"
-      (← Catalogue.load #[property invalid] models).toOption.isNone
+      (← Catalogue.load #[property invalid] historicalModels).toOption.isNone
   check "duplicate model exports are rejected"
-    (← Catalogue.load #[property] (models.push model)).toOption.isNone
-  IO.println "Declarative UP-011 unit checks passed: Claim registration, parity, applicability links, bindings, and admission controls."
+    (← Catalogue.load #[property] (historicalModels.push model)).toOption.isNone
+
+def unit : IO Unit := do
+  checkHistorical
+  Properties.Tests.ContinuationSelection.run (property UP011.run) "UP-011" "continuationElsewhere"
+  IO.println "UP-011 historical Claim and current continuation profile checks passed."
 
 end Formal.Universal.Properties.UP011.Tests
 

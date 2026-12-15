@@ -1,21 +1,21 @@
-# Aiken test projects
+# Runnable validator examples
 
-Runnable Aiken projects for manual workflow and generated-output inspection.
-These projects can support several property scenarios. Check-specific harnesses
-and pinned regression inputs remain in their existing scenario folders.
+Each directory contains one Aiken spending validator and its compiled Plutus V3
+blueprint. With Plutus UPV installed, enter an example and run `plutus-upv run`.
 
-Two projects provide the four primary validators.
+| Example | What it checks |
+| --- | --- |
+| [vault](vault/README.md) | The datum's owner must sign the spend. |
+| [linear-vesting](linear-vesting/README.md) | Claim and Cancel apply the vesting schedule and authorization rules. |
+| [distribution-receipt](distribution-receipt/README.md) | Indexed and Unordered distribute two payments under different ordering rules. |
+| [quorum-certificate](quorum-certificate/README.md) | Update, Ratify and Rotate require different committee approvals. |
 
-- [vault-demo](vault-demo/README.md) contains `vault` and `linear_vesting` for
-  inspecting UP-001, UP-012, and UP-015. It also includes `vault_buggy` as a
-  negative control.
-- [property-compatibility](property-compatibility/README.md) contains
-  `distribution_receipt` and `quorum_certificate`.
+For example, from this directory:
 
-Build a project's blueprint before invoking `plutus-upv run`. Generated
-blueprints/build caches are local; workflow run files stay under `formal/output/`.
-The app and aggregate tests do not build these Aiken sources automatically.
-The vesting adapter accepts two exact test artifacts and rejects unknown compiled
-code. This manual source project does not establish general property/model readiness.
+```sh
+cd quorum-certificate
+plutus-upv run
+```
 
-- [preparation-demo](preparation-demo): three manually compiled programs with the same input schema and different authorization logic, used by the reusable TxM-009 pilot.
+The vault's [buggy variant](vault/controls/vault_buggy.ak) and the
+[preparation fixtures](../UP012/preparation-demo/README.md) provide separate controls.
