@@ -1,6 +1,7 @@
 import Formal.Universal.Properties.UP012.Tests.TargetedPair
 import Formal.Universal.TxModels.Receipt
 import Formal.Universal.TxModels.OrderActions
+import Formal.Universal.TxModels.OutputAcceptance
 import Formal.Universal.TxModels.Definitions.TxM014
 import Formal.Universal.Support.CandidateHelpers
 import Formal.Universal.Properties.ContinuationCheck
@@ -8,7 +9,7 @@ import Formal.Universal.Properties.ContinuationCheck
 namespace Formal.Universal.Properties.UP012.Tests.TargetedActions
 
 open TxModels TargetedPair
-open CardanoLedgerApi.V3 (PubKeyHash ScriptContext TxOut)
+open CardanoLedgerApi.V3 (PubKeyHash ScriptContext TxOut validScriptContext)
 open PlutusCore.ByteString (ByteString)
 open SignerWidth (optional)
 open UP000.Tests.SharedFamily (ofShape)
@@ -101,6 +102,40 @@ theorem committeeCount (hash : ByteString) (a : OrderActions.Action)
   cases o
   · exact .inl rfl
   · exact .inr rfl
+
+section
+
+open TxBuilder (toKey ada)
+open OutputAcceptance (Case)
+
+/-- Split the second payment in the original control. Keep the first
+    payment, total value, fee, action and original signer list. -/
+def threePayments : List TxOut :=
+  [toKey (bytes 28 7) (ada 2000000), toKey (bytes 28 8) (ada 1500000),
+   toKey (bytes 28 9) (ada 1500000)]
+
+/-- The very same context qualifies for UP-012 and lies outside the shared profile. -/
+def outsideShared (pin : Case) : Prop :=
+  let c := OrderActions.spend pin.target.2 pin.action threePayments
+  applicability validScriptContext (OutputAcceptance.accepts pin) (fun _ : Unit => c) ∧
+    ¬ Represented pin.target.2 c
+
+private theorem qualify (pin : Case) (ha : pin.action = .update ∨ pin.action = .ratify)
+    (forms : let c := OrderActions.spend pin.target.2 pin.action threePayments
+      validScriptContext c = true ∧ signatoriesOf c ≠ [] ∧
+      validScriptContext (withoutFirstSigner c) = true) : outsideShared pin := by
+  refine ⟨⟨(), forms.1, OutputAcceptance.accepted pin _ threePayments, forms.2⟩, ?_⟩
+  intro same
+  have count := committeeCount pin.target.2 pin.action ha threePayments none same
+  exact (by decide : ¬ (threePayments.length = 1 ∨ threePayments.length = 2)) count
+
+theorem updateOutside : outsideShared .update :=
+  qualify .update (.inl rfl) (by native_decide)
+
+theorem ratifyOutside : outsideShared .ratify :=
+  qualify .ratify (.inr rfl) (by native_decide)
+
+end
 
 theorem rotate (hash : ByteString) (p : TxM014.Leaves) :
     Covered hash (TxM014.rotate hash p) := by
