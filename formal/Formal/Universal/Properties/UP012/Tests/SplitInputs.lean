@@ -127,4 +127,48 @@ theorem gained (pin : OutputAcceptance.Case) (h : PaymentSplit.gained pin) :
 example := gained .update PaymentSplit.update
 example := gained .ratify PaymentSplit.ratify
 
+/-- A request that leaves the transaction unchanged belongs to the original family.
+    Only a genuine split produces a third output. -/
+abbrev Added := (p : TxM016.Leaves) × Split (TxM016.spend hash p)
+
+def added (p : Added hash) : ScriptContext := p.2.apply
+
+theorem addedOutside (p : Added hash) : ¬ TargetedActions.Represented hash (added hash p) :=
+  PaymentSplit.distinct hash p.2
+
+/-- The claim must hold on both families. One input in either family can witness all the premises. -/
+theorem separate (valid : ScriptContext → Bool) (accepts rejects : ScriptContext → Prop) :
+    (statement valid accepts rejects (spend hash) ↔
+      statement valid accepts rejects (TxM016.spend hash) ∧ statement valid accepts rejects (added hash)) ∧
+    (applicability valid accepts (spend hash) ↔
+      applicability valid accepts (TxM016.spend hash) ∨ applicability valid accepts (added hash)) := by
+  obtain ⟨claim, support⟩ := equivalent hash valid accepts rejects
+  rw [claim, support]
+  constructor
+  · constructor
+    · exact fun all => ⟨fun p => all ⟨p, none⟩, fun q => all ⟨q.1, some q.2⟩⟩
+    · rintro ⟨old, split⟩ ⟨p, _ | s⟩
+      · exact old p
+      · exact split ⟨p, s⟩
+  · constructor
+    · rintro ⟨⟨p, _ | s⟩, w⟩
+      · exact .inl ⟨p, w⟩
+      · exact .inr ⟨⟨p, s⟩, w⟩
+    · rintro (⟨p, w⟩ | ⟨q, w⟩)
+      · exact ⟨⟨p, none⟩, w⟩
+      · exact ⟨⟨q.1, some q.2⟩, w⟩
+
+/-- Keep the exact action and witness even when two actions share a program and hash. -/
+theorem addedApplies (pin : OutputAcceptance.Case) (h : PaymentSplit.gained pin) :
+    ∃ p, added pin.target.2 p = OrderActions.spend pin.target.2 pin.action TargetedActions.threePayments ∧
+      applicability CardanoLedgerApi.V3.validScriptContext (OutputAcceptance.accepts pin)
+        (fun _ : Unit => added pin.target.2 p) := by
+  obtain ⟨⟨p, _ | s⟩, eq, edit⟩ := h.2.2
+  · exact (h.2.1 ⟨p, eq, edit⟩).elim
+  · change added pin.target.2 ⟨p, s⟩ = _ at eq
+    exact ⟨⟨p, s⟩, eq, by rw [eq]; exact h.1⟩
+
+example := addedApplies .update PaymentSplit.update
+example := addedApplies .ratify PaymentSplit.ratify
+
 end Formal.Universal.Properties.UP012.Tests.SplitInputs
