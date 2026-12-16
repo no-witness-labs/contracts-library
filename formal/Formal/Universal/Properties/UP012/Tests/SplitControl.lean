@@ -1,7 +1,7 @@
 import Formal.Universal.Properties.UP012.Tests.SplitReuse
 
-/-! A data-only control. Acceptance here is constant so the guard only tests
-    output width, independently of any program. -/
+/-! Data-only controls with constant acceptance. Validity tests output width
+    before and after the edit. The nonempty signer requirement remains. -/
 
 namespace Formal.Universal.Properties.UP012.Tests.SplitControl
 
@@ -32,8 +32,8 @@ private def other (c : ScriptContext) :=
 theorem otherAvailable : applicability other always (SplitInputs.spend "") := by
   unfold applicability
   fail_if_success trySplitWitness
-  exact premises_apply _ _ _ ⟨TxM016.twoKeyPayments 5200000 200000 0 2000000,
+  let alternate : SplitInputs.Leaves := ⟨TxM016.twoKeyPayments 5200000 200000 0 2000000,
     some ⟨ContinuationCheck.bytes 28 9, 1000000⟩⟩
-    (by native_decide) rfl (by native_decide) (by native_decide)
+  verifySplitWith (exact premises_apply _ _ _ alternate (by native_decide) rfl (by native_decide) (by native_decide))
 
 end Formal.Universal.Properties.UP012.Tests.SplitControl

@@ -47,7 +47,11 @@ macro "trySplitWitness" : tactic =>
         (by native_decide) (unitSound _ (by native_decide))
         (by native_decide) (by native_decide))).2 ?_)
 
+/-- If the finite probes miss, the next method sees the original, full goal. -/
+macro "verifySplitWith " fallback:tactic : tactic =>
+  `(tactic| first | trySplitWitness; blaster | $fallback:tactic)
+
 macro "verifySplitSupport" : tactic =>
-  `(tactic| first | trySplitWitness; blaster | verifyUP012)
+  `(tactic| verifySplitWith verifyUP012)
 
 end Formal.Universal.Properties.UP012.Tests.SplitReuse
