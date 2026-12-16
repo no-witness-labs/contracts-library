@@ -1,7 +1,7 @@
 import Formal.Universal.Properties.UP012.Tests.ReceiptSigners
 import Formal.Universal.Properties.UP012.Tests.SignerComparison
 import Formal.Universal.Properties.UP012.Tests.SplitWorkflow
-import Formal.Universal.Properties.UP012.Tests.SplitReuse
+import Formal.Universal.Properties.UP012.Tests.SplitControl
 import Formal.Universal.Properties.UP012.Tests.Domains
 import Formal.Universal.Properties.UP012.Tests.SharedActions
 import Formal.Universal.Properties.UP012.Run

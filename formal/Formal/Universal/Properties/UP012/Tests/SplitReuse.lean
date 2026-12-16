@@ -7,7 +7,7 @@ namespace Formal.Universal.Properties.UP012.Tests.SplitReuse
 open CardanoLedgerApi.V3 (ScriptContext)
 open PlutusCore.ByteString (ByteString)
 open TxModels
-open ContinuationCheck (unitSound)
+open ContinuationCheck (bytes unitSound)
 
 /-- The same input and its edit qualify in the widened family. -/
 theorem lift (hash : ByteString) (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
@@ -17,7 +17,7 @@ theorem lift (hash : ByteString) (valid : ScriptContext → Bool) (accepts : Scr
   exact ⟨⟨p,none⟩, w⟩
 
 open Lean Elab Tactic Meta in
-/-- Try only the finite list. Running the old universal solver here could spend
+/-- Try only the finite list. Running the old solver here could spend
     the whole pairing deadline before the wider goal gets a chance. -/
 elab "reuseSplitWitness" : tactic => do
   for n in [:removalCandidates.length] do
@@ -35,7 +35,19 @@ elab "reuseSplitWitness" : tactic => do
       return
   throwError "no earlier witness qualified"
 
+/-- One example of the added shape. All premises are checked on the
+    generated target. The amount and recipient are free in the theorem. -/
+private def divided : SplitInputs.Leaves :=
+  ⟨TxM016.twoKeyPayments 5200000 200000 0 2000000, some ⟨bytes 28 9, 1500000⟩⟩
+
+macro "trySplitWitness" : tactic =>
+  `(tactic| first
+    | reuseSplitWitness
+    | refine (iff_true_intro (premises_apply _ _ _ divided
+        (by native_decide) (unitSound _ (by native_decide))
+        (by native_decide) (by native_decide))).2 ?_)
+
 macro "verifySplitSupport" : tactic =>
-  `(tactic| first | reuseSplitWitness; blaster | verifyUP012)
+  `(tactic| first | trySplitWitness; blaster | verifyUP012)
 
 end Formal.Universal.Properties.UP012.Tests.SplitReuse
