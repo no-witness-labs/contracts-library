@@ -41,4 +41,16 @@ set_option maxRecDepth 32768 in
 theorem ratify : result .ratify :=
   transfer .ratify PaymentSplit.ratify SignerWidth.ratify.1
 
+set_option maxRecDepth 32768 in
+/-- Check both executions before filtering on the applicability premises. -/
+theorem terminal (pin : Case) (action : pin = .update ∨ pin = .ratify) (p : Inputs pin) :
+    OutputAcceptance.accepts pin (context pin p) ∧
+      ContinuationCheck.errors pin.target.1 Support.ledgerFuel
+        (withoutFirstSigner (context pin p)) = true := by
+  obtain ⟨outputs, same⟩ := p.property
+  unfold context
+  rw [same]
+  refine ⟨OutputAcceptance.accepted pin _ outputs, ?_⟩
+  rcases action with rfl | rfl <;> rfl
+
 end Formal.Universal.Properties.UP012.Tests.SplitApprovals
