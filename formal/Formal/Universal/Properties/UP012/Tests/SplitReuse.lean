@@ -51,7 +51,14 @@ macro "trySplitWitness" : tactic =>
 macro "verifySplitWith " fallback:tactic : tactic =>
   `(tactic| first | trySplitWitness; blaster | $fallback:tactic)
 
-macro "verifySplitSupport" : tactic =>
-  `(tactic| verifySplitWith verifyUP012)
+open Lean Elab Tactic in
+/-- The timed generator appends numeric witness hints. Parse the fallback
+    using the loaded UP-012 grammar so the original no-argument form also works. -/
+elab "verifySplitSupport" tags:num* : tactic => do
+  let args := tags.toList.map fun tag => toString tag.getNat
+  let source := String.intercalate " " ("verifyUP012" :: args)
+  let .ok fallback := Parser.runParserCategory (← getEnv) `tactic source
+    | throwError "unexpected UP-012 proof arguments"
+  evalTactic (← `(tactic| verifySplitWith $(⟨fallback⟩):tactic))
 
 end Formal.Universal.Properties.UP012.Tests.SplitReuse
