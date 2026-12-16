@@ -1,0 +1,41 @@
+import Formal.Universal.Properties.UP012.Tests.SplitInputs
+
+/-! Test-only applicability method for the executable split model. -/
+
+namespace Formal.Universal.Properties.UP012.Tests.SplitReuse
+
+open CardanoLedgerApi.V3 (ScriptContext)
+open PlutusCore.ByteString (ByteString)
+open TxModels
+open ContinuationCheck (unitSound)
+
+/-- The same input and its edit qualify in the widened family. -/
+theorem lift (hash : ByteString) (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
+    (h : applicability valid accepts (TxM016.spend hash)) :
+    applicability valid accepts (SplitInputs.spend hash) := by
+  obtain ⟨p,w⟩ := h
+  exact ⟨⟨p,none⟩, w⟩
+
+open Lean Elab Tactic Meta in
+/-- Try only the finite list. Running the old universal solver here could spend
+    the whole pairing deadline before the wider goal gets a chance. -/
+elab "reuseSplitWitness" : tactic => do
+  for n in [:removalCandidates.length] do
+    let i := Syntax.mkNumLit (toString n)
+    let attempt ← `(tactic| refine (iff_true_intro (lift _ _ _
+      (premises_apply _ _ _ (removalCandidates[$i]'(by decide))
+        (by native_decide) (unitSound _ (by native_decide)) (by native_decide)
+        (by native_decide)))).2 ?_)
+    let found ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+      evalTactic attempt
+      let [goal] ← getUnsolvedGoals | throwError "expected one residual goal"
+      unless ← isDefEq (← goal.getType) (mkConst ``True) do throwError "incomplete witness"
+    if found then
+      logInfo m!"UP-012 reused shared applicability witness {n}"
+      return
+  throwError "no earlier witness qualified"
+
+macro "verifySplitSupport" : tactic =>
+  `(tactic| first | reuseSplitWitness; blaster | verifyUP012)
+
+end Formal.Universal.Properties.UP012.Tests.SplitReuse
