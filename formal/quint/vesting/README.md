@@ -53,6 +53,8 @@ This check fixes the beneficiary, authorization, address, asset, schedule and ou
 
 At the halfway point, each matching output must retain at least two units of asset A and one of B. The number of matching outputs must cover the input count. The Lean spec and compiled validator matched Quint on all **44,286 spending calls** across **22,143 candidate batches**.
 
+[Check two successive batch claims](linked.md)
+
 <details>
 <summary>Reproduce the two-asset check and inspect its cost</summary>
 
