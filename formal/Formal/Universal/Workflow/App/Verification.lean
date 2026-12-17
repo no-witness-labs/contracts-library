@@ -97,7 +97,7 @@ def Engine.verifyOne (engine : Engine) (prepared : InputResult)
       let notRun := if plan.status == .noObligations && plan.jobs.isEmpty && plan.modules.isEmpty &&
           execution.state == .noObligations && execution.jobs.isEmpty && execution.modules.isEmpty &&
           execution.problems.isEmpty && execution.retentionErrors.isEmpty then
-        some Assessor.NotRunReason.notApplicable else none
+        some Assessor.NotRunReason.notApplicable else result.notRun
       retain engine prepared execution.directory
         { result with notRun, timedOut := execution.state == .timedOut }
 

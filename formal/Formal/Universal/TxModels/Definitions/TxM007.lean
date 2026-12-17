@@ -49,6 +49,9 @@ def claim (p : ClaimLeaves) : ScriptContext :=
       txId := p.txId
       redeemer := toData Vesting.Types.VestingRedeemer.Claim }
 
+/-- Ordering rule for UP-015, supplied by this action model. -/
+def outputOrderAllowed : ClaimLeaves → List CardanoLedgerApi.V3.TxOut → Bool := fun _ _ => true
+
 def metadata : Metadata := {
   id := "TxM-007"
   title := "Experimental vesting Claim context"
@@ -59,7 +62,6 @@ def metadata : Metadata := {
 def runnable : Runnable := {
   metadata
   context := ``claim
-  admission := .pinnedSpending #[Artifacts.LinearVesting.referenceCompiledCode,
-    Artifacts.LinearVesting.aiken1121CompiledCode] }
+  admission := .pinnedSpending Artifacts.LinearVesting.compiledPrograms }
 
 end Formal.Universal.TxModels.TxM007

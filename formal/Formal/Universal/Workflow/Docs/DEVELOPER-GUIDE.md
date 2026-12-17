@@ -19,9 +19,11 @@ validates the discovered property/model records and supplies configured checks
 to the core. The [shared generator](../Declarative/Generator.lean) applies the
 selected definition to evaluator arguments and the model's context builder.
 
-Model admission and property exclusions are distinct. Admission checks whether
-the target fits the model's requirements; a property may then skip an admitted
-artifact outside its reviewed scope. Skips emit no obligations or passing verdict.
+Admission checks whether the target fits the model. A property can then
+exclude a pairing or component before generation. These exclusions emit no
+obligations. The terminal also groups proved inapplicability under SKIPPED.
+In that case the saved result retains both the implication and its linked
+applicability observation. See [component selection](../Declarative/README.md).
 Read the property guide for its actual formula, domain, CEK bound, and controls.
 Preserve those semantics when adapting a definition. Legacy providers and profiles
 remain [comparison fixtures](../Tests/Legacy/README.md), not product onboarding requirements.
@@ -68,7 +70,8 @@ Each executed check retains generated sources under its `Generated/` directory:
 | --- | --- |
 | `Types.lean` | Actual compiled program, computed script hash, context encoding, and bounded evaluator predicates |
 | `Tx.lean`, when emitted | Alias for the selected native context constructor |
-| `Checks.lean` | Concrete theorem expressions and Blaster calls |
+| `Applicability.lean` or `Applicability_<component>.lean` | A separate witness goal when the run selects `applicabilityFirst`. |
+| `Checks.lean` or `Checks_<component>.lean` | Property obligations and proof tactics, plus any witness goals that share the module. |
 
 A generated module records what is submitted, while imported definitions give
 that expression its meaning. The app captures transitive project imports under
@@ -95,10 +98,11 @@ from supporting a conclusive result; raw observations remain available.
 
 A guarded property links its own applicability job by exact module/name.
 Assessor checks the link, role, expected Valid result, and binding agreement.
-Only trustworthy linked applicability qualifies the main observation. Falsified,
-missing, or unestablished applicability leaves that property INCONCLUSIVE.
-Independent trustworthy failures retain precedence; incomplete or untrusted
-evidence cannot establish PASS.
+Only trustworthy linked applicability qualifies a property observation. Proved
+absence of a witness for an optional branch gives that branch NOT APPLICABLE.
+Missing or unresolved evidence leaves its verdict INCONCLUSIVE. Other linked
+checks retain their INCONCLUSIVE outcome on failed applicability. A qualified
+FAIL on an independent component takes precedence in the combination.
 
 Validator preparation errors belong to the validator entry because no prepared
 target exists. Catalogue/load errors belong to the selected check entry.
@@ -143,14 +147,14 @@ import Formal.Universal.Workflow.Declarative.Catalogue
 
 open Formal.Universal.Workflow
 
-def verifyMint (catalogue : Declarative.Catalogue) (leanPath : String) :
+def verifyUndeclaredPurposes (catalogue : Declarative.Catalogue) (leanPath : String) :
     IO Assessor.CheckResult := do
   let preparation ← Verification.prepare "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json" "vault.vault"
   let prepared ← IO.ofExcept (preparation.result.mapError toString)
   let check ← IO.ofExcept (catalogue.loadCheck {
-    propertyId := "UP-001", definitionVersion := 1, modelId := "TxM-001" })
+    propertyId := "UP-001", definitionVersion := 1, modelId := "TxM-017" })
   let engine : Verification.Engine := {
-    options := { leanPath, budgetMs := 120000, outputRoot := some "output" } }
+    options := { leanPath, budgetMs := 300000, outputRoot := some "output" } }
   engine.verifyOne prepared check
 ```
 
@@ -196,6 +200,10 @@ filesystem components are encoded safely. Saved check results are compared to
 returned assessments before the index links them. An interrupted index can
 remain unfinished; completion is separate from proof success.
 
+The source compiler groups up to four independent modules at a time and waits
+for every module in a group before starting dependents. Each compiler receives
+the time remaining on the same preparation clock.
+
 Supporting-source capture/compilation has a separate budget of
 `max(timeoutMs, 30000)` per preparation call. Failure retains available sources,
 logs, and index records, produces INCONCLUSIVE, and records an app operational
@@ -228,7 +236,11 @@ program and computes the V3-tagged Blake2b-224 hash, canonicalizing lowercase
 hex rather than trusting a declared hash. [TxM009 preparation](../Preparation/TxM009.lean)
 emits native-model aliases.
 
-TxM-010 and TxM-011 reuse TxM-009's input requirements. Their builders take the
+The [UP-012 `keyDatum` profile](../../Properties/UP012/README.md#txm-020-spending-profiles)
+uses TxM-009's input check within TxM-020. The shared spending profile can
+run even if the target's schema excludes keyDatum.
+
+The historical TxM-010 and TxM-011 pairings reuse these requirements. Their builders take the
 computed 28-byte script hash as an argument. The generator supplies this value
 as the payment credential for the script input. TxM-011 also admits a second
 input at a key address. Each pairing retains its own model ID and limitations.

@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "identity": {
+    "id": "UP-015",
+    "definition_version": 1,
+    "title": "Bounded output-reversal acceptance",
+    "category": "universal"
+  },
+  "explanation": {
+    "summary": "Check whether reversing both outputs preserves bounded acceptance for the selected action and transaction model.",
+    "claim": "For each transaction in the selected action model, if the original context satisfies validScriptContext and is accepted within 1,000,000 CEK steps, and reversing its outputs preserves that validity predicate, the changed context is accepted within the same bound. A separate applicability obligation requires a valid accepted original with a valid reversal whose output list actually differs.",
+    "purpose": "Assess output-order dependence in vesting Claim and the Indexed and Unordered distribution receipt actions."
+  },
+  "scope": {
+    "relevance_conditions": [
+      "The selected model supplies either a pinned linear-vesting Claim or a pinned distribution receipt action.",
+      "Reversal preserves the spending input, datum, redeemer and values while changing the output order."
+    ],
+    "preconditions": [
+      "The original modeled context satisfies validScriptContext and is accepted within the 1,000,000-step allowance.",
+      "The context with its outputs reversed still satisfies validScriptContext.",
+      "The separate applicability witness must have an output list that differs after reversal."
+    ],
+    "limitations": [
+      "TxM-007 shares the two pinned unparameterized V3 linear-vesting programs used by UP-012. Its two outputs, one signer and one vested asset describe the Claim scenario.",
+      "TxM-012 and TxM-013 admit the pinned distribution receipt program and select Indexed (tag 0) or Unordered (tag 1). One script input funds two key outputs of 3 ADA and 2 ADA plus a 0.2 ADA fee. The named recipients, payees, payment order and signers vary independently.",
+      "The 1,000,000 CEK-step limit bounds script evaluation. The result covers a reversal in the selected two-output family. General permutations and deployed-ledger reachability require separate evidence."
+    ]
+  },
+  "formalization": {
+    "primary": "Formal.Universal.Properties.UP015.statement",
+    "theorems": []
+  },
+  "references": [
+    {
+      "label": "Shared primary property definition and nontrivial applicability predicate",
+      "target": "formal/Formal/Universal/Properties/UP015/Definition.lean"
+    },
+    {
+      "label": "Legacy Claim property and applicability comparison generator",
+      "target": "formal/Formal/Universal/Workflow/Tests/Legacy/Candidates/UP015.lean"
+    },
+    {
+      "label": "Fixed vesting Claim transaction model",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM007.lean"
+    },
+    {
+      "label": "Pinned distribution receipt program and two-payment action model",
+      "target": "formal/Formal/Universal/TxModels/Receipt.lean"
+    },
+    {
+      "label": "Pinned shared vesting artifact guard and support preparation",
+      "target": "formal/Formal/Universal/Workflow/Tests/Profiles/LinearVesting.lean"
+    },
+    {
+      "label": "Experimental Claim output-reversal workflow profile",
+      "target": "formal/Formal/Universal/Workflow/Tests/UP015/Profile.lean"
+    },
+    {
+      "label": "Original bounded output-order candidate",
+      "target": "https://github.com/no-witness-labs/contracts-library/blob/7c5dce717ca1d2b1d975c1c1b044bc48c07e0687/formal/Formal/Universal/Standalone/LinearVesting/OutputOrder.lean"
+    },
+    {
+      "label": "Original output-order pull request",
+      "target": "https://github.com/no-witness-labs/contracts-library/pull/62"
+    }
+  ]
+}

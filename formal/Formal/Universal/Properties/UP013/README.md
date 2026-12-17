@@ -1,113 +1,122 @@
-# UP-013: experimental fully unbounded-range rejection
+# UP-013 · replacing the validity range
 
-**Command paths (2026-11-16).** Examples use the relocated M1.1 paths. See the
-[migration validation](../../../../MIGRATION.md) for the checks performed. Historical outcomes
-retain their original revisions, models, and bounds. Run commands from `formal/`
-unless a section says otherwise.
+UP-013 replaces the range of an accepted, model-valid spend with the ledger
+encoding of the fully unbounded interval. If the changed transaction is also
+model-valid, the rule requires explicit rejection within 1,000,000 CEK steps.
+A separate applicability check requires a witness to those premises. An error
+or non-unit halt within the bound is explicit rejection. Fuel exhaustion leaves
+rejection unproved. [Statement and mutation](Definition.lean) · [Registration](Run.lean)
 
-UP-013 checks rejection after replacing an accepted context's validity range
-with `rangeAlways`, the fully unbounded range `(-∞, +∞)`.
-[Definition.lean](Definition.lean) owns one primary `statement` and its supporting
-`applicability` predicate. [metadata.json](metadata.json) records the property's
-identity, scope, and references.
-
-The statement quantifies over a supplied context family. If the original context
-is model-valid and accepted, and the changed context is also model-valid, the
-validator must explicitly reject the changed context. Applicability requires a
-witness to those premises. The workflow requires trustworthy applicability
-evidence before the corresponding primary obligation can establish PASS.
-
-## Run the reference vesting checks
-
-With the [workflow prerequisites](../../Workflow/Docs/USER-GUIDE.md#prepare-once)
-available, run from `formal/`:
+From a [validator example](../../Workflow/Tests/Projects/README.md), run:
 
 ```sh
-./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-013 --timeout-ms 300000
+plutus-upv run --check UP-013
 ```
 
-[Run.lean](Run.lean) selects TxM-007 for Claim and TxM-008 for Cancel. Each
-combination uses `validScriptContext`, acceptance within 1,000,000 CEK steps,
-and explicit rejection within the same bound. Rejection requires an error or a
-non-unit halt; fuel exhaustion does not count. Claim and Cancel have separate
-primary and linked applicability obligations:
+## Interpreting a failure
 
-| Combination | Primary obligation | Applicability obligation |
+| Frozen example | Intended time policy | Meaning of the observed result |
 | --- | --- | --- |
-| TxM-007 Claim | `unboundedRange_claim` | `unboundedRange_claim_applies` |
-| TxM-008 Cancel | `unboundedRange_cancel` | `unboundedRange_cancel_applies` |
+| [Vault Spend](../../Workflow/Tests/Projects/vault/validators/vault.ak) | The owner must sign. The action imposes no time condition. | Acceptance after removing the bounds is expected. |
+| [Receipt Indexed and Unordered](../../Workflow/Tests/Projects/distribution-receipt/validators/distribution_receipt.ak) | Check the payees, amounts and action-specific output order. | Both actions admit a valid payment with the fully unbounded range. |
+| [Quorum Update, Ratify and Rotate](../../Workflow/Tests/Projects/quorum-certificate/validators/quorum_certificate.ak) | Check approvals and, on Rotate, the successor. | Each action admits a correctly authorised transaction with the fully unbounded range. |
+| [Vesting Claim and Cancel](../../Workflow/Tests/Projects/linear-vesting/lib/vesting/linear.ak) | Claim reads a finite start. Cancel requires the interval to be after recovery. | Explicit rejection is intended for both actions. The shared proof covers arbitrary signer lists on both pinned programs. |
 
-The reference scenario expects two PASS combinations, supported by four Valid
-observations. Inspect fresh execution evidence to determine the outcome; the
-command and expected results are not a record of a new run. Missing, falsified,
-timed-out, or untrusted applicability cannot qualify a primary PASS.
+In these six failing actions the changed transaction reaches unit within the bound.
+More generally, a violation of bounded explicit rejection can also involve an
+exhausted CEK evaluation. Inspect the terminal state for the witness before
+drawing a conclusion about the contract. Whether the observed behavior violates
+a requirement depends on the action specification. The catalogue
+proposal explicitly anticipates correct acceptance by time-independent
+contracts. It discusses a missing start in general. The registered mutation
+replaces **both** bounds. [Catalogue issue #34](https://github.com/no-witness-labs/contracts-library/issues/34)
+· [Vesting specification](../../../../../docs/vesting/spec.md)
 
-Open the terminal's `Review` path to inspect the generated Lean, results, and
-logs. Each combination retains its own directory under the run folder:
+## TxM-018 spending profiles
 
-```text
-validators/linear_vesting.linear_vesting/UP-013-v1-TxM-007/
-validators/linear_vesting.linear_vesting/UP-013-v1-TxM-008/
-```
+| Component | Spending family |
+| --- | --- |
+| Claim | Pinned vesting Claim with two inputs, two outputs, one signer and one vested asset. |
+| Cancel | Pinned vesting Cancel with two inputs, one output, one signer and one vested asset. |
+| Shared | Target-hash-bound input with independently varying signers, datum and redeemer, an optional ADA input, and one or two balanced outputs. |
 
-Each contains `Generated/Types.lean`, `Generated/Tx.lean`, and
-`Generated/Checks.lean`, plus result and execution records. The app also captures
-the imported project sources. A zero app exit describes completed orchestration
-and retention; inspect the individual results for proof outcomes.
+The two vesting families admit the historical reference program and the frozen
+Aiken 1.1.21 example. Their script credential is a symbolic field. The shared profile uses
+the supplied program’s hash for the script input and continuations. All three
+families start with a finite lower bound and no upper bound. The mutation changes
+only the validity range. [Vesting program pins](../../TxModels/Artifacts/LinearVesting.lean)
+· [Merged spending model](../../TxModels/Definitions/TxM018.lean)
 
-## Scope and admission
+If a program accepts both a valid original transaction and its valid unbounded
+variant, those two executions falsify the universal on any family containing
+the original. A time-insensitive action can legitimately do this. If one changed
+transaction rejects, the observation covers that transaction. A PASS for a model
+also requires the guarded rule over its full domain and a separate applicability
+witness. The validity and CEK predicates describe the model; ledger inclusion
+and the protocol’s intended timing requirements require separate evidence.
 
-The run declaration admits only the original compiled linear-vesting artifact
-in `Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json`. Native TxM-007/008 admission also
-recognizes the reviewed Aiken 1.1.21/stdlib 3.0.0 artifact, but UP-013's
-property-owned skip rule excludes it. Unknown artifacts remain unsupported.
-Neither case generates a proof obligation or establishes PASS.
+The workflow checks the admitted components in Claim, Cancel, Shared order under
+one pairing deadline. Each has a separate applicability witness and universal
+claim. A witness from any profile establishes that the union has an applicable
+input. Each component needs its own witness for a qualified PASS. A shared
+timeout leaves a completed Claim or Cancel verdict visible. On
+other spending programs the shared verdict decides the check, and the two
+vesting components appear as skipped. Historical records use TxM-007, TxM-008
+and TxM-016. [Registration](Run.lean) · [Family equivalences](Tests/Merged.lean)
 
-Claim has two inputs and two outputs; Cancel has two inputs and one output.
-Both models use one vested asset under fixed `policyA`, key credentials, one
-signer, and a baseline range with a finite lower bound and no upper bound.
-They exclude reference inputs, minting, and withdrawals. Neither model ties its
-symbolic script credential to the supplied program's hash. The mutation
-changes only the validity range, producing a context outside the baseline family.
-Both baseline and changed validity remain explicit premises.
+The proof tactic tries existing model inputs and checks the original program on
+both transactions. It can certify uniform explicit error after the change by
+proving that **every** changed execution reaches error within a short prefix and
+lifting that fact to the registered fuel. A symbolic two-key payment search can
+supply applicability or an accepted range change that refutes the universal. A
+proof that no serialized input reaches unit makes the conditional vacuous and
+rules out applicability. An accepted original already rules out that explanation,
+so the claim search skips the nonacceptance proof when it has checked such a
+candidate. If the other attempts miss, the solver checks the original full
+goal within the remaining wall time. A rejected sample cannot
+establish a universal PASS. Concrete reductions use Lean compiler trust.
+Symbolic proofs use Blaster/Z3 trust. [Proof tactic](WitnessSearch.lean) ·
+[Compiled action replays](Tests/SharedActions.lean)
 
-The claim concerns this one fully unbounded range. It does not quantify over
-every range without a lower bound or require every validator to reject unbounded
-ranges. Its general meaning and relevance remain open in
-[issue #34](https://github.com/no-witness-labs/contracts-library/issues/34).
-The existing CLI defaults and all-enabled example switch file include UP-013.
-Registration does not establish that the property suits a particular protocol.
+The [finite-lower-bound variant](LowerBound.lean) preserves upper bounds when it
+removes a finite start. Its relation to this particular fully unbounded
+replacement is checked for the historical action families. [Domain checks](Tests/Domains.lean)
 
-Results retain Blaster's SMT trust boundary and the fixed model/artifact limits.
-They do not establish arbitrary transaction coverage, ledger reachability,
-source correspondence, or funds safety. The CEK bound is separate from ledger
-CPU and memory budgets and the CLI's wall-clock timeout. A timeout or
-compiler/solver error leaves the affected claim unresolved.
+## Shared vesting proof coverage
 
-The [lower-bound variant](LowerBound.lean) checks that the supplied interval matches the baseline context and has a finite start. It removes only that start, keeping the upper bound and closure. Claim and Cancel have no upper bound, so the variant recovers both registered formulas there. A finite upper bound gives a different changed range and would need its own validator evidence. [Domain checks](Tests/Domains.lean)
+On both pinned programs, the shared claim reduces to Claim and Cancel. Every
+other redeemer reaches explicit CEK error within 320 steps. An original with
+no signers reaches error within 1,200 steps for every datum and redeemer, so
+such a transaction cannot witness applicability. [Action reduction](VestingRange/SharedVesting.lean)
+· [Unsigned originals](Tests/VestingUnsigned.lean)
 
-## Tests and provenance
+The active credential is the beneficiary on Claim and the locker on Cancel. If
+its field has no decodable key, the original reaches error within 1,100 steps,
+even with arbitrary signers. If the decoded key is the first signer, the
+unbounded mutation reaches error within 1,100 steps on Claim and 933 on Cancel.
+This covers arbitrary raw datum tails, including missing or malformed schedule
+fields. [Credential proof](VestingRange/Credentials.lean) · [First-signer proof](Tests/VestingFirstSigner.lean)
 
-The [validation record](VALIDATION.md) records execution evidence and its limits.
+For both compiled vesting programs, Lean proves the full shared UP-013 claim at
+1,000,000 CEK steps for arbitrary signer lists. The original and mutated
+transactions spend the same number of steps searching for the action key.
+If the search fails, the original cannot reach unit. If it succeeds, whatever
+fuel suffices for original acceptance also suffices for explicit rejection of
+the mutation. This includes arbitrarily many preceding signers and all raw
+datum fields. Each artifact has independent, model-valid applicability evidence
+at its actual script hash. [Shared theorem](VestingRange/Universal.lean)
+· [Later-signer controls](Tests/VestingResidual.lean)
 
-Focused commands from `formal/`:
+For the two admitted vesting programs the workflow selects the shared theorem
+by compiled bytes. Lean checks the decoded program and applies the theorem
+to the actual generated goal at the supplied script hash. The applicability
+module still establishes its own witness. Other programs use the general
+search. [Proof selection](Run.lean) · [Verified application](VestingRange/Verify.lean)
 
-```sh
-lake exe workflow_declarative_up013_tests
-lake exe workflow_up013_tests
-lake exe workflow_up013_tests --unit
-```
+## Validation
 
-[Tests.lean](Tests.lean) checks property/model bindings, the original-artifact
-restriction, and equivalence to the preserved Claim and Cancel formulas.
-The [workflow scenario](../../Workflow/Tests/UP013/README.md) uses the native
-catalogue and app API to check execution, retained output, skip behavior, and
-synthetic always-accepting controls. The public CLI command above is a separate
-end-to-end check. Both new suites belong to the workflow aggregate; registration
-does not claim that an aggregate run passed.
-
-The [standalone guide](../../Standalone/LinearVesting/UP013.md) preserves
-the original statements, attribution, dependency pins, measured results, and
-accepting control. Those historical results do not establish a fresh workflow
-run. The integration preserves the native models and 1,000,000-step allowance;
-broader model authoring and integration remain tracked in issues #89 and #96.
+Run `lake exe workflow_declarative_up013_tests` and `lake exe workflow_up013_tests`
+from `formal/`. The [workflow scenario](../../Workflow/Tests/UP013/README.md) checks
+the retained evidence. Earlier recorded results keep their original models,
+programs and bounds. [Historical validation](VALIDATION.md) · [Standalone vesting
+record](../../Standalone/LinearVesting/UP013.md)

@@ -12,7 +12,7 @@ aiken build
 ```
 
 The generated `plutus.json` is ignored. The fixed blueprint at
-`../../UP012/Inputs/reusable.json` retains the three spend entries and their
+[`../Inputs/reusable.json`](../Inputs/reusable.json) retains the three spend entries and their
 complete definitions from that build. Its compiled code is the oracle for these
 fixtures. Each script is unparameterized Plutus V3. All three scripts have a datum
 encoded as constructor 0 with one bytes field named `controller`, and a typed
@@ -32,4 +32,4 @@ the failed applicability control. The terminal displays that control as ERROR;
 its saved assessment remains INCONCLUSIVE, never PASS.
 
 Aiken build completed successfully. All three compiled programs differ from one
-another and from every validator in the original `UP012/Inputs/plutus.json`.
+another and from every validator in the [original fixture](../Inputs/plutus.json).

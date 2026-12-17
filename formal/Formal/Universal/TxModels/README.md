@@ -18,13 +18,20 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM011.lean
+    TxM021.lean
 ```
 
 | File | Contents |
 | --- | --- |
 | [Index.lean](Index.lean) | Legacy metadata index and `Index.toJson` export |
 | [Common.lean](Common.lean) | Metadata fields, context assembly, and transaction builders |
+| [SpendingShape.lean](SpendingShape.lean) | Shared spending context with one script input, an optional fee input, and one or two outputs |
+| [OrderProfiles.lean](OrderProfiles.lean) | Exact program and action selection for output checks |
+| [ContinuationProfiles.lean](ContinuationProfiles.lean) | Separate narrow and wider Claim profiles and the other seven spending actions |
+| [ContinuationGuards.lean](ContinuationGuards.lean) | Proofs that original acceptance and redirect rejection cannot both hold on six action families |
+| [OutputAcceptance.lean](OutputAcceptance.lean) | Acceptance for arbitrary output lists on fixed inputs |
+| [OrderActions.lean](OrderActions.lean) | Output-parametric Spend, Cancel, Update and Ratify inputs |
+| [Receipt.lean](Receipt.lean) | Two-payment receipt context and its pinned compiled program |
 | [VestingTypes.lean](VestingTypes.lean) | Types, encodings, and datum helpers for the experimental vesting models |
 | [Runnable.lean](Runnable.lean) | Native builder, admission policy, and optional fixed script purpose |
 | [Artifacts/LinearVesting.lean](Artifacts/LinearVesting.lean) | Retained compiled-artifact allowlist shared by the vesting model exports |
@@ -45,6 +52,16 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-009 | `TxM009.spend` | [TxM009.lean](Definitions/TxM009.lean) |
 | TxM-010 | `TxM010.boundSpend` | [TxM010.lean](Definitions/TxM010.lean) |
 | TxM-011 | `TxM011.widerSpend` | [TxM011.lean](Definitions/TxM011.lean) |
+| TxM-012 | `TxM012.indexed` | [TxM012.lean](Definitions/TxM012.lean) |
+| TxM-013 | `TxM013.unordered` | [TxM013.lean](Definitions/TxM013.lean) |
+| TxM-014 | `TxM014.rotate` | [TxM014.lean](Definitions/TxM014.lean) |
+| TxM-015 | `TxM015.spend` | [TxM015.lean](Definitions/TxM015.lean) |
+| TxM-016 | `TxM016.spend` | [TxM016.lean](Definitions/TxM016.lean) |
+| TxM-017 | `TxM017.ctx` | [TxM017.lean](Definitions/TxM017.lean) |
+| TxM-018 | `TxM018.spend` | [TxM018.lean](Definitions/TxM018.lean) |
+| TxM-019 | `TxM019.context` | [TxM019.lean](Definitions/TxM019.lean) |
+| TxM-020 | `TxM020.spend` | [TxM020.lean](Definitions/TxM020.lean) |
+| TxM-021 | `TxM021.context` | [TxM021.lean](Definitions/TxM021.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.
@@ -53,8 +70,7 @@ Keep an existing ID's meaning stable; a changed model receives a new numbered ID
 `plutus_version` identifies the context format, not the full execution environment.
 
 Models describe families of script contexts. A description explains fixed features,
-variable values, and constructed relationships. The six open purpose models add
-no ledger-validity premise. Claim and Cancel remain experimental baseline vesting
+variable values, and constructed relationships. The open purpose families, including TxM-017, add no ledger-validity premise. Claim and Cancel remain experimental baseline vesting
 models; their constructor does not establish the property's validity premises.
 Property/model combinations own the resulting check's limitations.
 
@@ -66,9 +82,15 @@ Shared Lean discovery supplies the imports and binding from this one list.
 Update `Index.lean` when legacy metadata consumers also need the model.
 The index does not infer compatibility or select executable code.
 
-The six raw purpose models use `unparameterizedV3` admission and identify their
-fixed purpose. UP-001 uses that purpose to skip declared handlers. Spending
+TxM-017 admits unparameterized Plutus V3 programs and supplies six typed purpose cases.
+UP-001 checks the cases absent from each target’s declared handlers. The six earlier
+models retain their original fixed-purpose meanings for historical evidence. Spending
 schema requirements and pinned-artifact admission remain available for other models.
+
+TxM-018 uses one spending constructor for UP-013. Its shared family binds the
+script credential to the selected target. The two pinned vesting programs also
+admit Claim and Cancel with their original symbolic script credentials. Each
+admitted component has a separate applicability check within the pairing.
 
 Use `Formal.Universal.TxModels.Index.toJson` when a JSON consumer needs the catalogue.
 There is no separately authored model JSON list. The application checks the

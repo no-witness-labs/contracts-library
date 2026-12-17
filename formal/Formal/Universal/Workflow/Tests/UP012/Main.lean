@@ -3,11 +3,16 @@ import Formal.Universal.Workflow.Tests.UP012.Tests
 import Formal.Universal.Workflow.Tests.UP012.NegativeControl
 import Formal.Universal.Workflow.Tests.UP012.VaultTests
 import Formal.Universal.Workflow.Tests.UP012.ReusableTests
+import Formal.Universal.Workflow.Tests.UP012.SharedVacuity
 
 open Formal.Universal.Workflow.Tests.Support
 
 def main (args : List String) : IO Unit := do
+  if let ["--check-shared-vacuity", directory] := args then
+    Formal.Universal.Workflow.Tests.UP012.SharedVacuity.checkRun directory
+    return
   Formal.Universal.Workflow.Tests.UP012.Tests.run
+  Formal.Universal.Workflow.Tests.UP012.SharedVacuity.unit
   if args == ["--unit"] then
     Formal.Universal.Workflow.Tests.UP012.VaultTests.runUnit
     Formal.Universal.Workflow.Tests.UP012.ReusableTests.runUnit
