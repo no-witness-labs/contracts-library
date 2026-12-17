@@ -29,6 +29,8 @@ namespace Formal.LinearVesting.Tests
 open PlutusCore.ByteString (ByteString)
 open PlutusCore.Data (Data)
 open PlutusCore.Integer (Integer)
+open PlutusCore.UPLC.CekMachine (cekExecuteProgram)
+open CardanoLedgerApi.IsData.Class (toTerm)
 open CardanoLedgerApi.V1.Value (CurrencySymbol TokenName)
 open CardanoLedgerApi.V3
   (Address Credential POSIXTimeRange PubKeyHash ScriptContext ScriptHash TxInfo TxOut TxOutRef)
@@ -102,6 +104,24 @@ def cancel (d : VestingDatum) (range : POSIXTimeRange) (sigs : List PubKeyHash) 
   (⟨d, ref0, sh, val 2000000 1000, range, sigs, [], emptyInfo⟩ : CancelTx).ctx
 
 /-! ## Claim: amounts and time -/
+
+private def dDuplicateAssetKey : VestingDatum :=
+  { dKey with vesting := dKey.vesting ++ [⟨pol, tok, 0⟩] }
+
+/-- The compiled validator errors on a duplicate key even when the continuation
+retains the full balance. -/
+theorem validator_reject_claim_duplicate_asset_keys_partial :
+    cekExecuteProgram spendValidator
+      [toTerm (claim dDuplicateAssetKey (fromT 1500) [ben] [] [cont dDuplicateAssetKey 1000])]
+      5000000 = .Error := by
+  blaster
+
+/-- The compiled validator still checks asset keys at full vesting. -/
+theorem validator_reject_claim_duplicate_asset_keys_full :
+    cekExecuteProgram spendValidator
+      [toTerm (claim dDuplicateAssetKey (fromT 2000) [ben] [] [])] 5000000 = .Error := by
+  blaster
+
 
 /-- Half-way, 500 vested: a continuation keeping exactly 500 is enough. -/
 def claimHalfway := claim dKey (fromT 1500) [ben] [] [cont dKey 500]

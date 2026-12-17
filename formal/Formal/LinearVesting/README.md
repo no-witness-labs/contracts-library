@@ -73,7 +73,10 @@ transaction-shape hypotheses. Concrete checks in `Tests.lean` exercise the
 specified inputs.
 
 The Blaster proofs trust Z3 through `Blaster.Tactic.blasterProven`.
-The `Robustness`, `Functionality` and `MultiTx` modules use standard Lean axioms.
+The `Functionality` and `MultiTx` modules use standard Lean axioms. The aggregate
+remainder theorem in `Robustness` also uses the Blaster-checked arithmetic lemma
+`Spec.required_nonneg`. The duplicate-key rejection theorem uses standard Lean
+axioms.
 The chain results assume each step spends a continuation from the previous
 step and that the model accepts each step. [Chain definition](MultiTx.lean#L105-L123)
 
