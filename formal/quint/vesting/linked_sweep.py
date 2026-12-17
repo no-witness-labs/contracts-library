@@ -87,7 +87,7 @@ def chains(state):
     }
     if groups.keys() != domain:
         raise ValueError("wrong first-batch domain")
-    return [dict(first=rows, proposals=groups[rows]) for rows in sorted(groups)]
+    return [dict(firstTick=2, first=rows, proposals=groups[rows]) for rows in sorted(groups)]
 
 
 def check_results(stats, calls, accepted):
@@ -95,10 +95,14 @@ def check_results(stats, calls, accepted):
         raise ValueError(f"incomplete linked replay: {stats}")
 
 
-def replay_groups(runner, groups):
-    report = json.loads(subprocess.run(
+def run_native(runner, groups):
+    return json.loads(subprocess.run(
         [runner], input=json.dumps(groups), text=True, check=True, stdout=subprocess.PIPE,
     ).stdout)
+
+
+def replay_groups(runner, groups):
+    report = run_native(runner, groups)
     initial = report["initial"]
     follow = report["follow"]
     check_results(initial, 2 * len(groups), 2 * len(groups))

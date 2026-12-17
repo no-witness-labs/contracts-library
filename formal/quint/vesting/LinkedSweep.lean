@@ -16,6 +16,7 @@ structure Proposal where
   deriving Lean.FromJson
 
 structure Chain where
+  firstTick : Nat
   first : List (Int × Int)
   proposals : Array Proposal
   deriving Lean.FromJson
@@ -86,10 +87,16 @@ def main : IO Unit := do
   let mut initial : Stats := {}
   let mut next : Stats := {}
   for group in groups do
-    let (producer, checked) ← checkBatch lock "01" ⟨2, group.first, true⟩ initial
+    let (producer, checked) ←
+      if group.firstTick == 0 then do
+        unless group.first == [(3,2), (3,2)] do throw (IO.userError "unexpected initial lock")
+        pure (lock, initial)
+      else
+        checkBatch lock "01" ⟨group.firstTick, group.first, true⟩ initial
     initial := checked
     -- Siblings are independent alternatives from the same accepted outputs.
     for proposal in group.proposals do
+      if proposal.tick < group.firstTick then throw (IO.userError "time moved backwards")
       let (_, updated) ← checkBatch producer "02" proposal next
       next := updated
   let elapsed := (← IO.monoMsNow) - start
