@@ -47,11 +47,14 @@ def checkClaim (name : String) (d : VestingDatum) (ctx : ScriptContext)
   let (model, accepted, steps) ← compareClaim name d ctx expected
   IO.println s!"{name}: expected={expected}, spec={model}, validator={accepted}, steps={steps}"
 
+def outputsFor (d : VestingDatum) (rows : List (Int × Int)) : List TxOut :=
+  rows.map fun (a, b) =>
+    ⟨⟨.ScriptCredential sh, none⟩, value a b, .OutputDatum (datumData d), none⟩
+
 def batchContext (k : Nat) (rows : List (Int × Int)) : ScriptContext :=
   let inputs := (List.range k).map fun i =>
     ownInput ⟨ref0.txOutRefId, Int.ofNat i⟩ sh (value 3 1) datum
-  let outputs : List TxOut := rows.map fun (a, b) =>
-    ⟨⟨.ScriptCredential sh, none⟩, value a b, .OutputDatum (datumData datum), none⟩
+  let outputs := outputsFor datum rows
   spendCtx emptyInfo inputs outputs [] (fromT 1500) [ben] .claim ref0 datum
 
 def replay (name : String) (k : Nat) (rows : List (Int × Int)) (expected : Bool) : IO Unit :=

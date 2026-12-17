@@ -34,7 +34,7 @@ def candidates(state):
                 yield dict(inputs=k, rows=rows, allowed=seen[k, rows])
 
 
-def build(directory):
+def build(directory, module="BatchSweep"):
     # Reuse the prepared M1.2 environment without editing its Lake project.
     for name in ("lake-manifest.json", "lean-toolchain"):
         shutil.copyfile(name, directory / name)
@@ -44,16 +44,16 @@ def build(directory):
     fixture = Path("Scripts/linear_vesting_spend.flat")
     shutil.copyfile(fixture, directory / fixture)
     config = Path("lakefile.toml").read_text()
-    (directory / "lakefile.toml").write_text(config + """
+    (directory / "lakefile.toml").write_text(config + f"""
 [[lean_lib]]
 name = "BatchReplay"
 
 [[lean_exe]]
 name = "batch-sweep"
-root = "BatchSweep"
+root = "{module}"
 """)
     (directory / "BatchReplay.lean").write_text(pinned_source(directory))
-    shutil.copyfile(HERE / "BatchSweep.lean", directory / "BatchSweep.lean")
+    shutil.copyfile(HERE / f"{module}.lean", directory / f"{module}.lean")
     subprocess.run(["lake", "build", "-q", "batch-sweep"], cwd=directory, check=True)
     return directory / ".lake/build/bin/batch-sweep"
 
