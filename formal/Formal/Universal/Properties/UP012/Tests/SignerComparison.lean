@@ -60,6 +60,13 @@ private def vault (hash : ByteString) : TxM009.SpendLeaves := {
   script := hash, prevTx := bytes 32 10, txId := bytes 32 11
   inputAda := 5200000, fee := 200000, validFrom := 0 }
 
+private def cancel (hash : ByteString) : TxM008.CancelLeaves := {
+  beneficiary := bytes 28 3, locker := bytes 28 4, name := bytes 1 1
+  total := 10, start := 0, finish := 100, recovery := 200
+  script := hash, prevTx := bytes 32 10, txId := bytes 32 11
+  scriptAda := 3000000, feeInputAda := 2000000
+  fee := 200000, now := 250, signer := bytes 28 4 }
+
 -- The pins select only a program and hash. The builder selects the action.
 theorem vaultSpend : comparison TxM009.spend vault .vault :=
   ofMatched _ _ _ (fun _ => rfl) (by native_decide)
@@ -68,6 +75,12 @@ theorem exampleClaim : comparison TxM007.claim ContinuationCheck.claim .exampleC
   ofMatched _ _ _ (fun _ => rfl) (by native_decide)
 
 theorem referenceClaim : comparison TxM007.claim ContinuationCheck.claim .referenceCancel :=
+  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+
+theorem exampleCancel : comparison TxM008.cancel cancel .exampleCancel :=
+  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+
+theorem referenceCancel : comparison TxM008.cancel cancel .referenceCancel :=
   ofMatched _ _ _ (fun _ => rfl) (by native_decide)
 
 end Formal.Universal.Properties.UP012.Tests.SignerWidth
