@@ -24,9 +24,12 @@ module batch {
   pure def required(asset: int): int =
     totals.get(asset) - totals.get(asset) / 2
 
-  val enoughOutputs = positions.size() >= inputs
-  val funded = positions.forall(i =>
-    assets.forall(a => outputs.get(i).get(a) >= required(a)))
+  pure def enough(k, rows) = rows.keys().size() >= k
+  pure def coversRemainders(rows) = rows.keys().forall(i =>
+    assets.forall(a => rows.get(i).get(a) >= required(a)))
+
+  val enoughOutputs = enough(inputs, outputs)
+  val funded = coversRemainders(outputs)
 
   // Sum over positions so two identical outputs both contribute.
   def retained(asset: int): int =
