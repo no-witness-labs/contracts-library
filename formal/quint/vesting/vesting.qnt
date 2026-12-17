@@ -12,10 +12,13 @@ module vesting {
 
   pure def vested(t: int): int = total * t / duration
 
+  pure def allowance(t: int, balance: int): int =
+    vested(t) - (total - balance)
+
   // Each tick denotes the finite lower bound of a claim's validity range.
   action claim(accountForHistory: bool): bool = {
     nondet t = time.to(duration).oneOf()
-    val available = if (accountForHistory) vested(t) - (total - locked)
+    val available = if (accountForHistory) allowance(t, locked)
                     else if (vested(t) < locked) vested(t) else locked
     nondet amount = 0.to(available).oneOf()
     all {

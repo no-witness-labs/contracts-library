@@ -25,7 +25,7 @@ def export(directory, name, model, *options):
         "--verbosity=0", f"--out-itf={path}", *options,
     ], cwd=HERE, check=True)
     trace = json.loads(path.read_text())
-    status = "ok" if name == "chain" else "observed"
+    status = "observed" if any(opt.startswith("--observation=") for opt in options) else "ok"
     if trace["#meta"]["format"] != "ITF" or trace["#meta"]["status"] != status:
         raise ValueError(f"{name}: unexpected Quint result")
     states = trace["states"]
@@ -77,6 +77,44 @@ def chain_cases(states, control):
         yield i, tick, balance, remaining, expected
 
 
+def sweep_cases(state):
+    """Cross-check both the candidate set and its labels using the I2 inequality."""
+    cases = {}
+    for row in state["cases"]["#set"]:
+        tick = integer(row["tick"], 0, 4)
+        previous = integer(row["previous"], 1, 7)
+        remaining = integer(row["remaining"], 0, previous)
+        key = (tick, previous, remaining)
+        if key in cases:
+            raise ValueError(f"duplicate case {key}")
+        within_schedule = (7 - remaining) * 4 <= 7 * tick
+        if row["allowed"] is not within_schedule:
+            raise ValueError(f"Quint and I2 disagree at {key}")
+        cases[key] = row["allowed"]
+
+    # Earlier ticks do not appear in a script call. Collapse histories that
+    # reach the same balance before the same proposed claim.
+    domain = {
+        (tick, previous, remaining)
+        for tick in range(5)
+        for previous in range(1, 8)
+        if (7 - previous) * 4 <= 7 * tick
+        for remaining in range(previous + 1)
+    }
+    if cases.keys() != domain:
+        differences = sorted(cases.keys() ^ domain)
+        raise ValueError(f"incomplete or unexpected sweep: {differences}")
+    return sorted(cases.items())
+
+
+def generate_sweep(directory):
+    state, = export(directory, "sweep", "sweep", "--max-steps=0", "--max-samples=1")
+    for (tick, previous, remaining), allowed in sweep_cases(state):
+        name = f"i2-{tick}-{previous}-{remaining}"
+        yield (f'#eval BatchReplay.claimStep "{name}" {tick} {previous} '
+               f'{remaining} {str(allowed).lower()}')
+
+
 def generate(directory):
     for name, (observation, expected) in BATCH.items():
         state, = export(directory, name, "batch", "--max-steps=1", "--max-samples=50000",
@@ -126,14 +164,16 @@ example : spendValidator = replayPin.script := by rfl
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export-only", action="store_true", help="print Lean calls without running them")
+    parser.add_argument("--sweep", action="store_true", help="check all finite I2 claim cases")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        calls = list(generate(directory))
+        calls = list(generate_sweep(directory) if args.sweep else generate(directory))
         if args.export_only:
             print(*calls, sep="\n")
         else:
             replay(directory, calls)
+            print(f"Matched {len(calls)} generated calls against the spec and validator.")
 
 
 if __name__ == "__main__":

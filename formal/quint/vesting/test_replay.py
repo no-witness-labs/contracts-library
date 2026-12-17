@@ -2,7 +2,7 @@
 
 import unittest
 
-from replay import batch_case, chain_cases, integer, ordered_values
+from replay import batch_case, chain_cases, integer, ordered_values, sweep_cases
 
 
 def number(n):
@@ -47,6 +47,42 @@ class TraceTests(unittest.TestCase):
             list(chain_cases(trace, True))
         trace.append(point(3, 0))
         self.assertEqual(list(chain_cases(trace, True))[-1], (2, 3, 3, 0, False))
+
+
+class SweepTests(unittest.TestCase):
+    def setUp(self):
+        # Independent table of minimum balances at ticks 0 through 4.
+        self.rows = [
+            dict(tick=number(tick), previous=number(previous),
+                 remaining=number(remaining), allowed=remaining >= minimum)
+            for tick, minimum in enumerate([7, 6, 4, 2, 0])
+            for previous in range(max(1, minimum), 8)
+            for remaining in range(previous + 1)
+        ]
+        self.state = {"cases": {"#set": self.rows}}
+
+    def test_all_live_balances_and_both_sides_of_threshold(self):
+        cases = dict(sweep_cases(self.state))
+        self.assertEqual(len(cases), 117)
+        self.assertEqual(sum(cases.values()), 70)
+        self.assertTrue(cases[3, 3, 2])
+        self.assertFalse(cases[3, 3, 1])
+        self.assertTrue(cases[4, 1, 0])
+
+    def test_missing_case_fails(self):
+        self.rows.pop()
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            sweep_cases(self.state)
+
+    def test_duplicate_case_fails(self):
+        self.rows.append(self.rows[0])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            sweep_cases(self.state)
+
+    def test_wrong_prediction_fails(self):
+        self.rows[0]["allowed"] = True
+        with self.assertRaisesRegex(ValueError, "disagree"):
+            sweep_cases(self.state)
 
 
 if __name__ == "__main__":
