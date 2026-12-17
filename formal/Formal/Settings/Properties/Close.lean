@@ -14,7 +14,7 @@ is among the inputs (`hown`), and the redeemer decodes to `Close` (`hr`).
 The mint side of the same transaction (`Burn`) is in `Burn.lean`.
 -/
 
-namespace Formal.Settings.Close
+namespace Formal.Settings.Properties.Close
 
 open PlutusCore.Data (Data)
 open CardanoLedgerApi.V3
@@ -102,4 +102,4 @@ theorem close_accepts {d : SettingsDatum} {sh : ScriptHash} {name : Data} {q : I
   apply spend_accepts hown hd hr
   simp [spendOk, closeOk, (authorized_iff _ _).mpr ha, hsh, hm, hq]
 
-end Formal.Settings.Close
+end Formal.Settings.Properties.Close

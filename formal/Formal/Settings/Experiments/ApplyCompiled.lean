@@ -1,13 +1,13 @@
 import Blaster
-import Formal.Settings.ApplyFixture
+import Formal.Settings.Experiments.ApplyFixture
 
-namespace Formal.Settings.Apply
+namespace Formal.Settings.Experiments.ApplyCompiled
 
 open CardanoLedgerApi.IsData.Class (IsData)
 open CardanoLedgerApi.V1.Time (POSIXTimeRange)
 open CardanoLedgerApi.V3 (ScriptHash)
 open PlutusCore.Data (Data)
-open Formal.Settings.ApplyFixture
+open Formal.Settings.Experiments.ApplyFixture
 open Formal.Settings.Spec
 
 /-- Unit termination of the pinned program on the authorized two-input Apply fixture. -/
@@ -95,4 +95,4 @@ theorem agrees_with_spec (pending : Option Data) (deadline : Option Int) (range 
 #print axioms promotes_pending
 #print axioms agrees_with_spec
 
-end Formal.Settings.Apply
+end Formal.Settings.Experiments.ApplyCompiled

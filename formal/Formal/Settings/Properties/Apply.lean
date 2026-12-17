@@ -13,7 +13,7 @@ is among the inputs (`hown`), the datum decodes to `d` (`hd`), and the redeemer
 decodes to `Apply { out_ix }` (`hr`).
 -/
 
-namespace Formal.Settings.Apply
+namespace Formal.Settings.Properties.Apply
 
 open PlutusCore.Data (Data)
 open CardanoLedgerApi.V1.Value (withoutLovelace lovelaceOf)
@@ -209,4 +209,4 @@ theorem apply_accepts {next : Data} {t now : Int} {o : TxOut}
   simp [spendOk, applyOk, continuationDatum,
     (authorized_iff _ _).mpr ha, hnow, hn, ht, hle, hv, ho, haddr, hassets, hada, hor, hod]
 
-end Formal.Settings.Apply
+end Formal.Settings.Properties.Apply

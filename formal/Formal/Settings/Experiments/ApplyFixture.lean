@@ -1,7 +1,7 @@
 import Formal.Settings.Spec
 import Formal.Settings.Script
 
-namespace Formal.Settings.ApplyFixture
+namespace Formal.Settings.Experiments.ApplyFixture
 
 open CardanoLedgerApi.IsData.Class (IsData toTerm)
 open CardanoLedgerApi.V1.Time (after)
@@ -122,6 +122,6 @@ def check : IO Unit := do
     require (specAccepts parameters ctx == expected) s!"{label}: unexpected model result"
     IO.println s!"{label}: {if accepted then "accepted" else "rejected"}"
 
-end Formal.Settings.ApplyFixture
+end Formal.Settings.Experiments.ApplyFixture
 
 def main : IO Unit := Formal.Settings.ApplyFixture.check

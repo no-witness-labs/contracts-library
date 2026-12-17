@@ -15,7 +15,7 @@ decodes to `Propose { out_ix }` (`hr`).
 The pending pair of `d` is not read: a new proposal replaces it.
 -/
 
-namespace Formal.Settings.Propose
+namespace Formal.Settings.Properties.Propose
 
 open PlutusCore.Data (Data)
 open CardanoLedgerApi.V1.Value (withoutLovelace lovelaceOf)
@@ -201,4 +201,4 @@ theorem propose_accepts {upper t : Int} {next : Data} {o : TxOut}
   simp [spendOk, proposeOk, continuationDatum, (authorized_iff _ _).mpr ha,
     hupper, ho, haddr, hassets, hada, hor, hod, datumOfData_datumData, hdelay, hv, hne]
 
-end Formal.Settings.Propose
+end Formal.Settings.Properties.Propose

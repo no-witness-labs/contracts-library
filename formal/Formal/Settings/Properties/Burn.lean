@@ -15,7 +15,7 @@ Each theorem has the same two hypotheses: the script runs as a minting policy
 trace file.
 -/
 
-namespace Formal.Settings.Burn
+namespace Formal.Settings.Properties.Burn
 
 open PlutusCore.Data (Data)
 open CardanoLedgerApi.V3
@@ -61,4 +61,4 @@ theorem burn_accepts {name : Data}
     specAccepts p ctx = true := by
   simp [specAccepts, specMint, mintEndpointOk, burnOk, hsi, hr, hm]
 
-end Formal.Settings.Burn
+end Formal.Settings.Properties.Burn

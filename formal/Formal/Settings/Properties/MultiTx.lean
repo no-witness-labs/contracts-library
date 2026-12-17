@@ -1,9 +1,9 @@
 import CardanoLedgerApi.V3
 import Formal.Settings.Spec
 import Formal.Settings.Common
-import Formal.Settings.Mint
-import Formal.Settings.Propose
-import Formal.Settings.Apply
+import Formal.Settings.Properties.Mint
+import Formal.Settings.Properties.Propose
+import Formal.Settings.Properties.Apply
 
 /-!
 # Settings: properties across transactions
@@ -38,7 +38,7 @@ With the ledger fact "an input is spent only once", no second launch is possible
 A proof of unique supply requires a ledger model with NFT conservation.
 -/
 
-namespace Formal.Settings.MultiTx
+namespace Formal.Settings.Properties.MultiTx
 
 open PlutusCore.Data (Data)
 open CardanoLedgerApi.V1.Value (Value lovelaceOf withoutLovelace)
@@ -332,4 +332,4 @@ theorem apply_uses_latest_proposal {s s' : Step} {j : Int}
     rw [hd'] at hn
     simp at hn
 
-end Formal.Settings.MultiTx
+end Formal.Settings.Properties.MultiTx

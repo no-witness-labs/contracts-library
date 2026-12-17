@@ -12,7 +12,7 @@ Each theorem has the same two hypotheses: the script runs as the minting policy
 `policy` (`hsi`), and the redeemer decodes to `Mint { out_ix }` (`hr`).
 -/
 
-namespace Formal.Settings.Mint
+namespace Formal.Settings.Properties.Mint
 
 open PlutusCore.Data (Data)
 open CardanoLedgerApi.V3
@@ -177,4 +177,4 @@ theorem mint_accepts {i : TxInInfo} {o : TxOut} {c : Data}
     (authorized_iff _ _).mpr ha, hsi, hr, hm, hs, ho, haddr, hnft, hor, hod,
     datumOfData_datumData, hv]
 
-end Formal.Settings.Mint
+end Formal.Settings.Properties.Mint
