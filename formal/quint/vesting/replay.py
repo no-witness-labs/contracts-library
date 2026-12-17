@@ -100,7 +100,7 @@ def generate(directory):
                    f'{remaining} {str(expected).lower()}')
 
 
-def replay(directory, calls):
+def replay(directory, calls, *, capture_output=False):
     blueprint = json.loads((HERE.parents[2] / "onchain/plutus.json").read_text())
     validator, = [
         v for v in blueprint["validators"]
@@ -118,7 +118,7 @@ def replay(directory, calls):
 example : spendValidator = replayPin.script := by rfl
 """
     subprocess.run(
-        ["lean", "--stdin"], cwd=directory, check=True, text=True,
+        ["lean", "--stdin"], cwd=directory, check=True, text=True, capture_output=capture_output,
         input=source + pin + "\n".join(calls) + "\n",
     )
 
