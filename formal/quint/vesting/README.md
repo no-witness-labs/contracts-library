@@ -43,7 +43,11 @@ At tick three, five units have vested. After the first withdrawal of four units,
 
 ## The control detects double counting
 
-In a temporary copy, replace `vested(t) - (total - locked)` with `if (vested(t) < locked) vested(t) else locked`. The modified guard lets each claim draw the entire vested amount up to the remaining balance. Repeat the simulation with seed 178. Quint reports a violation on the trace with seed `0x154`.
+The `withoutHistory` action lets each claim draw the entire vested amount up to the remaining balance. Run this control to reproduce the invariant violation with seed `0x154`.
+
+```sh
+quint run vesting.qnt --step=withoutHistory --backend=typescript --max-steps=6 --max-samples=1 --seed=0x154 --invariant=preservesRemainder
+```
 
 The control follows the same first two steps. At step three it takes the remaining three units at tick three, leaving zero when two must stay locked. This counterexample concerns the modified model.
 
