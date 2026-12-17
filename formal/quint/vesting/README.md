@@ -47,8 +47,72 @@ In a temporary copy, replace `vested(t) - (total - locked)` with `if (vested(t) 
 
 The control follows the same first two steps. At step three it takes the remaining three units at tick three, leaving zero when two must stay locked. This counterexample concerns the modified model.
 
-## A second trial should test batching
+## TLC covers every reachable state of the small schedule
 
-Quint gave us a short, reproducible sequence that explains why earlier withdrawals matter. The [Lean chain theorem](https://github.com/no-witness-labs/contracts-library/blob/68a8d15c938d044c2777552ea75c5ae3cf160636/formal/Formal/LinearVesting/MultiTx.lean#L176-L201) already covers arbitrary lengths of linked claims accepted by its model. The [compiled validator proofs](https://github.com/no-witness-labs/contracts-library/blob/68a8d15c938d044c2777552ea75c5ae3cf160636/formal/Formal/LinearVesting/README.md#transaction-shapes) have explicit transaction bounds.
+On 2026-12-17, we used the same Quint and Java versions with the TLA+ model checker (TLC). Run the commands below from this directory with Quint 0.35.0 on the path. Quint uses Apalache 0.62.4 to translate the model.
 
-A small follow-up is worthwhile. Model two instances sharing a datum and check both the continuation count and the remainder in each output under C4. Replay representative traces against Aiken to check the correspondence. This trial checks only the Quint balance model and establishes no new guarantee about compiled validator behavior.
+```sh
+quint verify vesting.qnt --backend=tlc --invariant=preservesRemainder
+quint typecheck batch.qnt
+quint verify batch.qnt --backend=tlc --invariant=preservation
+```
+
+TLC exhausted the queue after 21 distinct states for the seven-unit schedule. This covers arbitrarily many repeated steps in the finite model. Its state records only time and balance. Different histories that reach the same pair have the same possible next steps.
+
+## More assets and outputs increase the search cost
+
+The [batch model](batch.qnt) isolates C4 for a single partial claim. It starts after grouping by full address and inline datum. Each candidate has one to three matching inputs and zero to four matching outputs. Each input schedules three units of one asset and one of another. Halfway through vesting, the required remainders are two and one.
+
+Each output can hold zero, one or two units of each asset. Its position distinguishes it from other outputs with equal quantities. The model checks that the count and per-output conditions imply the aggregate lower bound for each asset. It omits address matching, transaction balancing and all other validator rules.
+
+TLC checked every candidate in three finite domains. Each run ended with zero states on the queue and no violation. The times below are single-run checker timings, excluding translation and startup. To reproduce the variants, change only the indicated constant in a copy of `batch.qnt` and repeat the last command.
+
+| Variant | Distinct candidates | Meet both conditions | Checker time |
+| --- | ---: | ---: | ---: |
+| One asset, `totals = Map(1 -> 3)` | 363 | 9 | 1.18 s |
+| Two assets, as committed | 22,143 | 82 | 1.76 s |
+| Two assets, `maxOutputs = 5` | 199,290 | 178 | 3.27 s |
+
+We cross-checked the counts by enumeration. With two assets, each output has nine possible balances and two that meet the remainder rule. For each input count `k`, sum `9^n` over all output counts `n` for the first count and `2^n` over `n ≥ k` for the second. The additional output position grew the search space roughly ninefold.
+
+## Three controls show why the rules work together
+
+Run each of these deliberately false properties on the default batch model. Each command should report an invariant violation. The simulator checks the initial candidate before the stuttering step.
+
+```sh
+for rule in countAlone fundingAlone aggregateAlone; do
+  quint run batch.qnt --backend=typescript --max-steps=1 --max-samples=1000 --seed=178 --invariant="$rule"
+done
+```
+
+- **Count only.** Four outputs for three inputs retain five units of the first asset when six must remain.
+- **Funding only.** One funded output cannot preserve the remainders of two inputs.
+- **Aggregate and count only.** The group retains enough in total while individual outputs fall short.
+
+## Five examples agree with the compiled validator
+
+[BatchReplay.lean](BatchReplay.lean) manually translates the three simulator examples and two positive controls into spending contexts. The replay uses the M1.2 builders, two native tokens under one policy, extra ADA and an authorized beneficiary. It evaluates the first input at time 1500 on a 1000–2000 schedule. Each replay runs one script invocation. The extra-output example would need additional funding in a balanced transaction.
+
+| Case | Inputs | Matching output balances | Lean spec and compiled result | CEK steps |
+| --- | ---: | --- | --- | ---: |
+| Exact funding | 3 | (2,1) × 3 | Accept | 11,659 |
+| Extra continuation | 3 | (2,1) × 4 | Accept | 14,769 |
+| Count only | 3 | (2,1), (1,1), (2,2), (0,0) | Reject | 8,192 |
+| Funding only | 2 | (2,1) | Reject | 2,342 |
+| Aggregate and count only | 1 | (1,0), (0,1), (2,0), (0,1) | Reject | 4,518 |
+
+The script hash was `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1`. The loop reports a cutoff separately from a CEK error. A mismatch, unexpected return value or cutoff fails the replay.
+
+The replay imports the [M1.2 modules at 359d2fd](https://github.com/no-witness-labs/contracts-library/tree/359d2fdb664712e92c02320ec7971aff7fcfb6c1/formal). Use a separate checkout at that revision with Lean 4.24.0 and Z3 4.15.2. From its `formal/` directory, set `REPLAY` to the absolute path of this experiment's `BatchReplay.lean` and run the following commands. Our run reused compiled modules with matching sources, dependency pins and fixture bytes.
+
+```sh
+python3 scripts/prepare-vesting-snapshot.py
+lake build +Formal.LinearVesting.Tests
+lake env lean "$REPLAY"
+```
+
+## Decision for future experiments
+
+Use Quint to explore state transitions, check small finite domains exhaustively and select concrete examples for replay. Keep a deliberately false property beside each important rule to check that the model can expose the difference. Record the bounds and the mapping from model state to script inputs.
+
+Use Lean for general statements about arbitrary list lengths and chains. Use Blaster for agreement with compiled bytes on explicitly stated shapes. The five concrete evaluations extend the examples we have checked. General agreement for arbitrary script contexts remains open.
