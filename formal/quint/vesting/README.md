@@ -45,7 +45,49 @@ lake env python3 -B "$EXPERIMENT/replay.py" --sweep
 
 Quint exports all 117 candidates in one initial state. The five fixed examples run separately. Each `i2-` label gives the tick, previous balance and proposed remainder. At tick three, `i2-3-3-2` passes and `i2-3-3-1` fails the vesting rule. The command succeeds when all 117 outcomes match.
 
-This check fixes the beneficiary, authorization, address, asset, schedule and output shape. It covers every withdrawal within those bounds. Batches and other script contexts need separate checks.
+This check fixes the beneficiary, authorization, address, asset, schedule and output shape. It covers every withdrawal within those bounds. The next experiment varies batch size and output balances.
+
+</details>
+
+## Do all inputs in a batch agree?
+
+At the halfway point, each matching output must retain at least two units of asset A and one of B. The number of matching outputs must cover the input count. The Lean spec and compiled validator matched Quint on all **44,286 spending calls** across **22,143 candidate batches**.
+
+<details>
+<summary>Reproduce the two-asset check and inspect its cost</summary>
+
+### Finite domain
+
+[Quint](batch_sweep.qnt) enumerates one to three inputs and zero to four outputs in one initial state. The output positions are distinct, even when their balances match. Each output has nine possible balances, with zero to two units of each asset. The inputs share a full address, an inline datum and a schedule with original totals of three and one.
+
+[Python](batch_sweep.py) checks the full cross product and each predicted outcome against [rule C4](https://github.com/no-witness-labs/contracts-library/blob/97284637a1dde710704b211da69a3a7d28ed360e/docs/vesting/spec.md#L186). [Native Lean](BatchSweep.lean) keeps the transaction fixed and evaluates each spending reference, including every input of a rejected batch. A disagreement or execution cutoff fails the run.
+
+### Run the comparison
+
+Use Quint 0.35.0 on the path, Python 3.10 or later and the [M1.2 checkout](https://github.com/no-witness-labs/contracts-library/tree/359d2fdb664712e92c02320ec7971aff7fcfb6c1/formal) with Lean 4.24.0 and Z3 4.15.2. Set `EXPERIMENT` to the absolute path of this guide’s directory. Run from the M1.2 checkout’s `formal/` directory.
+
+```sh
+python3 scripts/prepare-vesting-snapshot.py
+lake build +Formal.LinearVesting.Tests
+LEAN_NUM_THREADS=4 python3 -B "$EXPERIMENT/batch_sweep.py"
+```
+
+The runner builds in a temporary copy of the prepared Lean project. It checks the script hash and verifies that the program loaded by Lean equals the script in this checkout’s blueprint.
+
+| Inputs | Candidates | Accept | Reject | Spending calls | Evaluation time |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 7,381 | 30 | 7,351 | 7,381 | 4.631 s |
+| 2 | 7,381 | 28 | 7,353 | 14,762 | 9.120 s |
+| 3 | 7,381 | 24 | 7,357 | 22,143 | 14.237 s |
+| Total | 22,143 | 82 | 22,061 | 44,286 | 27.988 s |
+
+The 82 accepted batches account for 158 accepted calls. The run at [`2e75f9e`](https://github.com/no-witness-labs/contracts-library/commit/2e75f9e17e64a085419b20d7154a6f699b2fe541) took 13.88 s for Quint export and validation and 80.84 s for the native build including the cache copy. Evaluation times include context construction, the spec and the CEK interpreter. They exclude process startup and JSON parsing. The longest call used 14,915 of 5,000,000 steps.
+
+### Where the search grows
+
+Each extra output position multiplies the number of combinations at that size by nine. With five outputs allowed, the domain grows to 199,290 candidates. The larger run below checks the model only.
+
+These calls assume authorization, a fixed time, and matching inputs and outputs. They omit wallet funding, ledger balancing and other addresses. This experiment checks one batch at a time.
 
 </details>
 
@@ -203,11 +245,11 @@ For batches, Quint searches up to 50,000 samples per observation with seed 178. 
 
 For successive claims, seed `0x154` selects the traces above. Tick `t` maps to the inclusive validity lower bound `1000 + 250 × t`. The previous balance becomes the input quantity. A positive next balance produces one matching output. Zero produces no continuation. Repeated states after closure produce no further script calls. The control ends at the first invariant violation.
 
-Ten Python tests cover decoding, transitions and the I2 case set. Two Lean controls deliberately invert an expectation and exhaust a one-step budget. The harness checks for the specific failure in each case.
+Thirteen Python tests cover decoding, transitions and both case sets. Two Lean controls deliberately invert an expectation and exhaust a one-step budget. The harness checks for the specific failure in each case.
 
 ### What the checks establish
 
-The replay compares individual script invocations. It carries balances between calls and reuses a synthetic input reference. It checks the first spending purpose in each batch. It assumes matching addresses and datums, valid authorization and a fixed schedule. It does not construct a ledger-valid transaction chain or prove agreement for untested contexts.
+The replay compares individual script invocations. It carries balances between calls and reuses a synthetic input reference. The seven-trace replay checks the first spending purpose in each batch. The full batch run checks every spending purpose. It assumes matching addresses and datums, valid authorization and a fixed schedule. It does not construct a ledger-valid transaction chain or prove agreement for untested contexts.
 
 </details>
 
