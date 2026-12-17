@@ -12,6 +12,8 @@ Across **21,594 second claims**, Quint, the Lean spec and the pinned validator a
 
 The [run at `6e3df4c1`](https://github.com/no-witness-labs/contracts-library/commit/6e3df4c10058c4c88db4ac5ea00c98a882cb2d1e) checked 40 first-claim and 48,546 second-claim spending purposes. Export and validation took 18.18 s, native compilation and cache copying took 127.18 s, and evaluation took 31.17 s. No call exhausted the step limit.
 
+[Continue to the finite model of repeated claims](history.md) to explore histories of arbitrary length.
+
 ## Same balance, different outcomes
 
 Each initial lock holds three units of A and two of B. At tick 2 of 4, the first claim leaves three outputs holding (2, 1) each. Each row below is an alternative second claim from that state.
