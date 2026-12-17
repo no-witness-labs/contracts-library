@@ -1,0 +1,73 @@
+import Formal.Universal.Properties.UP012.Tests.SignerWidth
+import Formal.Universal.Properties.ContinuationCheck
+
+namespace Formal.Universal.Properties.UP012.Tests.SignerWidth
+
+open CardanoLedgerApi.V3 (ScriptContext validScriptContext)
+open CardanoLedgerApi.IsData.Class (toTerm)
+open PlutusCore.ByteString (ByteString)
+open PlutusCore.UPLC.CekMachine (cekExecuteProgram)
+open TxModels.OutputAcceptance (Case)
+open TxModels
+open Support (ledgerFuel signatoriesOf)
+open ContinuationCheck (accepts rejects bytes isUnit unitSound errors errorSound)
+
+variable {α : Type} (base : α → ScriptContext) (sample : ByteString → α) (pin : Case)
+
+/-- Support both signer counts independently. Keep rejection of the one-signer
+    sample distinct from the universal proof on the registered narrow family. -/
+def comparison : Prop :=
+  let program := pin.target.1
+  let accept := accepts program ledgerFuel
+  let single := base (sample pin.target.2)
+  applicability validScriptContext accept base ∧
+  rejects program ledgerFuel (withoutFirstSigner single) ∧
+  applicability validScriptContext accept (prefixed base) ∧
+  ¬ statement validScriptContext accept (rejects program ledgerFuel) (optional base)
+
+private def matched : Bool :=
+  let (program, hash) := pin.target
+  let p := sample hash
+  let single := base p
+  let extra := prefixed base (p, bytes 28 1)
+  validScriptContext single &&
+    validScriptContext (withoutFirstSigner single) &&
+    errors program ledgerFuel (withoutFirstSigner single) &&
+    isUnit (cekExecuteProgram program [toTerm single] ledgerFuel) &&
+    validScriptContext extra &&
+    isUnit (cekExecuteProgram program [toTerm extra] ledgerFuel)
+
+private theorem ofMatched (one : ∀ p, (signatoriesOf (base p)).length = 1)
+    (h : matched base sample pin = true) : comparison base sample pin := by
+  simp only [matched, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨valid, changed⟩, rejected⟩, accepted⟩, validExtra⟩, acceptedExtra⟩ := h
+  let p := sample pin.target.2
+  let q := (p, bytes 28 1)
+  have signed : signatoriesOf (base p) ≠ [] := by
+    intro empty
+    have len := one p
+    simp [empty] at len
+  refine ⟨premises_apply _ _ _ p valid (unitSound _ accepted) signed changed,
+    errorSound _ _ _ rejected,
+    premises_apply _ _ _ q validExtra (unitSound _ acceptedExtra) (List.cons_ne_nil _ _) valid, ?_⟩
+  intro all
+  exact acceptedRemoval_refutes pin.target.1 ledgerFuel validScriptContext (prefixed base) q
+    validExtra (unitSound _ acceptedExtra) (List.cons_ne_nil _ _) valid (unitSound _ accepted)
+    ((statement_iff _ _ _ _).mp all).2
+
+private def vault (hash : ByteString) : TxM009.SpendLeaves := {
+  owner := bytes 28 3, signer := bytes 28 3, recipient := bytes 28 4
+  script := hash, prevTx := bytes 32 10, txId := bytes 32 11
+  inputAda := 5200000, fee := 200000, validFrom := 0 }
+
+-- The pins select only a program and hash. The builder selects the action.
+theorem vaultSpend : comparison TxM009.spend vault .vault :=
+  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+
+theorem exampleClaim : comparison TxM007.claim ContinuationCheck.claim .exampleCancel :=
+  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+
+theorem referenceClaim : comparison TxM007.claim ContinuationCheck.claim .referenceCancel :=
+  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+
+end Formal.Universal.Properties.UP012.Tests.SignerWidth
