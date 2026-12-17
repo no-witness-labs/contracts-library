@@ -1,12 +1,31 @@
 # Checking successive vesting claims
 
-[Issue #178](https://github.com/no-witness-labs/contracts-library/issues/178) explores whether Quint helps us reason about a sequence of transactions. We use the [linear vesting specification](../../../docs/vesting/spec.md) at `9728463`, especially §§3.3 and 5.2, invariant I2 and rule C4.
+[Issue #178](https://github.com/no-witness-labs/contracts-library/issues/178) asks how much of a vesting schedule we can check with Quint.
+
+![TLC checks all reachable states of the finite Quint models. The simulator sends selected traces to the Lean spec and compiled validator for replay.](figures/scope.png)
+
+Replay checks individual script calls with synthetic inputs. A full ledger transaction includes additional constraints, such as value conservation.
+
+## How much can a second claim take?
+
+At tick three, five of seven units have vested. After withdrawing four, the beneficiary can take one more. [Vesting rule I2](../../../docs/vesting/spec.md#6-invariants)
+
+![Two claims at tick three. Taking one more leaves two locked and passes. Taking all three would leave zero and fails.](figures/claims.png)
+
+## Which balances can the model reach?
+
+TLC explored all 21 reachable pairs of time and balance for this schedule. Each dot can represent several claim histories.
+
+![For ticks zero through four the minimum locked balances are seven, six, four, two and zero. Higher balances up to seven are reachable.](figures/states.png)
+
+<details>
+<summary>Reproduce the single-asset model and its control</summary>
 
 ## Experiment decisions
 
 - **Start with one schedule and one asset.**
 
-  The initial state represents a fully funded lock of seven units. Vesting starts at tick zero and ends at tick four. Seven divided by four gives fractional entitlements and exercises rounding.
+  The [model](vesting.qnt) starts with a fully funded lock of seven units. Vesting starts at tick zero and ends at tick four. Seven divided by four gives fractional entitlements and exercises rounding.
 
 - **Allow repeated claims.**
 
@@ -63,6 +82,11 @@ quint verify batch.qnt --backend=tlc --invariant=preservation
 
 TLC exhausted the queue after 21 distinct states for the seven-unit schedule. This covers arbitrarily many repeated steps in the finite model. Its state records only time and balance. Different histories that reach the same pair have the same possible next steps.
 
+</details>
+
+<details>
+<summary>Compare batch sizes, controls and five fixed validator examples</summary>
+
 ## More assets and outputs increase the search cost
 
 The [batch model](batch.qnt) isolates C4 for a single partial claim. It starts after grouping by full address and inline datum. Each candidate has one to three matching inputs and zero to four matching outputs. Each input schedules three units of one asset and one of another. Halfway through vesting, the required remainders are two and one.
@@ -115,7 +139,12 @@ lake build +Formal.LinearVesting.Tests
 lake env lean "$REPLAY"
 ```
 
-## Replay seven generated traces against the compiled program
+</details>
+
+<details>
+<summary>Replay seven generated traces against the compiled program</summary>
+
+## Run the trace adapter
 
 [replay.py](replay.py) runs Quint and reads the ITF JSON traces. It validates the numeric fields and map positions, then emits Lean calls using only fixed labels and decoded numbers. In a temporary directory it loads the vesting program from this checkout's blueprint. Lean checks by definitional equality that the replay uses the same program as the M1.2 module.
 
@@ -149,8 +178,10 @@ Six Python tests cover decoding and transition checks. Two Lean controls deliber
 
 The replay compares individual script invocations. It carries balances between calls and reuses a synthetic input reference. It checks the first spending purpose in each batch. It assumes matching addresses and datums, valid authorization and a fixed schedule. It does not construct a ledger-valid transaction chain or prove agreement for untested contexts.
 
+</details>
+
 ## Decision for future experiments
 
-Use Quint to explore state transitions, check small finite domains exhaustively and select concrete examples for replay. Keep a deliberately false property beside each important rule to check that the model can expose the difference. Record the bounds and the mapping from model state to script inputs.
+Use Quint to explore finite models and generate examples. Check a deliberately incorrect rule to see whether the model can expose the difference.
 
 Use Lean for general statements about arbitrary list lengths and chains. Use Blaster for agreement with compiled bytes on explicitly stated shapes. Generated traces extend the range of concrete examples we can check. General agreement for arbitrary script contexts remains open.
