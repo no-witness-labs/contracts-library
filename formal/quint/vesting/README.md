@@ -18,6 +18,37 @@ TLC explored all 21 reachable pairs of time and balance for this schedule. Each 
 
 ![For ticks zero through four the minimum locked balances are seven, six, four, two and zero. Higher balances up to seven are reachable.](figures/states.png)
 
+## Does every claim leave enough locked?
+
+For this seven-unit schedule, the minimum balance at tick `t` is `7 − floor(7 × t / 4)`. All 117 distinct claim cases matched the Lean spec and compiled validator. They accepted 70 and rejected 47.
+
+<details>
+<summary>Reproduce the I2 check and inspect its limits</summary>
+
+[Quint](sweep.qnt) enumerates withdrawals from zero through the entire live balance at ticks zero through four. It uses the same [withdrawal limit](vesting.qnt) as the simulator. [The adapter](replay.py) independently checks that the case set is complete and that each prediction agrees with `4 × (7 − remaining) ≤ 7 × t`.
+
+The 21 reachable states include one closed state. From the 20 live states, choosing any later or equal tick and any withdrawal gives 279 proposals. The [replay](BatchReplay.lean) uses only the new tick, previous balance and proposed remainder. Removing duplicate triples leaves 117 calls.
+
+| Tick | Minimum locked | Accept | Reject |
+| ---: | ---: | ---: | ---: |
+| 0 | 7 | 1 | 7 |
+| 1 | 6 | 3 | 12 |
+| 2 | 4 | 10 | 16 |
+| 3 | 2 | 21 | 12 |
+| 4 | 0 | 35 | 0 |
+
+Use the M1.2 checkout and toolchain described in the replay sections below. From the M1.2 checkout’s `formal/` directory, run the following command.
+
+```sh
+lake env python3 -B "$EXPERIMENT/replay.py" --sweep
+```
+
+Quint exports all 117 candidates in one initial state. The five fixed examples run separately. Each `i2-` label gives the tick, previous balance and proposed remainder. At tick three, `i2-3-3-2` passes and `i2-3-3-1` fails the vesting rule. The command succeeds when all 117 outcomes match.
+
+This check fixes the beneficiary, authorization, address, asset, schedule and output shape. It covers every withdrawal within those bounds. Batches and other script contexts need separate checks.
+
+</details>
+
 <details>
 <summary>Reproduce the single-asset model and its control</summary>
 
@@ -172,7 +203,7 @@ For batches, Quint searches up to 50,000 samples per observation with seed 178. 
 
 For successive claims, seed `0x154` selects the traces above. Tick `t` maps to the inclusive validity lower bound `1000 + 250 × t`. The previous balance becomes the input quantity. A positive next balance produces one matching output. Zero produces no continuation. Repeated states after closure produce no further script calls. The control ends at the first invariant violation.
 
-Six Python tests cover decoding and transition checks. Two Lean controls deliberately invert an expectation and exhaust a one-step budget. The harness checks for the specific failure in each case.
+Ten Python tests cover decoding, transitions and the I2 case set. Two Lean controls deliberately invert an expectation and exhaust a one-step budget. The harness checks for the specific failure in each case.
 
 ### What the checks establish
 
@@ -182,6 +213,4 @@ The replay compares individual script invocations. It carries balances between c
 
 ## Decision for future experiments
 
-Use Quint to explore finite models and generate examples. Check a deliberately incorrect rule to see whether the model can expose the difference.
-
-Use Lean for general statements about arbitrary list lengths and chains. Use Blaster for agreement with compiled bytes on explicitly stated shapes. Generated traces extend the range of concrete examples we can check. General agreement for arbitrary script contexts remains open.
+Use Quint to explore sequences, Lean to prove general model properties and Blaster to prove agreement on specific transaction shapes. For small domains, replay every candidate against the compiled validator.
