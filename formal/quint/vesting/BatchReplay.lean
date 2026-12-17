@@ -13,10 +13,10 @@ open Formal.LinearVesting.Tests (sh ben lk ref0 pol emptyInfo fromT)
 namespace BatchReplay
 
 -- Distinguish an actual CEK error from the local execution cutoff.
-def evaluate (ctx : ScriptContext) : IO (Bool × Nat) := do
+def evaluate (ctx : ScriptContext) (limit : Nat := 5000000) : IO (Bool × Nat) := do
   let .Program _ body := spendValidator
   let mut state := initialState (applyParams body [toTerm ctx])
-  for i in [:5000000] do
+  for i in [:limit] do
     match state with
     | .Halt (.VCon .Unit) => return (true, i)
     | .Error => return (false, i)
@@ -34,17 +34,30 @@ def value (a b : Int) : List (Data × Data) :=
   [(Data.B "", Data.Map [(Data.B "", Data.I 2000000)])] ++
     (if tokens.isEmpty then [] else [(Data.B pol, Data.Map tokens)])
 
+def checkClaim (name : String) (d : VestingDatum) (ctx : ScriptContext)
+    (expected : Bool) : IO Unit := do
+  let model := specAccepts d .claim ctx
+  let (accepted, steps) ← evaluate ctx
+  IO.println s!"{name}: expected={expected}, spec={model}, validator={accepted}, steps={steps}"
+  unless model == expected && accepted == expected do
+    throw (IO.userError s!"unexpected result for {name}")
+
 def replay (name : String) (k : Nat) (rows : List (Int × Int)) (expected : Bool) : IO Unit := do
   let inputs := (List.range k).map fun i =>
     ownInput ⟨ref0.txOutRefId, Int.ofNat i⟩ sh (value 3 1) datum
   let outputs : List TxOut := rows.map fun (a, b) =>
     ⟨⟨.ScriptCredential sh, none⟩, value a b, .OutputDatum (datumData datum), none⟩
   let ctx := spendCtx emptyInfo inputs outputs [] (fromT 1500) [ben] .claim ref0 datum
-  let model := specAccepts datum .claim ctx
-  let (accepted, steps) ← evaluate ctx
-  IO.println s!"{name}: spec={model}, validator={accepted}, steps={steps}"
-  unless model == expected && accepted == expected do
-    throw (IO.userError s!"unexpected result for {name}")
+  checkClaim name datum ctx expected
+
+def claimStep (name : String) (tick previous remaining : Int) (expected : Bool) : IO Unit := do
+  let d := Formal.LinearVesting.Tests.dOdd
+  let input := ownInput ref0 sh (Formal.LinearVesting.Tests.val 2000000 previous) d
+  let outputs := if remaining == 0 then []
+    else [(Formal.LinearVesting.Tests.cont d remaining).toTxOut]
+  let ctx := spendCtx emptyInfo [input] outputs [] (fromT (1000 + 250 * tick))
+    [ben] .claim ref0 d
+  checkClaim name d ctx expected
 
 #eval replay "exact" 3 [(2,1), (2,1), (2,1)] true
 #eval replay "extra" 3 [(2,1), (2,1), (2,1), (2,1)] true
