@@ -115,8 +115,42 @@ lake build +Formal.LinearVesting.Tests
 lake env lean "$REPLAY"
 ```
 
+## Replay seven generated traces against the compiled program
+
+[replay.py](replay.py) runs Quint and reads the ITF JSON traces. It validates the numeric fields and map positions, then emits Lean calls using only fixed labels and decoded numbers. In a temporary directory it loads the vesting program from this checkout's blueprint. Lean checks by definitional equality that the replay uses the same program as the M1.2 module.
+
+Use Python 3.10 or newer and Quint 0.35.0. Set `EXPERIMENT` to the absolute path of this directory. In the separate M1.2 checkout, prepare the fixture and build the Tests module as above. Run these commands from that checkout's `formal/` directory.
+
+```sh
+python3 -B -m unittest discover -s "$EXPERIMENT" -p test_replay.py
+lake env python3 -B "$EXPERIMENT/replay.py"
+lake env python3 -B "$EXPERIMENT/check_lean_controls.py"
+```
+
+The replay runs the five fixed examples first. After the fixture decoding message, look for 14 generated results. Each line reports the expected outcome, the Lean specification result, the compiled validator result and the CEK step count. Use `python3 "$EXPERIMENT/replay.py" --export-only` to inspect the generated calls.
+
+### The replay matched all 14 generated checks
+
+On 2026-12-17, the following checks passed with the toolchain above.
+
+| Source | Accepted | Rejected | What the replay checks |
+| --- | ---: | ---: | --- |
+| Five batch observations | 2 | 3 | Three and four funded outputs for three inputs, plus the three controls above |
+| Normal claim sequence | 6 | 0 | Each claim spends the previous balance, including repeated times and full vesting |
+| Repeated withdrawal control | 2 | 1 | The third claim tries to empty the balance at tick three |
+
+For batches, Quint searches up to 50,000 samples per observation with seed 178. The positive observations require enough funding in every output. The negative observations select counterexamples to the three deliberately false properties. The adapter checks each expectation against the decoded counts and balances. The selected positive balances may differ from the hand-written examples.
+
+For successive claims, seed `0x154` selects the traces above. Tick `t` maps to the inclusive validity lower bound `1000 + 250 × t`. The previous balance becomes the input quantity. A positive next balance produces one matching output. Zero produces no continuation. Repeated states after closure produce no further script calls. The control ends at the first invariant violation.
+
+Six Python tests cover decoding and transition checks. Two Lean controls deliberately invert an expectation and exhaust a one-step budget. The harness checks for the specific failure in each case.
+
+### What the checks establish
+
+The replay compares individual script invocations. It carries balances between calls and reuses a synthetic input reference. It checks the first spending purpose in each batch. It assumes matching addresses and datums, valid authorization and a fixed schedule. It does not construct a ledger-valid transaction chain or prove agreement for untested contexts.
+
 ## Decision for future experiments
 
 Use Quint to explore state transitions, check small finite domains exhaustively and select concrete examples for replay. Keep a deliberately false property beside each important rule to check that the model can expose the difference. Record the bounds and the mapping from model state to script inputs.
 
-Use Lean for general statements about arbitrary list lengths and chains. Use Blaster for agreement with compiled bytes on explicitly stated shapes. The five concrete evaluations extend the examples we have checked. General agreement for arbitrary script contexts remains open.
+Use Lean for general statements about arbitrary list lengths and chains. Use Blaster for agreement with compiled bytes on explicitly stated shapes. Generated traces extend the range of concrete examples we can check. General agreement for arbitrary script contexts remains open.
