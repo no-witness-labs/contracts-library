@@ -2,6 +2,7 @@
 
 import unittest
 
+from batch_sweep import candidates
 from replay import batch_case, chain_cases, integer, ordered_values, sweep_cases
 
 
@@ -83,6 +84,24 @@ class SweepTests(unittest.TestCase):
         self.rows[0]["allowed"] = True
         with self.assertRaisesRegex(ValueError, "disagree"):
             sweep_cases(self.state)
+
+
+class BatchSweepTests(unittest.TestCase):
+    def setUp(self):
+        self.empty = {"inputs": number(1), "outputs": {"#map": []}, "allowed": False}
+
+    def test_duplicate_batch_candidate(self):
+        with self.assertRaisesRegex(ValueError, "duplicate candidate"):
+            list(candidates({"cases": {"#set": [self.empty, self.empty]}}))
+
+    def test_missing_batch_candidate(self):
+        with self.assertRaisesRegex(ValueError, "missing candidate"):
+            list(candidates({"cases": {"#set": [self.empty]}}))
+
+    def test_empty_outputs_require_rejection(self):
+        self.empty["allowed"] = True
+        with self.assertRaisesRegex(ValueError, "Quint and C4 disagree"):
+            list(candidates({"cases": {"#set": [self.empty]}}))
 
 
 if __name__ == "__main__":

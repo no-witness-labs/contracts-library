@@ -34,21 +34,28 @@ def value (a b : Int) : List (Data × Data) :=
   [(Data.B "", Data.Map [(Data.B "", Data.I 2000000)])] ++
     (if tokens.isEmpty then [] else [(Data.B pol, Data.Map tokens)])
 
-def checkClaim (name : String) (d : VestingDatum) (ctx : ScriptContext)
-    (expected : Bool) : IO Unit := do
+def compareClaim (name : String) (d : VestingDatum) (ctx : ScriptContext)
+    (expected : Bool) : IO (Bool × Bool × Nat) := do
   let model := specAccepts d .claim ctx
   let (accepted, steps) ← evaluate ctx
-  IO.println s!"{name}: expected={expected}, spec={model}, validator={accepted}, steps={steps}"
   unless model == expected && accepted == expected do
-    throw (IO.userError s!"unexpected result for {name}")
+    throw (IO.userError s!"unexpected result for {name}: expected={expected} spec={model} validator={accepted}")
+  return (model, accepted, steps)
 
-def replay (name : String) (k : Nat) (rows : List (Int × Int)) (expected : Bool) : IO Unit := do
+def checkClaim (name : String) (d : VestingDatum) (ctx : ScriptContext)
+    (expected : Bool) : IO Unit := do
+  let (model, accepted, steps) ← compareClaim name d ctx expected
+  IO.println s!"{name}: expected={expected}, spec={model}, validator={accepted}, steps={steps}"
+
+def batchContext (k : Nat) (rows : List (Int × Int)) : ScriptContext :=
   let inputs := (List.range k).map fun i =>
     ownInput ⟨ref0.txOutRefId, Int.ofNat i⟩ sh (value 3 1) datum
   let outputs : List TxOut := rows.map fun (a, b) =>
     ⟨⟨.ScriptCredential sh, none⟩, value a b, .OutputDatum (datumData datum), none⟩
-  let ctx := spendCtx emptyInfo inputs outputs [] (fromT 1500) [ben] .claim ref0 datum
-  checkClaim name datum ctx expected
+  spendCtx emptyInfo inputs outputs [] (fromT 1500) [ben] .claim ref0 datum
+
+def replay (name : String) (k : Nat) (rows : List (Int × Int)) (expected : Bool) : IO Unit :=
+  checkClaim name datum (batchContext k rows) expected
 
 def claimStep (name : String) (tick previous remaining : Int) (expected : Bool) : IO Unit := do
   let d := Formal.LinearVesting.Tests.dOdd

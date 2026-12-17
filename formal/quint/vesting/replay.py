@@ -138,7 +138,7 @@ def generate(directory):
                    f'{remaining} {str(expected).lower()}')
 
 
-def replay(directory, calls, *, capture_output=False):
+def pinned_source(directory):
     blueprint = json.loads((HERE.parents[2] / "onchain/plutus.json").read_text())
     validator, = [
         v for v in blueprint["validators"]
@@ -155,9 +155,14 @@ def replay(directory, calls, *, capture_output=False):
 #import_uplc replayPin PlutusV3 flat_hex "./vesting.flat"
 example : spendValidator = replayPin.script := by rfl
 """
+    return source + pin
+
+
+def replay(directory, calls, *, capture_output=False):
+    source = pinned_source(directory)
     subprocess.run(
         ["lean", "--stdin"], cwd=directory, check=True, text=True, capture_output=capture_output,
-        input=source + pin + "\n".join(calls) + "\n",
+        input=source + "\n".join(calls) + "\n",
     )
 
 
