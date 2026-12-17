@@ -1,0 +1,55 @@
+import Formal.LinearVesting.Tests
+
+open CardanoLedgerApi.V3
+open CardanoLedgerApi.IsData.Class (toTerm)
+open PlutusCore.Data (Data)
+open PlutusCore.UPLC.CekMachine
+open PlutusCore.UPLC.Term (Program)
+open Formal.LinearVesting.Spec
+open Formal.LinearVesting.Script (spendValidator)
+open Formal.LinearVesting.TxBuilder
+open Formal.LinearVesting.Tests (sh ben lk ref0 pol emptyInfo fromT)
+
+namespace BatchReplay
+
+-- Distinguish an actual CEK error from the local execution cutoff.
+def evaluate (ctx : ScriptContext) : IO (Bool × Nat) := do
+  let .Program _ body := spendValidator
+  let mut state := initialState (applyParams body [toTerm ctx])
+  for i in [:5000000] do
+    match state with
+    | .Halt (.VCon .Unit) => return (true, i)
+    | .Error => return (false, i)
+    | .Halt _ => throw (IO.userError "unexpected return value")
+    | _ => state := step default state
+  throw (IO.userError "step limit reached")
+
+def datum : VestingDatum :=
+  ⟨.PubKeyCredential ben, .PubKeyCredential lk,
+    [⟨pol, "a", 3⟩, ⟨pol, "b", 1⟩], 1000, 2000, 3000⟩
+
+def value (a b : Int) : List (Data × Data) :=
+  let tokens := [(Data.B "a", Data.I a), (Data.B "b", Data.I b)].filter
+    (fun pair => pair.2 != Data.I 0)
+  [(Data.B "", Data.Map [(Data.B "", Data.I 2000000)])] ++
+    (if tokens.isEmpty then [] else [(Data.B pol, Data.Map tokens)])
+
+def replay (name : String) (k : Nat) (rows : List (Int × Int)) (expected : Bool) : IO Unit := do
+  let inputs := (List.range k).map fun i =>
+    ownInput ⟨ref0.txOutRefId, Int.ofNat i⟩ sh (value 3 1) datum
+  let outputs : List TxOut := rows.map fun (a, b) =>
+    ⟨⟨.ScriptCredential sh, none⟩, value a b, .OutputDatum (datumData datum), none⟩
+  let ctx := spendCtx emptyInfo inputs outputs [] (fromT 1500) [ben] .claim ref0 datum
+  let model := specAccepts datum .claim ctx
+  let (accepted, steps) ← evaluate ctx
+  IO.println s!"{name}: spec={model}, validator={accepted}, steps={steps}"
+  unless model == expected && accepted == expected do
+    throw (IO.userError s!"unexpected result for {name}")
+
+#eval replay "exact" 3 [(2,1), (2,1), (2,1)] true
+#eval replay "extra" 3 [(2,1), (2,1), (2,1), (2,1)] true
+#eval replay "countAlone" 3 [(2,1), (1,1), (2,2), (0,0)] false
+#eval replay "fundingAlone" 2 [(2,1)] false
+#eval replay "aggregateAlone" 1 [(1,0), (0,1), (2,0), (0,1)] false
+
+end BatchReplay
