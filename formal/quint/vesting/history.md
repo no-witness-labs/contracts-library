@@ -4,6 +4,8 @@ A claim can leave the same balance at the same tick. Repeating it gives arbitrar
 
 A [Quint state](history.qnt) records the latest tick and the ordered output balances. Histories that reach the same state have identical choices in this model. The first and second claims in the [two-step experiment](linked.md) used different output ranges. Here we use the same range at every partial claim.
 
+[The induction experiment](induction.md) removes the numeric and batch-size bounds for the model.
+
 ## What can change?
 
 - Start at tick 0 with two locks, each holding three A and two B.
