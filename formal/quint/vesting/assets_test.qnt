@@ -76,25 +76,32 @@ module assets_test {
   pure def splits(n: int): Set[(int, int)] =
     0.to(n).map(x => 0.to(n - x).map(y => (x, y))).flatten()
 
-  run distributionsTest = halfway.expect({
+  var cases: Set[{ tx: l::Tx, allowed: bool }]
+
+  def distributions = {
     val rows = splits(6).map(a => splits(4).map(b =>
       [row(a._1, b._1), row(a._2, b._2)])).flatten()
-    val expected = rows.filter(xs => xs.indices().forall(i => {
-      val value = xs.nth(i).tokens
-      value.get("A") >= 2 and value.get("B") >= 1
-    }))
-    all {
-      rows.size() == 420, expected.size() == 36,
-      rows.forall(xs => {
+    rows.map(xs => {
+      val tx = build(book.utxos, twins, (0, 1), 3, xs)
+      val allowed = xs.indices().forall(i => {
+        val value = xs.nth(i).tokens
+        value.get("A") >= 2 and value.get("B") >= 1
+      })
+      { tx: tx, allowed: allowed }
+    })
+  }
+
+  run distributionsTest = all { halfway, cases' = Set() }
+    .then(all { unchanged, cases' = distributions })
+    .expect(all {
+      cases.size() == 420, cases.filter(c => c.allowed).size() == 36,
+      cases.forall(c => {
         val u = book.utxos
-        val tx = build(u, twins, (0, 1), 3, xs)
-        val accept = xs.in(expected)
         all {
-          l::admissible(book, tx),
-          twins.forall(ref => r::claimAllowed(u, u.get(ref), tx) == accept),
-          preservesI2(u, tx) == accept,
+          l::admissible(book, c.tx),
+          twins.forall(ref => r::claimAllowed(u, u.get(ref), c.tx) == c.allowed),
+          preservesI2(u, c.tx) == c.allowed,
         }
       }),
-    }
-  })
+    })
 }
