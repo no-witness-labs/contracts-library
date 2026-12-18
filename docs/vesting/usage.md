@@ -113,11 +113,12 @@ address via change.
 
 ## Cancelling
 
-After `recovery_time`, the locker spends the instance with `Cancel`; no
-continuation is created and the remaining bundle goes to the locker. The
-validity lower bound must be **strictly after** `recovery_time`: a lower bound
-exactly at `recovery_time` is rejected, so use `recovery_time + 1` ms or later
-at the boundary (spec §4.3).
+After `recovery_time`, the locker may recover the unclaimed balance with
+`Cancel`. The beneficiary can still claim while the output remains unspent.
+The first confirmed spend consumes the reference.
+
+For a finite inclusive lower bound, choose a slot that starts strictly after
+`recovery_time`. An exclusive lower bound may equal `recovery_time` (§8.3).
 
 ## Off-chain usage: MeshJS builders
 
@@ -179,13 +180,13 @@ MeshJS builders.
 - **The datum is immutable.** Every continuation must reproduce it byte-for-byte.
 - **`recovery_time` must be strictly after `end_time`.** The validator rejects
   malformed schedules.
-- **Cancel is strictly after `recovery_time`.** A lower bound equal to
-  `recovery_time` is rejected.
+- **Cancel is strictly after `recovery_time`.** An inclusive lower bound
+  must exceed `recovery_time`.
 - **Time comes from the validity lower bound.** Builders convert the desired
   POSIX milliseconds to a slot; use `customSlotConfig` off the three public
   networks.
-- **Instance count is preserved.** Continuations are required per identical
-  instance so instances cannot be merged into fewer UTxOs.
+- **Partial claims preserve instance count.** Each group needs at least as
+  many matching continuations as spent inputs. A full claim may close the group.
 - **Multi-asset schedules.** Each asset follows the same linear schedule; the
   remainder check applies per asset.
 

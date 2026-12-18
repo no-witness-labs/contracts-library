@@ -28,15 +28,38 @@ The table shows token balances. In the trace, `2#0` means output zero of transac
 - The [vesting model](lifecycle.qnt) checks the signer, schedule, full continuation address, inline terms and required token balance.
 - The simulator chooses one matching continuation and pays the signer, one of the destinations allowed by §4.2.
 
-## Wording to clarify in the specification
+## Working assumptions for issue 178
 
-| Clauses | Trace | Suggested clarification |
+These are our interpretations of the [original draft](https://github.com/no-witness-labs/contracts-library/blob/97284637a1dde710704b211da69a3a7d28ed360e/docs/vesting/spec.md). We used the [usage guide](../../../docs/vesting/usage.md), the [pinned Aiken library](https://github.com/input-output-hk/contracts-library-aiken/blob/f0c7a3bba85ef7f03bac46b0ed697465236604e7/lib/contracts_library/vesting/linear.ak#L32-L81) and the [M1.2 acceptance rules](https://github.com/no-witness-labs/contracts-library/blob/359d2fdb664712e92c02320ec7971aff7fcfb6c1/formal/Formal/LinearVesting/Spec.lean#L117-L153).
+
+| Question | Interpretation | Evidence |
 | --- | --- | --- |
-| §2 and §4.3 | `recover` | The locker can recover vested but unclaimed funds after the recovery deadline. |
-| I2 and I4 | `claim` | The minimum continuation count applies before vesting ends. A full claim can close the lock. |
-| §4.2 and §4.3 | `late-claim` and `recover` | Both parties can act after recovery. The first confirmed spend consumes the live reference. |
+| What can Alice recover? | Only the vested balance still in the lock after the grace period. | §4.3 and I5. In `recover`, Bob keeps two tokens and Alice recovers five. |
+| When does the output count apply? | Before vesting ends, count matching inputs by full address and inline datum. At full vesting the claim may close the lock. | I2, I4 and [the validator’s end-time branch](https://github.com/input-output-hk/contracts-library-aiken/blob/f0c7a3bba85ef7f03bac46b0ed697465236604e7/lib/contracts_library/vesting/linear.ak#L202-L213). |
+| Does Bob lose his claim at recovery? | Bob can still claim. Alice can also cancel once the interval lies entirely after recovery. The first confirmed spend consumes the reference. | §8.2 sets no claim deadline. `late-claim` and `recover` spend the same live output in alternative traces. |
 
-These observations follow the [spec on the experiment branch](https://github.com/no-witness-labs/contracts-library/blob/97284637a1dde710704b211da69a3a7d28ed360e/docs/vesting/spec.md) and the model choices below.
+<details>
+<summary>Check the interpretation against the pinned validator</summary>
+
+The [boundary tests](check_lean_controls.py) try to close the same five-token output without a continuation. The original schedule vests seven tokens from 1000 to 5000 ms, with recovery at 7000 ms. The Lean spec and compiled script agreed on all seven synthetic calls.
+
+| Validity lower bound | Claim | Cancel |
+| --- | --- | --- |
+| 4999 ms inclusive | Reject | Untested |
+| 5000 ms inclusive | Accept | Untested |
+| 7000 ms inclusive | Accept | Reject |
+| 7000 ms exclusive | Untested | Accept |
+| 8000 ms inclusive | Accept | Accept |
+
+The simulator uses inclusive bounds. The exclusive case checks the interval semantics separately. The two accepts at 8000 ms represent alternative spends. The ledger model checks consumption of the reference.
+
+Use the [M1.2 replay setup](README.md#do-all-inputs-in-a-batch-agree), then run from its `formal/` directory.
+
+```sh
+lake env python3 -B "$EXPERIMENT/check_lean_controls.py"
+```
+
+</details>
 
 <details>
 <summary>Scope, tests and simulation bounds</summary>
@@ -51,6 +74,6 @@ quint test lifecycle_test.qnt --backend=typescript --seed=178 --max-samples=1
 quint run lifecycle.qnt --backend=typescript --seed=178 --max-samples=1000 --max-steps=16 --invariant=invariant
 ```
 
-On 2026-12-18, eight [ledger tests](ledger_test.qnt) and 19 [lifecycle tests](lifecycle_test.qnt) passed. All 1,000 sampled traces satisfied the balance, identity and timing checks. The tests exercise the Quint model. Script credentials, batches, protocol fee calculations and compiled validator replay remain outside this first ledger experiment.
+On 2026-12-18, eight [ledger tests](ledger_test.qnt) and 22 [lifecycle tests](lifecycle_test.qnt) passed. All 1,000 sampled traces satisfied the balance, identity and timing checks. The tests exercise the Quint model. The simulator abstracts script credentials, batches and protocol fee calculations. The compiled checks above cover individual calls.
 
 </details>
