@@ -2,6 +2,8 @@
 
 Alice locks seven tokens for Bob. Vesting starts at tick 1 and ends at tick 5. Alice can recover any remaining tokens strictly after tick 7. [Linear vesting specification](../../../docs/vesting/spec.md)
 
+For batches and partial spends, [follow four locks on the same ledger](multiple.md).
+
 ## Run a scenario
 
 From this directory with Python 3.10+ and Quint 0.35.0 on the path, run one of the following commands. The [viewer](simulate.py) prints the confirmed steps from the Quint test trace.
