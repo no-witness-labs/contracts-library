@@ -28,10 +28,10 @@ def datum : VestingDatum :=
   ⟨.PubKeyCredential ben, .PubKeyCredential lk,
     [⟨pol, "a", 3⟩, ⟨pol, "b", 1⟩], 1000, 2000, 3000⟩
 
-def value (a b : Int) : List (Data × Data) :=
+def value (a b : Int) (lovelace : Int := 2000000) : List (Data × Data) :=
   let tokens := [(Data.B "a", Data.I a), (Data.B "b", Data.I b)].filter
     (fun pair => pair.2 != Data.I 0)
-  [(Data.B "", Data.Map [(Data.B "", Data.I 2000000)])] ++
+  [(Data.B "", Data.Map [(Data.B "", Data.I lovelace)])] ++
     (if tokens.isEmpty then [] else [(Data.B pol, Data.Map tokens)])
 
 def compareClaim (name : String) (d : VestingDatum) (ctx : ScriptContext)
