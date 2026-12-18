@@ -5,7 +5,7 @@
     "category": "settings-timing",
     "summary": "Every accepted Apply has a pending deadline t and a finite validity lower bound l such that t ≤ l.",
     "spec_refs": ["A0", "A2", "A3", "I4", "R3"],
-    "theorems": ["Formal.Settings.Apply.requires_deadline"]
+    "theorems": ["Formal.Settings.Experiments.ApplyCompiled.requires_deadline"]
   },
   {
     "id": "SET-002",
@@ -13,7 +13,7 @@
     "category": "settings-state-transition",
     "summary": "Every accepted Apply sets current in the selected continuation’s inline datum to the input’s pending value and sets both next and next_apply to None.",
     "spec_refs": ["A2", "A4", "A5", "I5", "I7", "R4", "R5"],
-    "theorems": ["Formal.Settings.Apply.promotes_pending"]
+    "theorems": ["Formal.Settings.Experiments.ApplyCompiled.promotes_pending"]
   },
   {
     "id": "SET-003",

@@ -16,7 +16,7 @@ The connection between the spec and the compiled validator:
   every other field of the transaction info comes from `rest` and is left
   arbitrary.
 
-Only the `Burn` shape for now.
+This module builds contexts for `Burn`, `Close`, and `Mint`.
 -/
 
 namespace Formal.Settings.TxBuilder
@@ -25,7 +25,8 @@ open PlutusCore.Data (Data)
 open PlutusCore.Integer (Integer)
 open PlutusCore.UPLC.Term (Program)
 open CardanoLedgerApi.V1.Value (CurrencySymbol TokenName)
-open CardanoLedgerApi.V3 (PubKeyHash ScriptContext ScriptHash TxInInfo TxInfo TxOutRef)
+open CardanoLedgerApi.V3 (Address OutputDatum PubKeyHash ScriptContext ScriptHash TxInInfo
+  TxInfo TxOut TxOutRef)
 open Formal.Common (validatorAccepts)
 open Formal.Settings.Spec
 open Formal.Settings.Script (fixedParamsData)

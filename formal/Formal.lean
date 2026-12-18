@@ -3,4 +3,6 @@
 -- here so `lake build` checks all of them.
 import Formal.Common
 import Formal.Settings.Settings
+-- Run the larger Mint agreement proof independently of the Settings fixture checks.
+import Formal.Settings.Agreement.Mint
 import Formal.Vesting.Linear

@@ -12,3 +12,4 @@ import Formal.Settings.Properties.MultiTx
 
 import Formal.Settings.Agreement.Burn
 import Formal.Settings.Agreement.Close
+import Formal.Settings.Experiments.ApplyCompiled

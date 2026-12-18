@@ -124,4 +124,4 @@ def check : IO Unit := do
 
 end Formal.Settings.Experiments.ApplyFixture
 
-def main : IO Unit := Formal.Settings.ApplyFixture.check
+def main : IO Unit := Formal.Settings.Experiments.ApplyFixture.check
