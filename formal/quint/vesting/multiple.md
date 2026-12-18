@@ -2,6 +2,8 @@
 
 Two identical locks can coexist. The continuation count depends on how many of them Bob spends. When Bob spends one, the other keeps its reference and balance. When he spends both before vesting ends, each needs a separate continuation. [Specification §5.1 and I2](../../../docs/vesting/spec.md#51-multiple-contract-inputs-and-double-satisfaction)
 
+For a claim with two native assets, [check the balance of each asset](assets.md).
+
 ## Follow a claim
 
 Alice locks 26 tokens for Bob in four transactions. All four locks share the same payment credential.
@@ -53,4 +55,4 @@ quint run multiple.qnt --backend=typescript --seed=178 --max-samples=1000 --max-
 
 On 2026-12-18, all 23 [tests](multiple_test.qnt) passed. All 1,000 sampled traces satisfied the checks. The sampler selects one or two script inputs per spend, up to ten spends after funding and through tick 10. The tests also cover a four-input batch, extra continuations and delayed inclusion.
 
-The model uses one native token, fixed terms, typed inline datums, one redeemer per transaction and key signatures. The signer receives the released tokens. The [single-lock ledger](ledger.md) describes the fee and minimum ADA assumptions. We have not replayed these traces against the compiled validator.
+The default scenario uses one native token, fixed terms, typed inline datums, one redeemer per transaction and key signatures. The signer receives the released tokens. The [single-lock ledger](ledger.md) describes the fee and minimum ADA assumptions. We have not replayed these traces against the compiled validator.

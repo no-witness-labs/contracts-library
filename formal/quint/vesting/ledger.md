@@ -2,7 +2,7 @@
 
 Alice locks seven tokens for Bob. Vesting starts at tick 1 and ends at tick 5. Alice can recover any remaining tokens strictly after tick 7. [Linear vesting specification](../../../docs/vesting/spec.md)
 
-For batches and partial spends, [follow four locks on the same ledger](multiple.md).
+For batches and partial spends, follow four locks with [one asset](multiple.md) or [two assets](assets.md).
 
 ## Run a scenario
 
@@ -76,6 +76,6 @@ quint test lifecycle_test.qnt --backend=typescript --seed=178 --max-samples=1
 quint run lifecycle.qnt --backend=typescript --seed=178 --max-samples=1000 --max-steps=16 --invariant=invariant
 ```
 
-On 2026-12-18, eight [ledger tests](ledger_test.qnt) and 22 [lifecycle tests](lifecycle_test.qnt) passed. All 1,000 sampled traces satisfied the balance, identity and timing checks. The tests exercise the Quint model. The simulator abstracts script credentials, batches and protocol fee calculations. The compiled checks above cover individual calls.
+On 2026-12-18, 12 [ledger tests](ledger_test.qnt) and 22 [lifecycle tests](lifecycle_test.qnt) passed. All 1,000 sampled traces satisfied the balance, identity and timing checks. The tests exercise the Quint model. This single-lock scenario omits script credentials, batches and protocol fee calculations. The compiled checks above cover individual calls.
 
 </details>
