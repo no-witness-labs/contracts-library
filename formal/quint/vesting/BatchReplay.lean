@@ -69,6 +69,28 @@ def claimStep (name : String) (tick previous remaining : Int) (expected : Bool) 
     [ben] .claim ref0 d
   checkClaim name d ctx expected
 
+-- Alternative spends of the same five-token continuation after a partial claim.
+-- One simulator tick corresponds to 1000 milliseconds.
+private def recoveryTerms : VestingDatum :=
+  { Formal.LinearVesting.Tests.dOdd with startTime := 1000, endTime := 5000, recoveryTime := 7000 }
+
+def checkClosure (r : VestingRedeemer) (lower : Int) (inclusive : Bool)
+    (expected : Bool) : IO Unit := do
+  let who := match r with | .claim => ben | .cancel => lk
+  let addr : Address := ⟨.ScriptCredential sh, some (.StakingHash (.PubKeyCredential lk))⟩
+  let utxo : TxInInfo := ⟨⟨"02", 0⟩, ⟨addr, Formal.LinearVesting.Tests.val 2000000 5,
+    .OutputDatum (datumData recoveryTerms), none⟩⟩
+  let paid := KeyOut.toTxOut ⟨who, Formal.LinearVesting.Tests.val 2000000 5⟩
+  let interval : POSIXTimeRange :=
+    ⟨.FiniteLowerBound lower inclusive, .InfiniteUpperBound .PosInf⟩
+  let ctx := spendCtx emptyInfo [utxo] [paid] [] interval [who] r utxo.txInInfoOutRef recoveryTerms
+  let model := specAccepts recoveryTerms r ctx
+  let (ok, steps) ← evaluate ctx
+  let action := match r with | .claim => "Claim" | .cancel => "Cancel"
+  IO.println s!"{action} lower={lower} inclusive={inclusive}: spec={model} compiled={ok} steps={steps}"
+  unless model == expected && ok == expected do
+    throw (IO.userError s!"unexpected result for {action} at {lower}")
+
 #eval replay "exact" 3 [(2,1), (2,1), (2,1)] true
 #eval replay "extra" 3 [(2,1), (2,1), (2,1), (2,1)] true
 #eval replay "countAlone" 3 [(2,1), (1,1), (2,2), (0,0)] false

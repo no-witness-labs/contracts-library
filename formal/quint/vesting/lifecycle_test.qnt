@@ -26,12 +26,19 @@ module lifecycle_test {
     })
 
   run expiryTest = partial.then(waitUntil(5)).expect(locked == 5 and paid == 2)
-  run recoveryTest = partial.then(waitUntil(8)).then(cancel(8))
+  // Reuse the same five-token output at each boundary.
+  run closeAtEndTest = expiryTest.then(claim(5, 5))
+    .expect(invariant and live.size() == 0 and paid == 7 and returned == 0)
+  run claimAtRecoveryTest = partial.then(waitUntil(7)).then(claim(7, 5))
+    .expect(invariant and live.size() == 0 and paid == 7 and returned == 0)
+  run waitPastRecoveryTest = partial.then(waitUntil(8))
+    .expect(invariant and book.utxos.get((2, 0)) == held(5) and returned == 0)
+  run recoveryTest = waitPastRecoveryTest.then(cancel(8))
     .expect(all {
       invariant, live.size() == 0, paid == 2, returned == 5,
       book.utxos.get((3, 0)) == l::wallet("Alice", 10, 5),
     })
-  run lateClaimTest = partial.then(waitUntil(8)).then(claim(8, 5))
+  run lateClaimTest = waitPastRecoveryTest.then(claim(8, 5))
     .expect(invariant and live.size() == 0 and paid == 7 and returned == 0)
 
   run delayedInclusionTest = init.then(lock).then(waitUntil(5)).then(claim(3, 3))
