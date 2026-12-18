@@ -12,6 +12,11 @@ from replay import HERE, integer
 from simulate import ASSETS
 
 SWEEP = "distributionsTest"
+REJECTED = {
+    "repeatedBTest": (3, [(5, 0), (5, 2)]),
+    "delayedTest": (5, [(0, 1), (1, 0), (2, 0)]),
+    "changedTermsTest": (3, [(0, 1), (1, 0)]),
+}
 STEPS = 24
 
 
@@ -173,6 +178,24 @@ def distributions(states):
     return [result[k] for k in sorted(result)]
 
 
+def rejection(name, states):
+    # A failed Quint action exports just the proposal. Resolve it in the last live book.
+    history(states[:-1], name)
+    book = states[-2]["book"]
+    tick, expected_refs = REJECTED[name]
+    integer(book["clock"], tick, tick)
+    final = states[-1]
+    candidate, = final["cases"]["#set"]
+    tx = candidate["tx"]
+    refs = sorted(reference(r) for r in tx["inputs"]["#set"])
+    if (final["#meta"]["index"] != len(states) - 1 or candidate["allowed"] is not False
+            or refs != expected_refs or tx["signers"]["#set"] != ["Bob"]):
+        raise ValueError(f"{name}: unexpected rejected proposal")
+    return spend(name, integer(book["nextId"], 5, 6), utxos(book), refs,
+                 list(map(output, tx["outputs"])), integer(tx["validFrom"], 3, 3),
+                 integer(tx["fee"], 1, 1), "Claim", "Bob", False)
+
+
 def read_trace(path, status):
     data = json.loads(path.read_text())
     meta = data["#meta"]
@@ -182,7 +205,7 @@ def read_trace(path, status):
 
 
 def scenarios(directory):
-    names = [*ASSETS.values(), SWEEP]
+    names = [*ASSETS.values(), SWEEP, *REJECTED]
     target = directory / "case_{test}_{seq}.json"
     subprocess.run([
         "quint", "test", "assets_test.qnt", "--backend=typescript", "--seed=178",
@@ -256,6 +279,7 @@ def main():
         check_group(runner, "halfway", sweep)
         for name, test in ASSETS.items():
             check_group(runner, name, history(traces[test], name))
+        check_group(runner, "rejected", [rejection(n, traces[n]) for n in REJECTED])
         if args.samples:
             check_group(runner, f"sampled ({args.samples})", list(sample(directory, args.samples)))
 

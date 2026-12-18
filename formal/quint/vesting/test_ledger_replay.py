@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from ledger_replay import SWEEP, distributions, history, scenarios
+from ledger_replay import REJECTED, SWEEP, distributions, history, rejection, scenarios
 
 
 class LedgerReplayTests(unittest.TestCase):
@@ -43,6 +43,14 @@ class LedgerReplayTests(unittest.TestCase):
         txs = distributions(self.traces[SWEEP])
         self.assertEqual(len(txs), 420)
         self.assertEqual(sum(t["expected"] for t in txs), 36)
+
+    def test_rejected_proposals(self):
+        txs = {n: rejection(n, self.traces[n]) for n in REJECTED}
+        self.assertEqual(txs["repeatedBTest"]["inputs"][0]["resolved"]["b"], 1)
+        self.assertEqual(txs["repeatedBTest"]["outputs"][0]["b"], 0)
+        self.assertEqual(txs["delayedTest"]["lower"], 3)
+        self.assertEqual(txs["changedTermsTest"]["outputs"][0]["terms"]["totalB"], 1)
+        self.assertTrue(all(not tx["expected"] for tx in txs.values()))
 
     def test_wrong_or_duplicate_proposal(self):
         for change in ("missing", "duplicate", "flipped"):

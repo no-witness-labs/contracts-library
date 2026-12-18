@@ -61,22 +61,35 @@ module assets_test {
       book.utxos.get((6, 1)) == l::walletWith("Bob", 14, l::bundle(1, 1)),
     })
 
+  var cases: Set[{ tx: l::Tx, allowed: bool }]
+
+  // A failed action leaves no transaction in the ledger. Keep its proposal for replay.
+  action rejected(refs: Set[l::Ref], payer: l::Ref, rows: List[l::Output]): bool = {
+    val tx = build(book.utxos, refs, payer, 3, rows)
+    all {
+      l::admissible(book, tx), not(preservesI2(book.utxos, tx)),
+      refs.forall(ref => not(r::claimAllowed(book.utxos, book.utxos.get(ref), tx))),
+      claim(refs, 3, rows).fail(), cases' = Set({ tx: tx, allowed: false }),
+    }
+  }
+
   run shortATest = halfway.then(claim(twins, 3, [row(1, 1), row(3, 1)]).fail())
   run shortBTest = halfway.then(claim(twins, 3, [row(2, 0), row(2, 2)]).fail())
   run swappedTest = halfway.then(claim(twins, 3, [row(1, 2), row(3, 0)]).fail())
-  run repeatedBTest = pairTest.then(claim(Set((5, 0)), 3, [row(2, 0)]).fail())
-  run delayedTest = funded.then(waitUntil(5)).then(claim(twins, 3, [row(2, 0), row(2, 2)]).fail())
+  run repeatedBTest = all { pairTest, cases' = Set() }
+    .then(rejected(Set((5, 0)), (5, 2), [row(2, 0)]))
+  run delayedTest = all { funded.then(waitUntil(5)), cases' = Set() }
+    .then(rejected(twins, (0, 1), [row(2, 0), row(2, 2)]))
   run incompleteRowTest = halfway.then(claim(Set((1, 0)), 3,
     [twoPair.with("tokens", Map("A" -> 3))]).fail())
   run underfundedTest = assert(not(wellFunded(row(3, 1))))
-  run changedTermsTest = halfway.then(claim(Set((1, 0)), 3,
-    [row(2, 1).with("datum", l::Inline(twoEarly.with("totals", l::bundle(3, 1))))]).fail())
+  run changedTermsTest = all { halfway, cases' = Set() }
+    .then(rejected(Set((1, 0)), (0, 1),
+      [row(2, 1).with("datum", l::Inline(twoEarly.with("totals", l::bundle(3, 1))))]))
 
   // Enumerate ordered output positions. The wallet gets exactly the balance left over.
   pure def splits(n: int): Set[(int, int)] =
     0.to(n).map(x => 0.to(n - x).map(y => (x, y))).flatten()
-
-  var cases: Set[{ tx: l::Tx, allowed: bool }]
 
   def distributions = {
     val rows = splits(6).map(a => splits(4).map(b =>
