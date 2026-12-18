@@ -2,5 +2,7 @@
 -- contract specifications under `../docs/<contract>`. Import every contract's aggregator
 -- here so `lake build` checks all of them.
 import Formal.Common
-import Formal.Settings.Spec
+import Formal.Settings.Settings
+-- Run the larger Mint agreement proof independently of the Settings fixture checks.
+import Formal.Settings.Agreement.Mint
 import Formal.Vesting.Linear

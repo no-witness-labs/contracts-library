@@ -47,3 +47,64 @@ about transaction submission and ledger inclusion.
 ## Proof evidence
 
 The decisions above record catalogue acceptance. For a completed proof, record the checked theorem, its assumptions and bounds, and the commands and results for the controls. For compiled claims, link the artifact and a direct proof or checked agreement with the model. Record build and axiom checks.
+
+## Which proofs use the compiled script?
+
+[Apply](Properties/Apply.lean), [Propose](Properties/Propose.lean), and the
+[linked transactions](Properties/MultiTx.lean) prove properties of the Lean model.
+[Compiled Apply](Experiments/ApplyCompiled.lean) uses the [pinned program](Script.lean)
+with the fixture parameters below and a 100,000-step limit.
+
+[Burn](Agreement/Burn.lean), [Close](Agreement/Close.lean), and [Mint](Agreement/Mint.lean)
+use [fixed synthetic parameters and transaction shapes](TxBuilder.lean) and a
+[5,000,000-step limit](../Common.lean). Each assumes a valid mint value with
+at most two token entries under the Settings policy. Burn and Close allow up to
+one other policy on each side, each with one token entry. Close puts the Settings
+input first with an inline datum and no staking credential. Close and Mint allow
+up to two signatories. Mint uses one policy, up to two inputs and two outputs,
+and assumes valid output values with ADA and one other token per output.
+The full Close and Burn lifecycle in `SET-008` remains open.
+
+The default project build includes the larger Mint agreement proof separately.
+From `formal/`, run `lake build +Formal.Settings.Agreement.Mint` to check it on its own.
+
+## How do we run the compiled fixture?
+
+From `formal/`, use Lean 4.24.0 and Z3 4.15.2.
+
+```sh
+lake build +Formal.Settings.Settings
+lake env lean --run Formal/Settings/Experiments/ApplyFixture.lean
+```
+
+The fixture applies five parameters to the pinned `edf4628` bytecode, in order.
+
+| Parameter | Fixture value |
+| --- | --- |
+| Seed UTxO | Transaction ID of 32 `0x11` bytes, output 0 |
+| Proposer | Key hash of 28 `0x22` bytes |
+| Applier | Key hash of 28 `0x33` bytes |
+| Apply delay | 60,000 ms |
+| NFT name | UTF-8 `SET` |
+
+The applier signs and supplies a 5 ADA fee input. The Settings input holds 4 ADA
+and one Settings NFT. Output 0 keeps the address and value and carries an inline
+datum. The applier receives 4.8 ADA in change, leaving a 0.2 ADA fee.
+[Fixture](Experiments/ApplyFixture.lean) · [Validator metadata](validator-metadata.json)
+
+At the deadline the model and compiled script accept. One second early, or with
+the wrong promoted value, both reject. Each compiled rejection reaches a script
+error within 100,000 CEK steps.
+
+## What does the shared lemma prove?
+
+On this transaction shape, compiled acceptance requires a complete pending pair,
+a finite lower bound at or after its deadline, and the exact promoted datum with
+both pending fields cleared. Those conditions also suffice. The pending value,
+deadline, typed validity interval and raw inline output datum vary independently.
+The bound is 100,000 CEK steps. Ledger admission and execution-unit costs are
+outside the claim. [Settings spec §6.c](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L366-L379) · [Shared lemma and model agreement](Experiments/ApplyCompiled.lean)
+
+The catalogue links `requires_deadline` for SET-001 and `promotes_pending` for
+SET-002. Both follow from `acceptance_iff`. The axiom reports include
+`Blaster.Tactic.blasterProven` alongside Lean’s standard axioms.

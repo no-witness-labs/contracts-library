@@ -1,13 +1,15 @@
 import Formal.Settings.Spec
-import Formal.Settings.Common
-import Formal.Settings.Burn
-import Formal.Settings.Close
-import Formal.Settings.Mint
-import Formal.Settings.Apply
-import Formal.Settings.Propose
-import Formal.Settings.MultiTx
-
-import Formal.Settings.TxBuilder
 import Formal.Settings.Script
-import Formal.Settings.BurnComplete
-import Formal.Settings.BurnSound
+import Formal.Settings.TxBuilder
+import Formal.Settings.Common
+
+import Formal.Settings.Properties.Mint
+import Formal.Settings.Properties.Burn
+import Formal.Settings.Properties.Propose
+import Formal.Settings.Properties.Apply
+import Formal.Settings.Properties.Close
+import Formal.Settings.Properties.MultiTx
+
+import Formal.Settings.Agreement.Burn
+import Formal.Settings.Agreement.Close
+import Formal.Settings.Experiments.ApplyCompiled

@@ -4,7 +4,7 @@ import Formal.Settings.Spec
 /-!
 # Settings: Burn
 
-Theorems on the spec for the `Burn` redeemer of the mint endpoint (`spec.md` §5.d).
+Theorems on the spec for the `Burn` redeemer of the mint endpoint.
 Plain Lean, no Blaster, true for every script context.
 
 Each theorem has the same two hypotheses: the script runs as a minting policy
@@ -15,7 +15,7 @@ Each theorem has the same two hypotheses: the script runs as a minting policy
 trace file.
 -/
 
-namespace Formal.Settings.Burn
+namespace Formal.Settings.Properties.Burn
 
 open PlutusCore.Data (Data)
 open CardanoLedgerApi.V3
@@ -23,7 +23,7 @@ open Formal.Settings.Spec
 
 variable {p : Params} {ctx : ScriptContext} {policy : CurrencySymbol}
 
-/-- C2, R11: an accepted burn burns exactly one token under the own policy, with
+/-- An accepted burn burns exactly one token under the own policy, with
 quantity -1. -/
 theorem burn_requires_one_token
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
@@ -40,7 +40,7 @@ theorem burn_requires_one_token
     exact ⟨name, hm⟩
   next => simp at hb
 
-/-- R11: a burn that is not exactly one token with quantity -1 under the own policy
+/-- A burn that is not exactly one token with quantity -1 under the own policy
 is rejected. -/
 theorem reject_burn_bad_mint
     (hsi : ctx.scriptContextScriptInfo = .MintingScript policy)
@@ -61,4 +61,4 @@ theorem burn_accepts {name : Data}
     specAccepts p ctx = true := by
   simp [specAccepts, specMint, mintEndpointOk, burnOk, hsi, hr, hm]
 
-end Formal.Settings.Burn
+end Formal.Settings.Properties.Burn
