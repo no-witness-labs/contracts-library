@@ -2,7 +2,7 @@ module lifecycle {
   import ledger.* from "./ledger"
 
   pure val terms: Terms = {
-    locker: "Alice", beneficiary: "Bob", total: 7,
+    locker: "Alice", beneficiary: "Bob", totals: Map("A" -> 7),
     start: 1, end: 5, recovery: 7
   }
   pure val address: Address = { payment: script, stake: "PoolA" }
@@ -20,13 +20,24 @@ module lifecycle {
   pure def validSchedule(d: Terms): bool =
     d.start < d.end and d.end < d.recovery
 
-  pure def vested(d: Terms, t: int): int =
+  pure def validTotals(d: Terms): bool =
+    d.totals.keys().subseteq(assets) and d.totals.keys().forall(a => d.totals.get(a) >= 0)
+
+  pure def vested(d: Terms, a: str, t: int): int =
     if (t <= d.start) 0
-    else if (t >= d.end) d.total
-    else d.total * (t - d.start) / (d.end - d.start)
+    else if (t >= d.end) d.totals.get(a)
+    else d.totals.get(a) * (t - d.start) / (d.end - d.start)
+
+  pure def remainder(d: Terms, a: str, t: int): int =
+    d.totals.get(a) - vested(d, a, t)
+
+  pure def covers(d: Terms, row: Output, t: int): bool =
+    assets.forall(a =>
+      if (a.in(d.totals.keys())) row.tokens.get(a) >= remainder(d, a, t)
+      else row.tokens.get(a) == 0)
 
   pure def held(units: int): Output =
-    { address: address, ada: minAda, token: units, datum: Inline(terms) }
+    { address: address, ada: minAda, tokens: bundle(units, 0), datum: Inline(terms) }
 
   pure def references(u: Utxos, payment: str): Set[Ref] =
     u.keys().filter(ref => u.get(ref).address.payment == payment)
@@ -36,7 +47,7 @@ module lifecycle {
   // Off-chain lock construction. The creation transaction spends only a wallet input.
   pure val deposit: Tx = {
     inputs: Set((0, 0)), signers: Set(terms.locker), validFrom: 0, fee: 1,
-    outputs: [held(terms.total), wallet(terms.locker, 12 - minAda - 1, 0)]
+    outputs: [held(terms.totals.get("A")), wallet(terms.locker, 12 - minAda - 1, 0)]
   }
 
   pure def sameGroup(x: Output, y: Output): bool =
@@ -51,11 +62,11 @@ module lifecycle {
         val matches = tx.outputs.indices().filter(i => sameGroup(tx.outputs.nth(i), input))
         all {
           d.start < d.end,
-          d.total >= 0,
+          validTotals(d),
           d.beneficiary.in(tx.signers),
           tx.validFrom >= d.end or all {
             matches.size() >= spent.size(),
-            matches.forall(i => tx.outputs.nth(i).token >= d.total - vested(d, tx.validFrom)),
+            matches.forall(i => covers(d, tx.outputs.nth(i), tx.validFrom)),
           },
         }
       }
@@ -73,11 +84,11 @@ module lifecycle {
   pure def spend(u: Utxos, ref: Ref, payer: Ref, lower: int, amount: int): Tx = {
     val input = u.get(ref)
     val funds = u.get(payer)
-    val remaining = input.token - amount
+    val remaining = input.tokens.get("A") - amount
     val change = funds.ada - 1 + (if (remaining == 0) input.ada else 0)
-    val payout = wallet(funds.address.payment, change, funds.token + amount)
+    val payout = wallet(funds.address.payment, change, funds.tokens.get("A") + amount)
     val outputs = if (remaining == 0) [payout]
-                  else [input.with("token", remaining), payout]
+                  else [input.with("tokens", bundle(remaining, 0)), payout]
     { inputs: Set(ref, payer), outputs: outputs,
       signers: Set(funds.address.payment), validFrom: lower, fee: 1 }
   }
@@ -86,7 +97,7 @@ module lifecycle {
 
   action lock = all {
     book.nextId == 1,
-    validSchedule(terms),
+    validSchedule(terms), validTotals(terms),
     admissible(book, deposit),
     book' = applyTx(book, deposit),
     event' = "Lock", lastLower' = deposit.validFrom,
@@ -106,9 +117,9 @@ module lifecycle {
       all {
         book.utxos.get(payer).address.payment != script,
         lower >= 0,
-        amount >= 0, amount <= input.token,
+        amount >= 0, amount <= input.tokens.get("A"),
         admissible(book, tx),
-        if (recover) amount == input.token and cancelAllowed(input, tx)
+        if (recover) amount == input.tokens.get("A") and cancelAllowed(input, tx)
         else claimAllowed(book.utxos, input, tx),
         book' = applyTx(book, tx),
         lastLower' = tx.validFrom,
@@ -125,16 +136,16 @@ module lifecycle {
   action cancel(lower: int): bool = {
     nondet ref = live.oneOf()
     nondet payer = references(book.utxos, terms.locker).oneOf()
-    withdraw(ref, payer, lower, book.utxos.get(ref).token, true)
+    withdraw(ref, payer, lower, book.utxos.get(ref).tokens.get("A"), true)
   }
 
-  val locked = tokenIn(book.utxos, live)
-  val paid = tokenIn(book.utxos, references(book.utxos, terms.beneficiary))
-  val returned = tokenIn(book.utxos, references(book.utxos, terms.locker))
+  val locked = tokensIn(book.utxos, live).get("A")
+  val paid = tokensIn(book.utxos, references(book.utxos, terms.beneficiary)).get("A")
+  val returned = tokensIn(book.utxos, references(book.utxos, terms.locker)).get("A")
 
   val conserved = all {
     adaIn(book.utxos, book.utxos.keys()) + book.fees == 22,
-    tokenIn(book.utxos, book.utxos.keys()) == 7,
+    tokensIn(book.utxos, book.utxos.keys()) == bundle(7, 0),
   }
 
   val wellFormed = all {
@@ -148,9 +159,9 @@ module lifecycle {
     lastLower <= book.clock,
     event == "Claim" implies
       paid * (terms.end - terms.start) <=
-        terms.total * (if (lastLower < terms.start) 0 else lastLower - terms.start),
+        terms.totals.get("A") * (if (lastLower < terms.start) 0 else lastLower - terms.start),
     event == "Cancel" implies lastLower > terms.recovery,
-    paid <= vested(terms, book.clock),
+    paid <= vested(terms, "A", book.clock),
     book.nextId > 1 and book.clock <= terms.recovery implies returned == 0,
   }
 

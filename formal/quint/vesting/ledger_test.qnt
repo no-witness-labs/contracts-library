@@ -26,7 +26,16 @@ module ledger_test {
   run walletSignatureTest = assert(not(admissible(initial, split.with("signers", Set("Bob")))))
   run adaConservationTest = assert(not(admissible(initial, split.with("fee", 2))))
   run tokenConservationTest = assert(not(admissible(initial,
-    split.with("outputs", [half, half.with("token", 1)]))))
+    split.with("outputs", [half, half.with("tokens", bundle(1, 0))]))))
+  run transferTest = assert(admissible(
+    initial.with("utxos", initial.utxos.put((0, 0), walletWith("Alice", 7, bundle(4, 2)))),
+    split.with("outputs", [half, walletWith("Bob", 3, bundle(2, 2))])))
+  run assetSubstitutionTest = assert(not(admissible(initial,
+    split.with("outputs", [half, walletWith("Bob", 3, bundle(1, 1))]))))
+  run negativeBalanceTest = assert(not(admissible(initial, split.with("outputs",
+    [walletWith("Alice", 3, bundle(2, -1)), walletWith("Bob", 3, bundle(2, 1))]))))
+  run missingBalanceTest = assert(not(admissible(initial,
+    split.with("outputs", [half, half.with("tokens", Map("A" -> 2))]))))
   run minimumAdaTest = assert(not(admissible(initial,
     split.with("outputs", [half.with("ada", 1), half.with("ada", 5)]))))
 }

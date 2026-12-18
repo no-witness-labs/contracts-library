@@ -4,13 +4,14 @@ module multiple_test {
 
   pure val twins = Set((1, 0), (2, 0))
   pure val firstAndLast = Set((1, 0), (4, 0))
-  pure val four = pair.with("token", 4)
-  pure val fourB = otherStake.with("token", 4)
-  pure val threeLate = otherDatum.with("token", 3)
+  pure def row(a: int): l::Output = pair.with("tokens", l::bundle(a, 0))
+  pure val four = row(4)
+  pure val fourB = otherStake.with("tokens", l::bundle(4, 0))
+  pure val threeLate = otherDatum.with("tokens", l::bundle(3, 0))
 
   run funded = init.then(lockNext).then(lockNext).then(lockNext).then(lockNext)
     .expect(all {
-      invariant, live.size() == 4, l::tokenIn(book.utxos, live) == 26,
+      invariant, live.size() == 4, l::tokensIn(book.utxos, live) == l::bundle(26, 0),
       book.utxos.get((4, 1)) == l::wallet("Alice", 18, 0),
       book.utxos.get((0, 1)) == l::wallet("Bob", 16, 0),
     })
@@ -24,7 +25,8 @@ module multiple_test {
   run rejoinTest = subsetTest.then(claim(Set((2, 0), (5, 0)), 3, [four, four]))
     .expect(all {
       invariant, book.utxos.get((6, 0)) == four, book.utxos.get((6, 1)) == four,
-      l::tokenIn(book.utxos, live) == 20, book.utxos.get((6, 2)) == l::wallet("Bob", 14, 6),
+      l::tokensIn(book.utxos, live) == l::bundle(20, 0),
+      book.utxos.get((6, 2)) == l::wallet("Bob", 14, 6),
     })
   run staleBatchTest = subsetTest.then(claim(twins, 3, [four, four]).fail())
   run emptyBatchTest = atThree.then(claim(Set(), 3, []).fail())
@@ -36,25 +38,29 @@ module multiple_test {
       [otherDatum, fourB, four, four]))
     .expect(all {
       invariant, live == Set((5, 0), (5, 1), (5, 2), (5, 3)),
-      l::tokenIn(book.utxos, live) == 17, book.utxos.get((5, 4)) == l::wallet("Bob", 15, 9),
+      l::tokensIn(book.utxos, live) == l::bundle(17, 0),
+      book.utxos.get((5, 4)) == l::wallet("Bob", 15, 9),
     })
   run distinctStakeTest = atThree.then(claim(Set((1, 0), (3, 0)), 3, [fourB, four]))
-    .expect(invariant and book.utxos.get((2, 0)) == pair and l::tokenIn(book.utxos, live) == 20)
+    .expect(all {
+      invariant, book.utxos.get((2, 0)) == pair,
+      l::tokensIn(book.utxos, live) == l::bundle(20, 0),
+    })
   run distinctDatumTest = atThree.then(claim(firstAndLast, 3, [four, otherDatum]))
-    .expect(invariant and l::tokenIn(book.utxos, live) == 23)
+    .expect(invariant and l::tokensIn(book.utxos, live) == l::bundle(23, 0))
   // At least k, not exactly k. Extra matches carry their own obligation next time.
   run extraRowTest = funded.then(waitUntil(4))
-    .then(claim(Set((1, 0)), 4, [pair.with("token", 2), pair.with("token", 2)]))
+    .then(claim(Set((1, 0)), 4, [row(2), row(2)]))
     .expect(invariant and live.size() == 5 and book.utxos.get((2, 0)) == pair)
   run extraRowSpentTest = extraRowTest
     .then(claim(Set((5, 0), (5, 1)), 4, [four]).fail())
   run shortExtraRowTest = funded.then(waitUntil(4))
-    .then(claim(Set((1, 0)), 4, [four, pair.with("token", 1)]).fail())
-  run oneRowTest = atThree.then(claim(twins, 3, [pair.with("token", 8)]).fail())
+    .then(claim(Set((1, 0)), 4, [four, row(1)]).fail())
+  run oneRowTest = atThree.then(claim(twins, 3, [row(8)]).fail())
   run unevenRowsTest = atThree.then(claim(twins, 3,
-    [pair.with("token", 3), pair.with("token", 5)]).fail())
+    [row(3), row(5)]).fail())
   run wrongStakeTest = atThree.then(claim(Set((1, 0), (3, 0)), 3, [four, four]).fail())
-  run wrongDatumTest = atThree.then(claim(firstAndLast, 3, [four, pair.with("token", 5)]).fail())
+  run wrongDatumTest = atThree.then(claim(firstAndLast, 3, [four, row(5)]).fail())
   run delayedTest = funded.then(waitUntil(5)).then(claim(twins, 3, [four, four]))
     .expect(invariant and lastLower == 3 and book.clock == 5)
   run prematureCloseTest = funded.then(waitUntil(5)).then(claim(twins, 3, []).fail())
@@ -62,8 +68,8 @@ module multiple_test {
   // I2 must detect each violation independently, even if the ledger balances.
   run i2Test = funded.then(waitUntil(5)).expect({
     val u = book.utxos
-    val merged = build(u, twins, (0, 1), 3, [pair.with("token", 8)])
-    val uneven = build(u, twins, (0, 1), 3, [pair.with("token", 3), pair.with("token", 5)])
+    val merged = build(u, twins, (0, 1), 3, [row(8)])
+    val uneven = build(u, twins, (0, 1), 3, [row(3), row(5)])
     val delayed = build(u, twins, (0, 1), 3, [])
     val balanced = build(u, twins, (0, 1), 3, [four, four])
     all {

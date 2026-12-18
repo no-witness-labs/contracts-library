@@ -19,6 +19,11 @@ MULTIPLE = {
     "mixed": "mixedTest",
     "recover-batch": "recoveryBatchTest",
 }
+ASSETS = {
+    "assets": "assetsMixedTest",
+    "assets-batch": "assetsBatchTest",
+    "assets-split": "separateClaimsTest",
+}
 
 
 def simulate(name, module="lifecycle_test.qnt"):
@@ -40,19 +45,37 @@ def refs(keys):
     return ", ".join(f"{tx}#{index}" for tx, index in sorted(keys)) or "."
 
 
-def display(states, *, show_locks=False):
+def tokens(output):
+    pairs = output["tokens"]["#map"]
+    amounts = {asset: int(quantity["#bigint"]) for asset, quantity in pairs}
+    if len(pairs) != 2 or amounts.keys() != {"A", "B"}:
+        raise ValueError("expected one balance each for A and B")
+    return amounts
+
+
+def display(states, *, show_locks=False, two_assets=False):
+    def amount(values):
+        if two_assets:
+            return f"{values['A']}/{values['B']}"
+        if values["B"]:
+            raise ValueError("unexpected B balance in single-asset scenario")
+        return str(values["A"])
+
     previous = {}
-    rows = [("Tick", "From", "Event", "Spent", "Created", "Alice", "Locked", "Bob", "Fees")]
+    headings = tuple(name + (" A/B" if two_assets else "") for name in ("Alice", "Locked", "Bob"))
+    rows = [("Tick", "From", "Event", "Spent", "Created", *headings, "Fees")]
     if show_locks:
-        rows[0] += ("Live locks (ref=amount)",)
+        rows[0] += ("Live locks (ref=A/B)" if two_assets else "Live locks (ref=amount)",)
     for state in states:
         book = state["book"]
         current = {}
-        balances = {"Alice": 0, "Bob": 0, "vesting": 0}
+        balances = {owner: {"A": 0, "B": 0} for owner in ("Alice", "Bob", "vesting")}
         for key, output in book["utxos"]["#map"]:
             ref = tuple(int(x["#bigint"]) for x in key["#tup"])
             current[ref] = output
-            balances[output["address"]["payment"]] += int(output["token"]["#bigint"])
+            account = balances[output["address"]["payment"]]
+            for asset, quantity in tokens(output).items():
+                account[asset] += quantity
         for ref in current.keys() & previous.keys():
             if current[ref] != previous[ref]:
                 raise ValueError(f"output changed in place: {ref}")
@@ -61,11 +84,11 @@ def display(states, *, show_locks=False):
         event = state["event"]
         lower = "." if event in ("Fund", "Wait") else state["lastLower"]["#bigint"]
         row = (book["clock"]["#bigint"], lower, event, spent, created,
-               str(balances["Alice"]), str(balances["vesting"]), str(balances["Bob"]),
+               amount(balances["Alice"]), amount(balances["vesting"]), amount(balances["Bob"]),
                book["fees"]["#bigint"])
         if show_locks:
             amounts = [
-                f"{tx}#{idx}={out['token']['#bigint']}"
+                f"{tx}#{idx}={amount(tokens(out))}"
                 for (tx, idx), out in sorted(current.items())
                 if out["address"]["payment"] == "vesting"
             ]
@@ -73,7 +96,7 @@ def display(states, *, show_locks=False):
         rows.append(row)
         previous = current
 
-    numeric = {"Tick", "From", "Alice", "Locked", "Bob", "Fees"}
+    numeric = {"Tick", "From", *headings, "Fees"}
     widths = [max(map(len, column)) for column in zip(*rows)]
     for row in rows:
         cells = [
@@ -85,9 +108,11 @@ def display(states, *, show_locks=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scenario", choices=SCENARIOS | MULTIPLE)
+    parser.add_argument("scenario", choices=SCENARIOS | MULTIPLE | ASSETS)
     scenario = parser.parse_args().scenario
-    if scenario in MULTIPLE:
+    if scenario in ASSETS:
+        display(simulate(ASSETS[scenario], "assets_test.qnt"), show_locks=True, two_assets=True)
+    elif scenario in MULTIPLE:
         display(simulate(MULTIPLE[scenario], "multiple_test.qnt"), show_locks=True)
     else:
         display(simulate(SCENARIOS[scenario]))

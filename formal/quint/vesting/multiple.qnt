@@ -5,23 +5,31 @@ module multiple {
   // Three groups: a pair, a different stake credential, and a later schedule.
   pure val early = rules::terms
   pure val late: Terms = {
-    ...early, total: 5, start: 3, end: 7, recovery: 9
+    ...early, totals: Map("A" -> 5), start: 3, end: 7, recovery: 9
   }
-  pure def at(d: Terms, pool: str, amount: int): Output = {
+  pure def at(d: Terms, pool: str): Output = {
     address: { payment: script, stake: pool },
-    ada: minAda, token: amount, datum: Inline(d)
+    ada: minAda, datum: Inline(d),
+    tokens: assets.mapBy(a => if (a.in(d.totals.keys())) d.totals.get(a) else 0)
   }
-  pure val pair = at(early, "PoolA", early.total)
-  pure val otherStake = at(early, "PoolB", early.total)
-  pure val otherDatum = at(late, "PoolA", late.total)
-  pure val locks = [pair, pair, otherStake, otherDatum]
+  pure val pair = at(early, "PoolA")
+  pure val otherStake = at(early, "PoolB")
+  pure val otherDatum = at(late, "PoolA")
 
-  pure val genesis: Ledger = {
-    utxos: Map((0, 0) -> wallet(early.locker, 30, 26),
+  // The first two locks use the same quantities as the linked claim experiment.
+  pure val twoEarly = early.with("totals", bundle(3, 2))
+  pure val twoLate = late.with("totals", bundle(5, 3))
+  pure val twoPair = at(twoEarly, "PoolA")
+  pure val twoStake = at(twoEarly, "PoolB")
+  pure val twoDatum = at(twoLate, "PoolA")
+
+  pure def genesis(supply: Bundle): Ledger = {
+    utxos: Map((0, 0) -> walletWith(early.locker, 30, supply),
                (0, 1) -> wallet(early.beneficiary, 16, 0)),
     clock: 0, nextId: 1, fees: 0
   }
 
+  var locks: List[Output]
   var book: Ledger
   var event: str
   var lastLower: int
@@ -30,16 +38,24 @@ module multiple {
   val live = rules::references(book.utxos, script)
   val ready = book.nextId > locks.length()
 
-  action init = all { book' = genesis, event' = "Fund", lastLower' = 0, i2' = true }
+  action fund(deposits: List[Output]): bool = all {
+    locks' = deposits, book' = genesis(tokensOut(deposits)),
+    event' = "Fund", lastLower' = 0, i2' = true,
+  }
+  action init = fund([pair, pair, otherStake, otherDatum])
+  action initAssets = fund([twoPair, twoPair, twoStake, twoDatum])
 
   action unchanged = all {
-    book' = book, event' = event, lastLower' = lastLower, i2' = i2,
+    locks' = locks, book' = book, event' = event, lastLower' = lastLower, i2' = i2,
   }
 
   pure def wellFunded(out: Output): bool =
     match out.datum {
       | NoDatum => false
-      | Inline(d) => rules::validSchedule(d) and d.total >= 0 and out.token >= d.total
+      | Inline(d) => all {
+        rules::validSchedule(d), rules::validTotals(d),
+        d.totals.keys().forall(a => out.tokens.get(a) >= d.totals.get(a)),
+      }
     }
 
   // Fund each lock from the change of the previous transaction.
@@ -50,29 +66,30 @@ module multiple {
       val ref = if (i == 0) (0, 0) else (i, 1)
       val funds = book.utxos.get(ref)
       val out = locks.nth(i)
-      val change = wallet(early.locker, funds.ada - out.ada - 1, funds.token - out.token)
+      val change = walletWith(early.locker, funds.ada - out.ada - 1,
+        subtractBundles(funds.tokens, out.tokens))
       val tx = {
         inputs: Set(ref), outputs: [out, change], signers: Set(early.locker),
         validFrom: 0, fee: 1
       }
       all {
         wellFunded(out), admissible(book, tx),
-        book' = applyTx(book, tx), event' = "Lock", lastLower' = 0, i2' = i2,
+        locks' = locks, book' = applyTx(book, tx), event' = "Lock", lastLower' = 0, i2' = i2,
       }
     }
 
   action waitUntil(t: int): bool = all {
     ready, book.clock < t, t <= 10,
-    book' = book.with("clock", t), event' = "Wait", lastLower' = lastLower, i2' = i2,
+    locks' = locks, book' = book.with("clock", t), event' = "Wait", lastLower' = lastLower, i2' = i2,
   }
 
   // Pay the signer the net release and return unused ADA after the fee.
   pure def build(u: Utxos, chosen: Set[Ref], payer: Ref, lower: int, rows: List[Output]): Tx = {
     val inputs = chosen.union(Set(payer))
     val ada = adaIn(u, inputs) - 1 - rows.foldl(0, (s, row) => s + row.ada)
-    val tokens = tokenIn(u, inputs) - rows.foldl(0, (s, row) => s + row.token)
+    val tokens = subtractBundles(tokensIn(u, inputs), tokensOut(rows))
     val who = u.get(payer).address.payment
-    { inputs: inputs, outputs: rows.append(wallet(who, ada, tokens)),
+    { inputs: inputs, outputs: rows.append(walletWith(who, ada, tokens)),
       signers: Set(who), validFrom: lower, fee: 1 }
   }
 
@@ -92,8 +109,11 @@ module multiple {
             row.address == input.address and row.datum == Inline(d))
           tx.validFrom >= d.end or all {
             rows.length() >= group.size(),
-            rows.indices().forall(i =>
-              (d.total - rows.nth(i).token) * (d.end - d.start) <= d.total * elapsed),
+            d.totals.keys().forall(a => {
+              val total = d.totals.get(a)
+              rows.indices().forall(i =>
+                (total - rows.nth(i).tokens.get(a)) * (d.end - d.start) <= total * elapsed)
+            }),
           }
         }
       }
@@ -101,24 +121,27 @@ module multiple {
   }
 
   action submit(chosen: Set[Ref], lower: int, rows: List[Output], recover: bool): bool =
-    if (not(ready) or chosen.size() == 0 or not(chosen.subseteq(live)))
+    if (not(ready) or chosen.size() == 0 or not(chosen.subseteq(live))
+        or not(completeBalances(rows)))
       all { false, unchanged }
     else {
       val who = if (recover) early.locker else early.beneficiary
       nondet payer = rules::references(book.utxos, who).oneOf()
       val tx = build(book.utxos, chosen, payer, lower, rows)
+      val available = tokensIn(book.utxos, chosen)
+      val retained = tokensOut(rows)
       all {
         // The simulator only builds withdrawals with script rows and wallet change.
         lower >= 0,
         rows.indices().forall(i => rows.nth(i).address.payment == script),
-        rows.foldl(0, (s, row) => s + row.token) <= tokenIn(book.utxos, chosen),
+        assets.forall(a => retained.get(a) <= available.get(a)),
         admissible(book, tx),
         chosen.forall(ref => {
           val input = book.utxos.get(ref)
           if (recover) rows.length() == 0 and rules::cancelAllowed(input, tx)
           else rules::claimAllowed(book.utxos, input, tx)
         }),
-        book' = applyTx(book, tx),
+        locks' = locks, book' = applyTx(book, tx),
         event' = if (recover) "Cancel" else "Claim",
         lastLower' = lower,
         i2' = (i2 and (recover or preservesI2(book.utxos, tx))),
@@ -140,41 +163,50 @@ module multiple {
         val original = locks.indices().filter(i => rules::sameGroup(group, locks.nth(i)))
         val elapsed = if (book.clock <= d.start) 0 else book.clock - d.start
         val span = d.end - d.start
+        val held = tokensIn(book.utxos, members)
         book.clock >= d.end or all {
           members.size() >= original.size(),
-          members.forall(ref =>
-            (d.total - book.utxos.get(ref).token) * span <= d.total * elapsed),
-          (original.size() * d.total - tokenIn(book.utxos, members)) * span
-            <= original.size() * d.total * elapsed,
+          d.totals.keys().forall(a => {
+            val total = d.totals.get(a)
+            val initial = original.size() * total
+            all {
+              members.forall(ref =>
+                (total - book.utxos.get(ref).tokens.get(a)) * span <= total * elapsed),
+              (initial - held.get(a)) * span <= initial * elapsed,
+            }
+          }),
         }
       }
     }
 
   val invariant = all {
     adaIn(book.utxos, book.utxos.keys()) + book.fees == 46,
-    tokenIn(book.utxos, book.utxos.keys()) == 26,
+    tokensIn(book.utxos, book.utxos.keys()) == tokensOut(locks),
     book.fees == book.nextId - 1,
     i2, lastLower <= book.clock,
     live.forall(ref => locks.indices().exists(i =>
       rules::sameGroup(locks.nth(i), book.utxos.get(ref)))),
-    ready implies Set(pair, otherStake, otherDatum).forall(g => protectedGroup(g)),
+    ready implies locks.indices().map(i => locks.nth(i)).forall(g => protectedGroup(g)),
   }
 
-  // Sample a full withdrawal of the vested portion or leave some for later.
-  pure def continueAt(input: Output, t: int, takeAll: bool): List[Output] =
+  // For each asset, withdraw all or half of what is currently available.
+  pure def continueAt(input: Output, t: int, takeAll: Set[str]): List[Output] =
     match input.datum {
       | NoDatum => []
       | Inline(d) => {
-        val minimum = d.total - rules::vested(d, t)
-        val keep = if (takeAll) minimum else input.token - (input.token - minimum) / 2
-        if (keep == 0) [] else [input.with("token", keep)]
+        val keep = assets.mapBy(a => {
+          val held = input.tokens.get(a)
+          val minimum = if (a.in(d.totals.keys())) rules::remainder(d, a, t) else 0
+          if (a.in(takeAll)) minimum else held - (held - minimum) / 2
+        })
+        if (keep == bundle(0, 0)) [] else [input.with("tokens", keep)]
       }
     }
 
   action sample = {
     nondet first = live.oneOf()
     nondet second = live.oneOf()
-    nondet takeAll = Set(true, false).oneOf()
+    nondet takeAll = assets.powerset().oneOf()
     val chosen = Set(first, second)
     val rows = continueAt(book.utxos.get(first), book.clock, takeAll)
       .concat(if (first == second) [] else continueAt(book.utxos.get(second), book.clock, takeAll))
