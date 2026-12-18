@@ -6,6 +6,8 @@
 
 Replay checks individual script calls with synthetic inputs. A full ledger transaction includes additional constraints, such as value conservation.
 
+[Simulate a lock, a claim or a recovery on the ledger](ledger.md) to follow the funds between wallets and the script.
+
 ## How much can a second claim take?
 
 At tick three, five of seven units have vested. After withdrawing four, the beneficiary can take one more. [Vesting rule I2](../../../docs/vesting/spec.md#6-invariants)
