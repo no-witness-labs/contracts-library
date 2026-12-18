@@ -39,21 +39,22 @@ module lifecycle {
     outputs: [held(terms.total), wallet(terms.locker, 12 - minAda - 1, 0)]
   }
 
-  // One script input. Match the full address and the unchanged inline datum.
-  pure def claimAllowed(input: Output, tx: Tx): bool =
+  pure def sameGroup(x: Output, y: Output): bool =
+    x.address == y.address and x.datum == y.datum
+
+  // The caller resolves every input before checking each spending purpose.
+  pure def claimAllowed(u: Utxos, input: Output, tx: Tx): bool =
     match input.datum {
       | NoDatum => false
       | Inline(d) => {
-        val matches = tx.outputs.indices().filter(i => {
-          val out = tx.outputs.nth(i)
-          out.address == input.address and out.datum == input.datum
-        })
+        val spent = tx.inputs.filter(ref => sameGroup(u.get(ref), input))
+        val matches = tx.outputs.indices().filter(i => sameGroup(tx.outputs.nth(i), input))
         all {
           d.start < d.end,
           d.total >= 0,
           d.beneficiary.in(tx.signers),
           tx.validFrom >= d.end or all {
-            matches.size() >= 1,
+            matches.size() >= spent.size(),
             matches.forall(i => tx.outputs.nth(i).token >= d.total - vested(d, tx.validFrom)),
           },
         }
@@ -108,7 +109,7 @@ module lifecycle {
         amount >= 0, amount <= input.token,
         admissible(book, tx),
         if (recover) amount == input.token and cancelAllowed(input, tx)
-        else claimAllowed(input, tx),
+        else claimAllowed(book.utxos, input, tx),
         book' = applyTx(book, tx),
         lastLower' = tx.validFrom,
         event' = if (recover) "Cancel" else "Claim",
