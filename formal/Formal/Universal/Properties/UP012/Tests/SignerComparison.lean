@@ -14,39 +14,41 @@ open ContinuationCheck (accepts rejects bytes isUnit unitSound errors errorSound
 
 variable {α : Type} (base : α → ScriptContext) (sample : ByteString → α) (pin : Case)
 
-/-- Support both signer counts independently. Keep rejection of the one-signer
-    sample distinct from the universal proof on the registered narrow family. -/
+/-- Support both signer counts independently. Rejecting one changed sample
+    is separate from proving the universal rule over the original family. -/
 def comparison : Prop :=
   let program := pin.target.1
   let accept := accepts program ledgerFuel
-  let single := base (sample pin.target.2)
+  let original := base (sample pin.target.2)
   applicability validScriptContext accept base ∧
-  rejects program ledgerFuel (withoutFirstSigner single) ∧
+  rejects program ledgerFuel (withoutFirstSigner original) ∧
   applicability validScriptContext accept (prefixed base) ∧
   ¬ statement validScriptContext accept (rejects program ledgerFuel) (optional base)
 
 private def matched : Bool :=
   let (program, hash) := pin.target
   let p := sample hash
-  let single := base p
+  let original := base p
   let extra := prefixed base (p, bytes 28 1)
-  validScriptContext single &&
-    validScriptContext (withoutFirstSigner single) &&
-    errors program ledgerFuel (withoutFirstSigner single) &&
-    isUnit (cekExecuteProgram program [toTerm single] ledgerFuel) &&
+  validScriptContext original &&
+    validScriptContext (withoutFirstSigner original) &&
+    errors program ledgerFuel (withoutFirstSigner original) &&
+    isUnit (cekExecuteProgram program [toTerm original] ledgerFuel) &&
     validScriptContext extra &&
     isUnit (cekExecuteProgram program [toTerm extra] ledgerFuel)
 
-private theorem ofMatched (one : ∀ p, (signatoriesOf (base p)).length = 1)
-    (h : matched base sample pin = true) : comparison base sample pin := by
+private theorem ofMatched (width : Nat) (count : ∀ p, (signatoriesOf (base p)).length = width)
+    (h : matched base sample pin = true) (positive : width ≠ 0 := by decide) :
+    comparison base sample pin := by
   simp only [matched, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨valid, changed⟩, rejected⟩, accepted⟩, validExtra⟩, acceptedExtra⟩ := h
   let p := sample pin.target.2
   let q := (p, bytes 28 1)
   have signed : signatoriesOf (base p) ≠ [] := by
     intro empty
-    have len := one p
-    simp [empty] at len
+    have len := count p
+    rw [empty] at len
+    exact positive len.symm
   refine ⟨premises_apply _ _ _ p valid (unitSound _ accepted) signed changed,
     errorSound _ _ _ rejected,
     premises_apply _ _ _ q validExtra (unitSound _ acceptedExtra) (List.cons_ne_nil _ _) valid, ?_⟩
@@ -69,18 +71,58 @@ private def cancel (hash : ByteString) : TxM008.CancelLeaves := {
 
 -- The pins select only a program and hash. The builder selects the action.
 theorem vaultSpend : comparison TxM009.spend vault .vault :=
-  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+  ofMatched _ _ _ 1 (fun _ => rfl) (by native_decide)
 
 theorem exampleClaim : comparison TxM007.claim ContinuationCheck.claim .exampleCancel :=
-  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+  ofMatched _ _ _ 1 (fun _ => rfl) (by native_decide)
 
 theorem referenceClaim : comparison TxM007.claim ContinuationCheck.claim .referenceCancel :=
-  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+  ofMatched _ _ _ 1 (fun _ => rfl) (by native_decide)
 
 theorem exampleCancel : comparison TxM008.cancel cancel .exampleCancel :=
-  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+  ofMatched _ _ _ 1 (fun _ => rfl) (by native_decide)
 
 theorem referenceCancel : comparison TxM008.cancel cancel .referenceCancel :=
-  ofMatched _ _ _ (fun _ => rfl) (by native_decide)
+  ofMatched _ _ _ 1 (fun _ => rfl) (by native_decide)
+
+/-- The three committee actions use the same program and hash. Only the
+    supplied builder chooses the action, including its original approvals. -/
+def quorumComparison (build : ByteString → α → ScriptContext) (point : α) : Prop :=
+  let (program, hash) := Case.update.target
+  let family := build hash
+  statement validScriptContext (accepts program ledgerFuel) (rejects program ledgerFuel) family ∧
+    comparison family (fun _ => point) .update
+
+private theorem quorumOfError (build : ByteString → α → ScriptContext) (point : α)
+    (width : Nat)
+    (count : ∀ p, (signatoriesOf (build Case.update.target.2 p)).length = width)
+    (control : matched (build Case.update.target.2) (fun _ => point) .update = true)
+    (reject : ∀ p, errors Case.update.target.1 ledgerFuel
+      (withoutFirstSigner (build Case.update.target.2 p)) = true)
+    (positive : width ≠ 0 := by decide) : quorumComparison build point := by
+  refine ⟨?_, ofMatched _ _ _ width count control positive⟩
+  intro p _ _ _ _
+  exact errorSound _ _ _ (reject p)
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 6000000 in
+/-- The original Update claim holds for every output list. -/
+theorem update : quorumComparison (fun hash => OrderActions.spend hash .update)
+    (OrderActions.orderWitness .update) :=
+  quorumOfError _ _ 2 (fun _ => rfl) (by native_decide) (fun _ => rfl)
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 6000000 in
+/-- The original Ratify claim holds for every output list. -/
+theorem ratify : quorumComparison (fun hash => OrderActions.spend hash .ratify)
+    (OrderActions.orderWitness .ratify) :=
+  quorumOfError _ _ 3 (fun _ => rfl) (by native_decide) (fun _ => rfl)
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 6000000 in
+/-- Rotate varies the successor, payout, continuation amount and payment order. -/
+theorem rotate : quorumComparison TxM014.rotate
+    ⟨bytes 28 3, bytes 28 6, bytes 28 5, bytes 28 8, 2500000, false⟩ :=
+  quorumOfError _ _ 4 (fun _ => rfl) (by native_decide) (fun _ => rfl)
 
 end Formal.Universal.Properties.UP012.Tests.SignerWidth
