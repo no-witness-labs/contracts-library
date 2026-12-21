@@ -1,6 +1,6 @@
 import Formal.Universal.Properties.UP012.Tests.ReceiptSigners
 import Formal.Universal.Properties.UP012.Tests.SignerComparison
-import Formal.Universal.Properties.UP012.Tests.TargetedActions
+import Formal.Universal.Properties.UP012.Tests.PaymentSplit
 import Formal.Universal.Properties.UP012.Tests.Domains
 import Formal.Universal.Properties.UP012.Tests.SharedActions
 import Formal.Universal.Properties.UP012.Run
