@@ -53,7 +53,7 @@ def compare (target : TargetDescription) : IO GenerationPlan := do
     let expected := if after.name == support.moduleName then
       (before.source.replace "import Generated.Tx\n"
         "import Generated.Tx\nimport Formal.Universal.Properties.UP012.Tests.SplitReuse\n").replace
-        "  verifyUP012\n" "  verifySplitSupport\n"
+        "  verifyUP012" "  verifySplitSupport"
       else before.source
     unless after.source == expected &&
         (after.source != before.source) == (after.name == support.moduleName) do
