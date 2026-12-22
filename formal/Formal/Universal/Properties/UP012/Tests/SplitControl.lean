@@ -36,4 +36,17 @@ theorem otherAvailable : applicability other always (SplitInputs.spend "") := by
     some ⟨ContinuationCheck.bytes 28 9, 1000000⟩⟩
   verifySplitWith (exact premises_apply _ _ _ alternate (by native_decide) rfl (by native_decide) (by native_decide))
 
+-- Force the real fallback without a validator. Both messages must refer
+-- to the tactic call so the workflow can attribute them to this declaration.
+/--
+@ +2:2...20
+info: ✅ Valid
+---
+@ +2:2...20
+warning: declaration uses 'blasterProven' (SMT-verified, no proof term)
+-/
+#guard_msgs (positions := true) in
+example : True := by
+  verifySplitSupport
+
 end Formal.Universal.Properties.UP012.Tests.SplitControl

@@ -59,6 +59,9 @@ elab "verifySplitSupport" tags:num* : tactic => do
   let source := String.intercalate " " ("verifyUP012" :: args)
   let .ok fallback := Parser.runParserCategory (← getEnv) `tactic source
     | throwError "unexpected UP-012 proof arguments"
+  -- The executor attributes diagnostics by declaration line. The parsed
+  -- string starts on line one, so keep the caller's original range.
+  let fallback := fallback.copyHeadTailInfoFrom (← getRef)
   evalTactic (← `(tactic| verifySplitWith $(⟨fallback⟩):tactic))
 
 end Formal.Universal.Properties.UP012.Tests.SplitReuse
