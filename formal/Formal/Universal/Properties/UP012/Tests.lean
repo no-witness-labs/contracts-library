@@ -1,6 +1,7 @@
 import Formal.Universal.Properties.UP012.Tests.ReceiptSigners
 import Formal.Universal.Properties.UP012.Tests.SignerComparison
-import Formal.Universal.Properties.UP012.Tests.SplitInputs
+import Formal.Universal.Properties.UP012.Tests.SplitWorkflow
+import Formal.Universal.Properties.UP012.Tests.SplitControl
 import Formal.Universal.Properties.UP012.Tests.Domains
 import Formal.Universal.Properties.UP012.Tests.SharedActions
 import Formal.Universal.Properties.UP012.Run
@@ -58,6 +59,7 @@ private def checkHistoricalRegistration : IO Unit := do
       ("distribution-receipt", "distribution_receipt.distribution_receipt"),
       ("quorum-certificate", "quorum_certificate.quorum_certificate")] do
     let input ← IO.ofExcept ((← Input.read (projects ++ folder ++ "/plutus.json") selector).mapError toString)
+    discard <| SplitWorkflow.compare input.target
     let plan ← IO.ofExcept ((Generator.generateOne configured input.target "Generated.Shared").mapError toString)
     let #[main, support] := plan.jobs | throw (IO.userError "expected one main and one applicability job")
     check s!"{selector}: both jobs retain the registered formulas, bound and binding"
