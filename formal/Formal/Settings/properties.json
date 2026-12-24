@@ -190,7 +190,7 @@
     "summary": "In a ledger-valid lifecycle starting from a genuine launch, any transaction that burns the configured Settings NFT must also spend the same instance’s live Settings UTxO with Close and satisfy its applier credential.",
     "spec_refs": ["C1", "C2", "C3", "I1", "I3"],
     "theorems": [
-      "Formal.Settings.Properties.Security.burn_requires_authorized_close"
+      "Formal.Settings.Properties.Ledger.burn_requires_authorized_close"
     ]
   },
   {
