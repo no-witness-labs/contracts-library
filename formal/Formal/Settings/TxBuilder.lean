@@ -11,13 +11,16 @@ The connection between the spec and the compiled validator:
 - `fixedParams`: the typed parameters of the spec. `fixedParams_data` checks that
   they encode to the `Data` that `Script.lean` applies to the validator.
 - `Sound` and `Complete`: agreement between a validator and the spec.
-- The transaction shapes the agreement theorems are stated over. Each shape is a
-  structure with a field for every part of the transaction the validator reads;
-  every other field of the transaction info comes from `rest` and is left
-  arbitrary.
-
-This module builds contexts for `Burn`, `Close`, and `Mint`.
+- Shared parts of the transaction shapes: value entries (`assetEntry`,
+  `OtherAsset`, `mintWith`), the spent Settings UTxO (`settingsInput`,
+  `spendCtx`) and outputs (`TokenOut`, `ScriptOut`, `AnyOut`). Each Agreement file defines its
+  own shape from these. In each shape, every part of the transaction that the
+  validator does not read comes from `rest` and is arbitrary.
+- Encoding lemmas that the Agreement proofs use to replace parts of the encoded
+  context with unknown values before Blaster runs.
 -/
+
+set_option autoImplicit false
 
 namespace Formal.Settings.TxBuilder
 
@@ -27,6 +30,9 @@ open PlutusCore.UPLC.Term (Program)
 open CardanoLedgerApi.V1.Value (CurrencySymbol TokenName)
 open CardanoLedgerApi.V3 (Address OutputDatum PubKeyHash ScriptContext ScriptHash TxInInfo
   TxInfo TxOut TxOutRef)
+open CardanoLedgerApi.IsData.Class (IsData)
+open CardanoLedgerApi.V2.Contexts (txInfoOutputsToListData)
+open CardanoLedgerApi.V3.Contexts (txInfoInputsToListData)
 open Formal.Common (validatorAccepts)
 open Formal.Settings.Spec
 open Formal.Settings.Script (fixedParamsData)
@@ -98,60 +104,6 @@ def spendCtx (info : TxInfo) (ownRef : TxOutRef) (d : SettingsDatum) (r : SpendR
     scriptContextRedeemer := spendRedeemerData r
     scriptContextScriptInfo := .SpendingScript ownRef (some (datumData d)) }
 
-/-! ## Burn -/
-
-/-- A burn: the mint endpoint runs as the policy `policy` with the redeemer `Burn`.
-The mint has the entries `before`, then the entry under `policy` with the tokens
-`tokens` (name and quantity), then the entries `after`. Everything else comes from
-`rest`, since burn does not read it. -/
-structure BurnTx where
-  policy : CurrencySymbol
-  tokens : List (TokenName × Integer)
-  before : List OtherAsset
-  after  : List OtherAsset
-  rest   : TxInfo
-
-/-- The mint of a burn. -/
-def BurnTx.mint (tx : BurnTx) : List (Data × Data) :=
-  mintWith tx.policy tx.tokens tx.before tx.after
-
-def BurnTx.ctx (tx : BurnTx) : ScriptContext :=
-  { scriptContextTxInfo := { tx.rest with txInfoMint := tx.mint }
-    scriptContextRedeemer := mintRedeemerData .burn
-    scriptContextScriptInfo := .MintingScript tx.policy }
-
-/-! ## Close -/
-
-/-- A close: the spend endpoint spends the Settings UTxO `ownRef` (at the script
-`scriptHash`, holding `ownValue`, with the inline datum `datum`) with the redeemer
-`Close`. The Settings UTxO is the first input, then the inputs of `rest`. The
-signatories are `signatories`. The mint has the entries `before`, then the entry
-under `scriptHash` with the tokens `tokens`, then the entries `after`. Everything
-else comes from `rest`, since close does not read it. -/
-structure CloseTx where
-  ownRef      : TxOutRef
-  scriptHash  : ScriptHash
-  ownValue    : List (Data × Data)
-  datum       : SettingsDatum
-  signatories : List PubKeyHash
-  tokens      : List (TokenName × Integer)
-  before      : List OtherAsset
-  after       : List OtherAsset
-  rest        : TxInfo
-
-/-- The mint of a close. -/
-def CloseTx.mint (tx : CloseTx) : List (Data × Data) :=
-  mintWith tx.scriptHash tx.tokens tx.before tx.after
-
-def CloseTx.ctx (tx : CloseTx) : ScriptContext :=
-  spendCtx
-    { tx.rest with
-      txInfoInputs := settingsInput tx.ownRef tx.scriptHash tx.ownValue tx.datum ::
-        tx.rest.txInfoInputs
-      txInfoSignatories := tx.signatories
-      txInfoMint := tx.mint }
-    tx.ownRef tx.datum .close
-
 /-! ## Outputs -/
 
 /-- An output at any address, with ADA and one other token, any datum and any
@@ -171,33 +123,49 @@ def TokenOut.value (o : TokenOut) : List (Data × Data) :=
 def TokenOut.toTxOut (o : TokenOut) : TxOut :=
   ⟨o.address, o.value, o.datum, o.refScript⟩
 
-/-! ## Mint (launch) -/
+/-- An output at a script address with no staking credential, with any inline
+datum, holding ADA and one other token, and no reference script. -/
+structure ScriptOut where
+  scriptHash : ScriptHash
+  datum      : Data
+  ada        : Integer
+  policy     : CurrencySymbol
+  name       : TokenName
+  qty        : Integer
 
-/-- A launch: the mint endpoint runs as the policy `policy` with the redeemer
-`Mint { out_ix }`. The mint has one entry, under `policy`, with the tokens `tokens`.
-The inputs are `inputs` (the seed may or may not be among them), the outputs are
-`outputs`, and the signatories are `signatories`. Everything else comes from `rest`. -/
-structure MintTx where
-  policy      : CurrencySymbol
-  outIx       : Integer
-  tokens      : List (TokenName × Integer)
-  inputs      : List TxInInfo
-  outputs     : List TokenOut
-  signatories : List PubKeyHash
-  rest        : TxInfo
+def ScriptOut.value (o : ScriptOut) : List (Data × Data) :=
+  [assetEntry "" [("", o.ada)], assetEntry o.policy [(o.name, o.qty)]]
 
-/-- The mint of a launch. -/
-def MintTx.mint (tx : MintTx) : List (Data × Data) :=
-  [assetEntry tx.policy tx.tokens]
+def ScriptOut.toTxOut (o : ScriptOut) : TxOut :=
+  ⟨⟨.ScriptCredential o.scriptHash, none⟩, o.value, .OutputDatum o.datum, none⟩
 
-def MintTx.ctx (tx : MintTx) : ScriptContext :=
-  { scriptContextTxInfo :=
-      { tx.rest with
-        txInfoInputs := tx.inputs
-        txInfoOutputs := tx.outputs.map TokenOut.toTxOut
-        txInfoSignatories := tx.signatories
-        txInfoMint := tx.mint }
-    scriptContextRedeemer := mintRedeemerData (.mint tx.outIx)
-    scriptContextScriptInfo := .MintingScript tx.policy }
+/-- An output at any address (key or script, any staking credential), with any
+inline datum, holding ADA and one other token, and no reference script. -/
+structure AnyOut where
+  address : Address
+  datum   : Data
+  ada     : Integer
+  policy  : CurrencySymbol
+  name    : TokenName
+  qty     : Integer
+
+def AnyOut.value (o : AnyOut) : List (Data × Data) :=
+  [assetEntry "" [("", o.ada)], assetEntry o.policy [(o.name, o.qty)]]
+
+def AnyOut.toTxOut (o : AnyOut) : TxOut :=
+  ⟨o.address, o.value, .OutputDatum o.datum, none⟩
+
+/-! ## Encoding lemmas -/
+
+/-- The encoding of a list of inputs, one input at a time. It shows the encoded
+output held by the input as a separate term, so a proof can replace it. -/
+theorem txInfoInputsToListData_cons (i : TxInInfo) (xs : List TxInInfo) :
+    txInfoInputsToListData (i :: xs) =
+      Data.Constr 0 [IsData.toData i.txInInfoOutRef, IsData.toData i.txInInfoResolved]
+        :: txInfoInputsToListData xs := rfl
+
+/-- The encoding of a list of outputs, one output at a time. -/
+theorem txInfoOutputsToListData_cons (o : TxOut) (xs : List TxOut) :
+    txInfoOutputsToListData (o :: xs) = IsData.toData o :: txInfoOutputsToListData xs := rfl
 
 end Formal.Settings.TxBuilder

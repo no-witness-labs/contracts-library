@@ -20,11 +20,42 @@ are in ascending order, and no quantity is 0. The validator relies on the order:
 its search in the mint stops at a larger policy.
 -/
 
+set_option autoImplicit false
+
 namespace Formal.Settings.Agreement.Burn
 
+open PlutusCore.Data (Data)
+open PlutusCore.Integer (Integer)
+open CardanoLedgerApi.V1.Value (CurrencySymbol TokenName)
+open CardanoLedgerApi.V3 (ScriptContext TxInfo)
+open CardanoLedgerApi.V3.Contexts (validMintValue)
+open Formal.Settings.Spec (mintRedeemerData)
 open Formal.Settings.Script (mintValidator)
 open Formal.Settings.TxBuilder
-open CardanoLedgerApi.V3.Contexts (validMintValue)
+
+/-! ## The shape -/
+
+/-- A burn: the mint endpoint runs as the policy `policy` with the redeemer `Burn`.
+The mint has the entries `before`, then the entry under `policy` with the tokens
+`tokens` (name and quantity), then the entries `after`. Everything else comes from
+`rest`, since burn does not read it. -/
+structure BurnTx where
+  policy : CurrencySymbol
+  tokens : List (TokenName × Integer)
+  before : List OtherAsset
+  after  : List OtherAsset
+  rest   : TxInfo
+
+/-- The mint of a burn. -/
+def BurnTx.mint (tx : BurnTx) : List (Data × Data) :=
+  mintWith tx.policy tx.tokens tx.before tx.after
+
+def BurnTx.ctx (tx : BurnTx) : ScriptContext :=
+  { scriptContextTxInfo := { tx.rest with txInfoMint := tx.mint }
+    scriptContextRedeemer := mintRedeemerData .burn
+    scriptContextScriptInfo := .MintingScript tx.policy }
+
+/-! ## Agreement -/
 
 theorem burn_sound (tx : BurnTx) (hTok : tx.tokens.length < 3)
     (hBef : tx.before.length < 2) (hAft : tx.after.length < 2)
