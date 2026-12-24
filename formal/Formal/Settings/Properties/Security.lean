@@ -2,7 +2,7 @@ import Formal.Settings.Properties.MultiTx
 import Formal.Settings.Properties.Close
 
 /-!
-# Settings lifecycle and spend decoding
+# Settings lifecycle properties
 
 These are theorems about `specAccepts`. The ledger premises for SET-018 are
 explicit. No theorem in this module assumes agreement with the compiled script.
@@ -16,21 +16,6 @@ open Formal.Settings.Common
 open Formal.Settings.Properties.MultiTx
 
 variable {p : Params}
-
-/-- SET-020. The rejection rule also covers an unresolved spending input.
-The spend purpose matters because minting uses a different decoder. -/
-theorem reject_malformed_spend {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum}
-    (hsp : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
-    (hbad : spendDatumOf ctx = none ∨ spendRedeemerOf ctx = none) :
-    specAccepts p ctx = false := by
-  cases hown : ownInputOf ctx with
-  | none =>
-    simp only [specAccepts, hsp]
-    simp [specSpend, hown]
-  | some own =>
-    rcases hbad with hd | hr
-    · exact reject_spend_bad_datum hown hd
-    · exact reject_spend_bad_redeemer hown hr
 
 /-- SET-019. Every selected launch or continuation output has a pending
 pair or neither field. The output need never be spent by a later step. -/

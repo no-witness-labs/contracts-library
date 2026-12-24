@@ -170,8 +170,8 @@ theorem continuationDatum_eq_some {own : TxOut} {info : TxInfo} {outIx : Int}
 
 /-! ## The spend endpoint
 
-Each spend theorem starts from `hown : ownInputOf ctx = some own`: the script spends
-the UTxO `own`, which is among the inputs. -/
+`hown : ownInputOf ctx = some own` identifies the spent UTxO among the inputs.
+The final rejection theorem also covers unresolved inputs. -/
 
 section Spend
 variable {p : Params} {ctx : ScriptContext} {own : TxOut}
@@ -224,6 +224,21 @@ theorem reject_spend_bad_redeemer (hown : ownInputOf ctx = some own)
   Bool.eq_false_iff.mpr fun h => by
     obtain ⟨_, r, _, hr', _⟩ := spend_parts hown h
     rw [hr] at hr'; cases hr'
+
+/-- SET-020. The model rejects a spend if the datum is missing or either decoder
+fails. This also holds when the spent input cannot be resolved. -/
+theorem reject_malformed_spend {ref : TxOutRef} {raw : Option Datum}
+    (hsp : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (hbad : spendDatumOf ctx = none ∨ spendRedeemerOf ctx = none) :
+    specAccepts p ctx = false := by
+  cases hown : ownInputOf ctx with
+  | none =>
+    simp only [specAccepts, hsp]
+    simp [specSpend, hown]
+  | some own =>
+    rcases hbad with hd | hr
+    · exact reject_spend_bad_datum hown hd
+    · exact reject_spend_bad_redeemer hown hr
 
 end Spend
 

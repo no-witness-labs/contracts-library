@@ -214,7 +214,7 @@
     "summary": "Every Settings spend must reject a missing or undecodable datum or an undecodable spending redeemer.",
     "spec_refs": ["P2", "A2"],
     "theorems": [
-      "Formal.Settings.Properties.Security.reject_malformed_spend",
+      "Formal.Settings.Common.reject_malformed_spend",
       "Formal.Settings.Common.reject_spend_bad_datum",
       "Formal.Settings.Common.reject_spend_bad_redeemer"
     ]
