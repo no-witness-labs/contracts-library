@@ -172,4 +172,24 @@ theorem reject_short_apply_datum {tag outIx : Int} {fields : List Data}
     · simp only [List.length_cons] at hlen
       omega
 
+/-- The pending value on Apply must be a constructor with a payload. -/
+theorem reject_missing_pending_payload {tag outIx : Int} {c n : Data} {rest : List Data}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref (some (.Constr tag (c :: n :: rest))))
+    (hr : ctx.scriptContextRedeemer = spendRedeemerData (.apply outIx))
+    (hempty : ∀ t x xs, n ≠ .Constr t (x :: xs)) :
+    validatorRejects ctx spendValidator := by
+  rcases ctx with ⟨info, rd, si⟩
+  change si = _ at hsi
+  change rd = _ at hr
+  subst si rd
+  unfold validatorRejects validatorAccepts toTerm
+  rw [spend_encoding]
+  generalize IsData.toData info = tx
+  generalize IsData.toData ref = refData
+  clear info ref
+  rcases n with ⟨t, _ | ⟨x, xs⟩⟩ | _ | _ | _ | _
+  case Constr.cons => exact False.elim (hempty t x xs rfl)
+  all_goals clear hempty
+  all_goals blaster (gen-cex: 0)
+
 end Formal.Settings.Agreement.Decoding
