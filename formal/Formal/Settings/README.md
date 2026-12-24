@@ -67,7 +67,7 @@ can cover one part of a claim or a bounded transaction shape.
 | SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
 | SET-018 | [A net burn forces an authorized Close](Properties/Ledger.lean#L103) at the live reference in the same transaction. The [assumptions](Properties/Ledger.lean#L42) cover at most one input unit, custody at the live Settings output, conservation and model acceptance with the recorded spending redeemers. Deriving custody and the supply bound from launch remains open. |
 | SET-019 | The model covers [linked spends](Properties/MultiTx.lean#L298) and [every selected output](Properties/MultiTx.lean#L309), including the final unspent state. For [bounded Mint, Propose and Apply](Agreement/PendingPair.lean), compiled acceptance guarantees an output at `outIx` with both pending fields present or both absent. |
-| SET-020 | P2 and A2 describe the input datums for Propose and Apply. The [model](Spec.lean#L306-L311) also requires a decoded datum for Close. The [spec](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L381-L393) leaves the Close datum unconstrained. [Compiled agreement](Agreement/Decoding.lean#L104) covers the cases below. |
+| SET-020 | P2 and A2 describe the input datums for Propose and Apply. The [model](Spec.lean#L306-L311) also requires a decoded datum for Close. The [spec](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L381-L393) leaves the Close datum unconstrained. [Decoder agreement](Agreement/Decoding.lean#L104) and [constructor agreement](Agreement/Decoding.lean#L207) cover the cases below. |
 
 For accepted transactions, `*_sound` carries compiled acceptance to the model.
 For SET-016 and SET-017, `*_complete` carries model acceptance to the compiled
@@ -117,12 +117,22 @@ The full Close and Burn lifecycle in `SET-008` remains open.
 
 [SET-020](Agreement/Decoding.lean) uses raw spending data with the same fixed
 parameters. [Rejection](../Common.lean#L21-L24) means the handler does not
-accept within 5,000,000 steps. Lean and Blaster checked 21 symbolic cases
-using `Blaster.Tactic.blasterProven`. The model and compiled handler both
-reject an undecodable spending redeemer whether or not a datum is present.
-Propose and Apply also reject a missing datum or one outside the constructor
-form. Rejection of malformed constructor data on Propose and Apply remains
-unproved for the compiled handler.
+accept within 5,000,000 steps. Lean and Blaster checked 34 symbolic cases
+using `Blaster.Tactic.blasterProven`.
+
+- Every spend rejects an undecodable redeemer, with or without a datum.
+- Propose and Apply reject missing datums, nonconstructor data and empty constructors.
+- Apply also rejects constructors with fewer than three fields or a second field
+  that is not a constructor carrying at least one value. A decodable idle datum
+  falls under the separate pending pair rule (R4).
+
+The constructor theorem covers undecodable datums in the cases above.
+Open cases include wrong tags, extra fields, nonempty Propose datums
+with too few fields and malformed deadline payloads.
+
+[Linked spends](Agreement/PendingPair.lean#L96) inherit a decodable datum from
+a SET-019 output if the resolved input matches that output and the ledger
+supplies its inline datum. This holds independently of spend acceptance.
 
 From `formal/`, run `lake build +Formal.Settings` to check all five actions
 through the [catalogue entry point](../Settings.lean).

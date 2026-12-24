@@ -221,6 +221,11 @@
       "Formal.Settings.Agreement.Decoding.reject_bad_redeemer",
       "Formal.Settings.Agreement.Decoding.reject_missing_update_datum",
       "Formal.Settings.Agreement.Decoding.reject_nonconstructor_update_datum",
+      "Formal.Settings.Agreement.Decoding.constructor_agrees",
+      "Formal.Settings.Agreement.Decoding.reject_empty_update_datum",
+      "Formal.Settings.Agreement.Decoding.reject_short_apply_datum",
+      "Formal.Settings.Agreement.Decoding.reject_missing_pending_payload",
+      "Formal.Settings.Agreement.PendingPair.linked_spend_datum_decodes",
       "Formal.Settings.Common.reject_malformed_spend",
       "Formal.Settings.Common.reject_spend_bad_datum",
       "Formal.Settings.Common.reject_spend_bad_redeemer"
