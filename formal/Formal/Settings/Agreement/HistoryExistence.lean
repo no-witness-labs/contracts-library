@@ -281,4 +281,146 @@ theorem launch_and_retirement_exist (launchBase retireBase : TxInfo)
   rw [hid] at step
   exact ⟨l, _, _, tx, rfl, hid, hseed, rfl, rfl, htx, hout, past, step, by rw [hburn]; decide⟩
 
+/-! ## A proposal and an application at the deadline -/
+
+private theorem update_step {l : Launch} {info : TxInfo} {ref : TxOutRef}
+    {d : SettingsDatum} {r : SpendRedeemer} {o : TxOut}
+    (hseed : l.ctx.scriptContextTxInfo.txInfoInputs.map (·.txInInfoOutRef) =
+      [fixedParams.seedUtxo]) (hfresh : ref ≠ fixedParams.seedUtxo)
+    (hi : info.txInfoInputs = [settingsInput ref l.policy o.txOutValue d])
+    (ho : info.txInfoOutputs = [o]) (hm : info.txInfoMint = [])
+    (hr : info.txInfoRedeemers = [(.Spending ref, spendRedeemerData r)])
+    (hs : SpendCheck (spendCtx info ref d r)) :
+    CheckedStep l [settingsInput ref l.policy o.txOutValue d] info (created info) := by
+  let i := settingsInput ref l.policy o.txOutValue d
+  have hw : resolveInput ref info.txInfoInputs = some i := by
+    rw [hi]
+    change resolveInput ref [⟨ref, i.txInInfoResolved⟩] = _
+    rw [resolves_one, if_pos rfl]
+    rfl
+  have hlookup : findRedeemer (.Spending ref) info.txInfoRedeemers =
+      some (spendRedeemerData r) := by
+    rw [hr]
+    change (if (.Spending ref : CardanoLedgerApi.V3.ScriptPurpose) == .Spending ref then
+      some (spendRedeemerData r) else none) = _
+    simp
+  have hvalid : validScriptInfo (spendCtx info ref d r) = true := by
+    simp only [validScriptInfo, spendCtx, hw, Bool.and_eq_true]
+    refine ⟨beq_iff_eq.mpr hlookup, rfl, ?_⟩
+    change (datumData d == datumData d) = true
+    simp
+  refine ⟨⟨⟨[], by simp [hi], by simp⟩, by rw [hm]; rfl, ?_⟩, ?_, ?_, ?_⟩
+  · intro name
+    simp [NftConserved, outputUnits, inputUnits, hi, ho, hm, settingsInput, nftUnits, valueOf,
+      valueOf.visit]
+  · rw [hi]
+    exact distinct_inputs i.txInInfoResolved hseed hfresh
+  · rintro ⟨name, hn⟩
+    rw [hm] at hn
+    exact False.elim (hn rfl)
+  · intro j hj _
+    rw [hi, List.mem_singleton] at hj
+    subst j
+    refine ⟨some (datumData d), spendRedeemerData r, hvalid, ?_, hs⟩
+    change (resolveInput ref info.txInfoInputs).map (·.txInInfoResolved) = some i.txInInfoResolved
+    rw [hw]
+    rfl
+
+private theorem proposal_step (base : TxInfo) (l : Launch) (ref : TxOutRef)
+    (ada current next upper : Int)
+    (hseed : l.ctx.scriptContextTxInfo.txInfoInputs.map (·.txInInfoOutRef) =
+      [fixedParams.seedUtxo]) (hfresh : ref ≠ fixedParams.seedUtxo)
+    (hpolicy : adaSymbol < l.policy) (ha : 0 < ada) (hne : next ≠ current) :
+    let v := [assetEntry "" [("", ada)], assetEntry l.policy [(fixedParams.tokenName, 1)]]
+    let idle : SettingsDatum := ⟨.I current, none, none⟩
+    let pending : SettingsDatum := ⟨.I current, some (.I next), some (upper + fixedParams.applyDelay)⟩
+    ∃ info, info.txInfoId = base.txInfoId ∧ upperOf info = some upper ∧
+      CheckedStep l [settingsInput ref l.policy v idle] info
+        [settingsInput ⟨base.txInfoId, 0⟩ l.policy v pending] := by
+  intro v idle pending
+  obtain ⟨key, hkey⟩ : ∃ k, fixedParams.proposeAuth = .PubKeyCredential k := ⟨_, rfl⟩
+  let out : ScriptOut := ⟨l.policy, datumData pending, ada, l.policy, fixedParams.tokenName, 1⟩
+  let tx : Propose.ProposeTx :=
+    ⟨ref, l.policy, ada, l.policy, fixedParams.tokenName, 1, idle, 0, [out],
+      ⟨.InfiniteLowerBound .NegInf, .FiniteUpperBound upper false⟩, [key],
+      { base with
+        txInfoInputs := []
+        txInfoMint := []
+        txInfoRedeemers := [(.Spending ref, spendRedeemerData (.propose 0))] }⟩
+  have hown : ownInputOf tx.ctx = some (settingsInput ref l.policy v idle).txInInfoResolved := by
+    change (resolveInput ref [⟨ref, (settingsInput ref l.policy v idle).txInInfoResolved⟩]).map
+      (·.txInInfoResolved) = _
+    simp [resolves_one]
+  have hupper : upperOf tx.ctx.scriptContextTxInfo = some upper := by rfl
+  have hacc : specAccepts fixedParams tx.ctx = true := by
+    refine Properties.Propose.propose_accepts (d := idle) (outIx := 0) (upper := upper)
+      (t := upper + fixedParams.applyDelay) (next := .I next) (o := out.toTxOut)
+      hown (Common.datumOfData_datumData idle) rfl ?_ hupper (Int.le_refl _)
+      rfl rfl rfl (Int.le_refl _) rfl rfl rfl ?_
+    · rw [hkey]
+      exact List.mem_cons_self
+    · exact fun he => hne (Data.I.inj he)
+  have hval : validTxOutValue v = true := output_valid hpolicy ha
+  have hv : (validTxOutValue tx.ownValue &&
+      tx.continuations.all fun o => validTxOutValue o.value) = true := by
+    change (validTxOutValue v && (validTxOutValue v && true)) = true
+    simp [hval]
+  have hn : ∀ x, tx.datum.next = some x → ∃ n : Int, x = .I n := by
+    intro x h
+    contradiction
+  have hlen : 1 < 2 := by decide
+  have checked : SpendCheck tx.ctx := .propose tx current rfl hn hlen hlen hv
+    (Propose.propose_complete tx current rfl hn hlen hlen hv hacc)
+  exact ⟨tx.ctx.scriptContextTxInfo, rfl, hupper,
+    update_step (o := out.toTxOut) (d := idle) (r := .propose 0)
+      hseed hfresh rfl rfl rfl rfl checked⟩
+
+private theorem application_step (base : TxInfo) (l : Launch) (ref : TxOutRef)
+    (ada current next deadline : Int)
+    (hseed : l.ctx.scriptContextTxInfo.txInfoInputs.map (·.txInInfoOutRef) =
+      [fixedParams.seedUtxo]) (hfresh : ref ≠ fixedParams.seedUtxo)
+    (hpolicy : adaSymbol < l.policy) (ha : 0 < ada) :
+    let v := [assetEntry "" [("", ada)], assetEntry l.policy [(fixedParams.tokenName, 1)]]
+    let pending : SettingsDatum := ⟨.I current, some (.I next), some deadline⟩
+    let active : SettingsDatum := ⟨.I next, none, none⟩
+    ∃ info, info.txInfoId = base.txInfoId ∧ nowOf info = some deadline ∧
+      CheckedStep l [settingsInput ref l.policy v pending] info
+        [settingsInput ⟨base.txInfoId, 0⟩ l.policy v active] := by
+  intro v pending active
+  obtain ⟨key, hkey⟩ : ∃ k, fixedParams.applyAuth = .PubKeyCredential k := ⟨_, rfl⟩
+  let out : ScriptOut := ⟨l.policy, datumData active, ada, l.policy, fixedParams.tokenName, 1⟩
+  let tx : Apply.ApplyTx :=
+    ⟨ref, l.policy, ada, l.policy, fixedParams.tokenName, 1, pending, 0, [out],
+      ⟨.FiniteLowerBound deadline true, .InfiniteUpperBound .PosInf⟩, [key],
+      { base with
+        txInfoInputs := []
+        txInfoMint := []
+        txInfoRedeemers := [(.Spending ref, spendRedeemerData (.apply 0))] }⟩
+  have hown : ownInputOf tx.ctx = some (settingsInput ref l.policy v pending).txInInfoResolved := by
+    change (resolveInput ref [⟨ref, (settingsInput ref l.policy v pending).txInInfoResolved⟩]).map
+      (·.txInInfoResolved) = _
+    simp [resolves_one]
+  have hnow : nowOf tx.ctx.scriptContextTxInfo = some deadline := by rfl
+  have hacc : specAccepts fixedParams tx.ctx = true := by
+    refine Properties.Apply.apply_accepts (d := pending) (outIx := 0) (t := deadline)
+      (next := .I next) (o := out.toTxOut)
+      hown (Common.datumOfData_datumData pending) rfl ?_ rfl rfl rfl hnow (Int.le_refl _)
+      rfl rfl rfl (Int.le_refl _) rfl rfl
+    rw [hkey]
+    exact List.mem_cons_self
+  have hval : validTxOutValue v = true := output_valid hpolicy ha
+  have hv : (validTxOutValue tx.ownValue &&
+      tx.continuations.all fun o => validTxOutValue o.value) = true := by
+    change (validTxOutValue v && (validTxOutValue v && true)) = true
+    simp [hval]
+  have hn : ∀ x, tx.datum.next = some x → ∃ n : Int, x = .I n := by
+    intro x h
+    exact ⟨next, (Option.some.inj h).symm⟩
+  have hlen : 1 < 2 := by decide
+  have checked : SpendCheck tx.ctx := .apply tx current rfl hn hlen hlen hv
+    (Apply.apply_complete tx current rfl hn hlen hlen hv hacc)
+  exact ⟨tx.ctx.scriptContextTxInfo, rfl, hnow,
+    update_step (o := out.toTxOut) (d := pending) (r := .apply 0)
+      hseed hfresh rfl rfl rfl rfl checked⟩
+
 end Formal.Settings.Agreement.History
