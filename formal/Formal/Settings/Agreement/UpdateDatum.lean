@@ -1,3 +1,4 @@
+import Formal.Settings.Properties.Ledger
 import Formal.Settings.Agreement.Decoding
 import Formal.Settings.Agreement.PendingPair
 
@@ -134,5 +135,51 @@ theorem remaining_apply_iff {outIx tag : Int} {fields : List Data} :
     refine ⟨?_, ?_⟩
     · simpa only [apply_encoding_iff, Decidable.not_and_iff_not_or_not, ne_eq] using hbad
     · exact ⟨c, x, t, xs, ys, rest, rfl⟩
+
+/-! ## Spending a SET-019 output by transaction id and index -/
+
+open CardanoLedgerApi.V3 (findRedeemer)
+open CardanoLedgerApi.V3.Contexts (validScriptInfo)
+open Formal.Common (validatorAccepts)
+open Formal.Settings.Properties.Ledger
+
+/-- Reuse the output theorem for Mint, Propose or Apply. The spending
+purpose identifies its producer by transaction id and output index.
+The V3 script-info rule supplies the inline datum independently of whether
+the validator accepts the spending transaction. -/
+theorem referenced_spend_encoding {producer spend : ScriptContext}
+    {outIx : Int} {raw : Option Datum}
+    (houtput : WellFormedAt producer outIx)
+    (hsi : spend.scriptContextScriptInfo =
+      .SpendingScript ⟨producer.scriptContextTxInfo.txInfoId, outIx⟩ raw)
+    (hv : validScriptInfo spend = true)
+    (hledger : ResolvesOutputs producer.scriptContextTxInfo spend.scriptContextTxInfo) :
+    ∃ fields, raw = some (.Constr 0 fields) ∧ LiveFields fields := by
+  obtain ⟨hlink, hdatum⟩ := referenced_output hsi hv hledger
+  have hinline : ∀ o data, ownInputOf spend = some o → o.txOutDatum = .OutputDatum data →
+      ∃ ref, spend.scriptContextScriptInfo = .SpendingScript ref (some data) := by
+    intro o data ho hd
+    exact ⟨_, by rw [hsi, hdatum o data ho hd]⟩
+  obtain ⟨ref, fields, hraw, hlive⟩ := linked_spend_encoding houtput hlink hinline
+  rw [hsi] at hraw
+  cases hraw
+  exact ⟨fields, rfl, hlive⟩
+
+/-- SET-020 for the recorded redeemer. Every accepted spend with valid
+V3 script information has a decodable redeemer at the spending reference.
+This result does not require any assumption about the producer. -/
+theorem accepted_recorded_redeemer {spend : ScriptContext} {ref : TxOutRef} {raw : Option Datum}
+    (hsi : spend.scriptContextScriptInfo = .SpendingScript ref raw)
+    (hv : validScriptInfo spend = true)
+    (ha : validatorAccepts spend spendValidator) :
+    ∃ r, spendRedeemerOf spend = some r ∧
+      findRedeemer (.Spending ref) spend.scriptContextTxInfo.txInfoRedeemers =
+        some (spendRedeemerData r) := by
+  cases hr : spendRedeemerOf spend with
+  | none => exact False.elim (reject_bad_redeemer hsi hr ha)
+  | some r =>
+    have enc : spend.scriptContextRedeemer = spendRedeemerData r :=
+      Common.spendRedeemerOfData_eq hr
+    exact ⟨r, rfl, (valid_spend_input hsi hv).1.trans (congrArg some enc)⟩
 
 end Formal.Settings.Agreement.UpdateDatum
