@@ -9,6 +9,7 @@ import Formal.Settings.Properties.Propose
 import Formal.Settings.Properties.Apply
 import Formal.Settings.Properties.Close
 import Formal.Settings.Properties.MultiTx
+import Formal.Settings.Properties.Security
 
 import Formal.Settings.Agreement.Burn
 import Formal.Settings.Agreement.Close
