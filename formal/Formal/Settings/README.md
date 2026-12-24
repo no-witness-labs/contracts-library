@@ -126,13 +126,21 @@ using `Blaster.Tactic.blasterProven`.
   that is not a constructor carrying at least one value. A decodable idle datum
   falls under the separate pending pair rule (R4).
 
-The constructor theorem covers undecodable datums in the cases above.
-Open cases include wrong tags, extra fields, nonempty Propose datums
-with too few fields and malformed deadline payloads.
+**Arbitrary inputs.** [Full SET-020 rejection](Agreement/UpdateDatum.lean#L52)
+is equivalent to proving rejection for two remaining families of constructors
+that fail the [model decoder](Common.lean#L132).
 
-[Linked spends](Agreement/PendingPair.lean#L96) inherit a decodable datum from
-a SET-019 output if the resolved input matches that output and the ledger
-supplies its inline datum. This holds independently of spend acceptance.
+- For Propose, the datum constructor has at least one field.
+- For Apply, it has at least three fields. The second is a constructor with a payload.
+
+These cases remain open. They include wrong tags, extra fields, truncated
+nonempty Propose datums and malformed option or deadline encodings.
+
+**Linked outputs.** If the resolved input matches a SET-019 output and the
+ledger supplies its inline datum, [the raw datum](Agreement/UpdateDatum.lean#L99)
+has tag zero and exactly three fields. Both pending fields are absent or
+both are present with an integer deadline. This [excludes both families](Agreement/UpdateDatum.lean#L114)
+without assuming the next spend succeeds.
 
 From `formal/`, run `lake build +Formal.Settings` to check all five actions
 through the [catalogue entry point](../Settings.lean).
