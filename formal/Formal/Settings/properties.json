@@ -203,5 +203,16 @@
       "Formal.Settings.Properties.Propose.propose_writes_pending",
       "Formal.Settings.Properties.Apply.apply_promotes_next"
     ]
+  },
+  {
+    "id": "SET-020",
+    "title": "Settings spends reject missing or malformed data",
+    "category": "settings-state-transition",
+    "summary": "Every Settings spend must reject a missing or undecodable datum or an undecodable spending redeemer.",
+    "spec_refs": ["P2", "A2"],
+    "theorems": [
+      "Formal.Settings.Common.reject_spend_bad_datum",
+      "Formal.Settings.Common.reject_spend_bad_redeemer"
+    ]
   }
 ]

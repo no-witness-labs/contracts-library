@@ -29,6 +29,7 @@ Each row gives a valid example and a planned distinguishing check. Single-action
 | `SET-017` | Keeps proposal replacement available before the old deadline. | **Compiled validator.** An authorized replacement uses a finite upper bound and a continuation meeting the new proposal’s value, datum, and timing checks. [Propose](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/spend.ak#L19-L49) · [Continuation](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/utils.ak#L36-L55) | A valid replacement succeeds before the old deadline. A new deadline below its own floor rejects. | Accept. A pending deadline gives a concrete replacement case. |
 | `SET-018` | Protects the applier’s authority to retire the instance. | **Ledger trace.** Any burn of the genuine Settings NFT requires an authorized `Close` of the same instance in that transaction. [Source](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L290-L292) | An authorized close burns the NFT. A burn without the matching authorized close must be impossible in a valid trace. | Accept. SET-008 starts from a close. This property starts from a burn. |
 | `SET-019` | Keeps each pending value tied to a deadline. | **Lifecycle invariant.** From launch onward, each live Settings datum has both `next` and `next_apply` present or both absent. [Source](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L303-L305) | Launch clears both fields, Propose sets both, and Apply clears both. A datum with only one field present violates the invariant. | Accept. The pairing must hold across successive updates. |
+| `SET-020` | Requires a valid datum and redeemer before a spend can change or retire the state. | **Spend decoding.** `Propose`, `Apply` and `Close` must reject a missing or undecodable datum or an undecodable redeemer. [Model](Spec.lean#L12-L16) | An otherwise valid `Apply` with decodable inputs succeeds. If the datum is missing or either decoder fails, the model rejects. | Accept. One decoding rule covers all three spending actions. |
 
 ## Which properties apply to each redeemer?
 
@@ -41,9 +42,9 @@ about transaction submission and ledger inclusion.
 | Which redeemer? | Which properties cover its action or helper? | Which paired or lifecycle properties involve it? |
 | --- | --- | --- |
 | `Mint` | `SET-006`, `SET-007`, `SET-014` | `SET-008`, `SET-012`, `SET-013`, `SET-019` |
-| `Propose` | `SET-003`, `SET-004`, `SET-005`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-017` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
-| `Apply` | `SET-001`, `SET-002`, `SET-003`, `SET-006`, `SET-009`, `SET-010`, `SET-014` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
-| `Close` | `SET-006`, `SET-014` | `SET-008`, `SET-013`, `SET-016`, `SET-018`, `SET-019` |
+| `Propose` | `SET-003`, `SET-004`, `SET-005`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-017`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
+| `Apply` | `SET-001`, `SET-002`, `SET-003`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
+| `Close` | `SET-006`, `SET-014`, `SET-020` | `SET-008`, `SET-013`, `SET-016`, `SET-018`, `SET-019` |
 | `Burn` | None | `SET-008`, `SET-013`, `SET-016`, `SET-018` |
 
 ## Proof evidence
@@ -52,7 +53,7 @@ The decisions above record catalogue acceptance. For a completed proof, record t
 
 ## How do the theorem links support each property?
 
-The [catalogue](properties.json) links 12 entries to theorem evidence. A link
+The [catalogue](properties.json) links 13 entries to theorem evidence. A link
 can cover one part of a claim or a bounded transaction shape.
 
 | Properties | What the linked theorems establish |
@@ -65,6 +66,7 @@ can cover one part of a claim or a bounded transaction shape.
 | SET-016 | Close and Burn each accept under the stated conditions. Pair them using the same transaction info and a single entry of −1 for the configured NFT under its policy. |
 | SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
 | SET-019 | In the Lean model, [`datum_always_wellformed`](Properties/MultiTx.lean#L296) covers spent datums in a linked chain from launch. The Mint, Propose and Apply output theorems cover the state each action produces, including the latest unspent state. |
+| SET-020 | The [model theorems](Common.lean#L211-L226) assume the spent input resolves. P2 and A2 cover input datums for Propose and Apply. The [spec leaves the Close datum unconstrained](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L393). The general [decoding rule](Spec.lean#L12-L16) is a model assumption. Compiled behavior remains unverified. |
 
 For accepted transactions, `*_sound` carries compiled acceptance to the model.
 For SET-016 and SET-017, `*_complete` carries model acceptance to the compiled
