@@ -257,14 +257,13 @@ theorem apply_requires_option_fields {tag outIx : Int} {fields : List Data}
     exact ⟨c, x, xs, ys, rest, rfl⟩
   all_goals exact False.elim (reject_short_apply_datum hsi enc (by simp) ha)
 
-/-- The fields covered by the constructor proofs. Apply reads the pending
-value and deadline. Propose only reads the current value. -/
+/-- Propose needs a current value. Apply also requires both Some tags
+and a pending-value payload. Close has no datum obligation in SET-020. -/
 def MissingUpdateField (r : SpendRedeemer) (fields : List Data) : Prop :=
-  match r, fields with
-  | .propose _, [] => True
-  | .apply _, _ :: n :: _ :: _ => ∀ t x xs, n ≠ .Constr t (x :: xs)
-  | .apply _, _ => True
-  | _, _ => False
+  match r with
+  | .propose _ => fields = []
+  | .apply _ => ¬ ApplyOptionFields fields
+  | .close => False
 
 /-- SET-020. Both sides reject undecodable constructors with a missing
 field covered above. A decoded idle datum belongs to the separate pending
@@ -286,9 +285,7 @@ theorem constructor_agrees {tag : Int} {fields : List Data} {r : SpendRedeemer}
       | nil => exact reject_empty_update_datum (r := .propose i) (by simp) hsi enc
       | cons => simp [MissingUpdateField] at hmissing
     | apply i =>
-      rcases fields with _ | ⟨c, _ | ⟨n, _ | ⟨a, rest⟩⟩⟩
-      case cons.cons.cons => exact reject_missing_pending_payload hsi enc hmissing
-      all_goals exact reject_short_apply_datum hsi enc (by simp)
+      exact fun ha => hmissing (apply_requires_option_fields hsi hr ha)
   exact ⟨fun h => False.elim (hcompiled h), fun h => by simp [hmodel] at h⟩
 
 end Formal.Settings.Agreement.Decoding

@@ -22,30 +22,22 @@ open Formal.Settings.TxBuilder (fixedParams)
 open Formal.Settings.Agreement.Decoding
 open Formal.Settings.Agreement.PendingPair
 
-/-- Malformed constructors beyond the missing-field proofs. Propose has a
-current value. Apply has at least three fields and a pending-value payload.
-Nothing here assumes the handler accepts the transaction. -/
+/-- Undecodable constructors beyond the checked cases. Propose still has
+a current value. Apply still has both Some tags and a pending-value payload.
+Neither case assumes that the compiled handler accepts the transaction. -/
 def RemainingConstructor (r : SpendRedeemer) (tag : Int) (fields : List Data) : Prop :=
   ¬ Common.DatumEncoding tag fields ∧
-  match r, fields with
-  | .propose _, _ :: _ => True
-  | .apply _, _ :: .Constr _ (_ :: _) :: _ :: _ => True
-  | _, _ => False
+  match r with
+  | .propose _ => fields ≠ []
+  | .apply _ => ApplyOptionFields fields
+  | .close => False
 
 /-- This is exactly the undecodable update case outside `constructor_agrees`. -/
 theorem remaining_iff {r : SpendRedeemer} {tag : Int} {fields : List Data} :
     RemainingConstructor r tag fields ↔
       datumOfData (.Constr tag fields) = none ∧ r ≠ .close ∧ ¬ MissingUpdateField r fields := by
   rw [Common.constructor_fails_iff]
-  cases r with
-  | close => simp [RemainingConstructor, MissingUpdateField]
-  | propose i => cases fields <;> simp [RemainingConstructor, MissingUpdateField]
-  | apply i =>
-    rcases fields with _ | ⟨c, _ | ⟨n, _ | ⟨a, rest⟩⟩⟩
-    case cons.cons.cons =>
-      rcases n with ⟨t, _ | ⟨x, xs⟩⟩ | _ | _ | _ | _
-      all_goals simp [RemainingConstructor, MissingUpdateField]
-    all_goals simp [RemainingConstructor, MissingUpdateField]
+  cases r <;> simp [RemainingConstructor, MissingUpdateField]
 
 /-- Proving rejection for the two remaining constructor families is necessary
 and sufficient for the full SET-020 claim on arbitrary spending contexts. -/
