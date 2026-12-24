@@ -158,7 +158,7 @@ theorem burn_requires_authorized_close (past : CheckedHistory l start before)
 /-- SET-020 for genuine holders. Only the preceding history is shape-bounded.
 The new spend may have arbitrary transaction structure. It must resolve a
 holder in that history and satisfy the V3 script-info predicate, but need
-not be accepted. This does not settle rejection of arbitrary raw inputs. -/
+not be accepted. The storage guarantee below also holds before any spend. -/
 theorem holder_datum (past : CheckedHistory l start before)
     {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum} {own : TxOut}
     (hinputs : ctx.scriptContextTxInfo.txInfoInputs ⊆ before)
@@ -167,5 +167,14 @@ theorem holder_datum (past : CheckedHistory l start before)
     (hown : ownInputOf ctx = some own) (hnft : 0 < nftUnits fixedParams l.policy own) :
     ∃ d, raw = some (datumData d) ∧ spendDatumOf ctx = some d ∧ Properties.MultiTx.WellFormed d :=
   past.toModel.holder_datum hinputs hsi hv hown hnft
+
+/-- SET-020. Each genuine live output stores the complete paired datum
+inline. This excludes a datum hash even if a witness could resolve it. -/
+theorem holder_inline_datum (past : CheckedHistory l start before)
+    {i : TxInInfo} (hi : i ∈ before)
+    (hnft : 0 < nftUnits fixedParams l.policy i.txInInfoResolved) :
+    ∃ d, i.txInInfoResolved.txOutDatum = .OutputDatum (datumData d) ∧
+      Properties.MultiTx.WellFormed d :=
+  (holder_at_launch_address past i hi hnft).datum
 
 end Formal.Settings.Agreement.History

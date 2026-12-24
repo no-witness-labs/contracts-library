@@ -224,4 +224,38 @@ theorem accepted_spend_fields {ctx : ScriptContext} {ref : TxOutRef} {raw : Opti
     | apply i => exact ⟨tag, fields, rfl, apply_requires_payloads hsi hr ha⟩
     | close => exact False.elim (hu rfl)
 
+/-- The model decodes the entire datum. Its accepted spends therefore meet
+the same minimum requirements, for any choice of model parameters. -/
+theorem model_spend_fields {p : Params} {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (ha : specAccepts p ctx = true) :
+    ∃ r, spendRedeemerOf ctx = some r ∧ RequiredFields r raw := by
+  cases hown : ownInputOf ctx with
+  | none => simp [specAccepts, hsi, specSpend, hown] at ha
+  | some own =>
+    obtain ⟨d, r, hd, hr, _⟩ := Common.spend_parts hown ha
+    have enc : raw = some (datumData d) := by
+      cases raw with
+      | none => simp [spendDatumOf, hsi] at hd
+      | some data =>
+        exact congrArg some (Common.datumOfData_eq (by simpa [spendDatumOf, hsi] using hd))
+    refine ⟨r, hr, ?_⟩
+    rw [enc]
+    cases r with
+    | close => exact True.intro
+    | propose _ => exact ⟨0, d.current, _, rfl⟩
+    | apply _ =>
+      obtain ⟨n, t, hn, ht⟩ := Properties.Apply.apply_requires_pending hown hd hr ha
+      refine ⟨0, _, rfl, d.current, n, t, [], [], [], ?_⟩
+      simp [hn, ht, optionData]
+
+/-- The model and handler agree on rejection whenever a required field or
+decodable redeemer is missing. No converse is claimed for readable data. -/
+theorem missing_fields_agree {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (hbad : ¬ ∃ r, spendRedeemerOf ctx = some r ∧ RequiredFields r raw) :
+    TxBuilder.Agrees spendValidator ctx :=
+  ⟨fun ha => False.elim (hbad (accepted_spend_fields hsi ha)),
+   fun ha => False.elim (hbad (model_spend_fields hsi ha))⟩
+
 end Formal.Settings.Agreement.UpdateDatum
