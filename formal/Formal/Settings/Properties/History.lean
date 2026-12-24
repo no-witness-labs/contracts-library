@@ -136,4 +136,103 @@ theorem launch_invariant
     subst i
     exact ⟨rfl, rfl, ⟨c, none, none⟩, hdat, rfl⟩
 
+/-! ## Updates and unrelated transactions -/
+
+private theorem nonnegative_change {a b : Nat} {z : Int}
+    (h : (a : Int) = (b : Int) + z) (hba : b ≤ a) : 0 ≤ z := by omega
+
+/-- If a unit survives, Close cannot burn some other name under the same
+policy. No other name had any supply, and this one has at most one unit. -/
+private theorem no_burn_of_surviving_state (inv : Invariant p l start before)
+    (step : Later p l before tx after) (hs : 0 < supply p l.policy after) (name : TokenName) :
+    0 ≤ valueOf l.policy name tx.txInfoMint := by
+  apply nonnegative_change (step.balance name)
+  by_cases h : name = p.tokenName
+  · subst name
+    exact Nat.le_trans inv.cap hs
+  · rw [inv.other name h]
+    exact Nat.zero_le _
+
+/-- An accepted spend of the holder must produce the indexed continuation
+when the ledger rules out a negative mint under this policy. -/
+private theorem update_preserves_state {ctx : ScriptContext} {own : TxOut}
+    (hscript : start.txOutAddress.addressCredential = .ScriptCredential l.policy)
+    (hsrc : AtLaunchAddress start own)
+    (hw : ownInputOf ctx = some own) (ha : specAccepts p ctx = true)
+    (hv : Contexts.validMintValue ctx.scriptContextTxInfo.txInfoMint = true)
+    (hn : ∀ name, 0 ≤ valueOf l.policy name ctx.scriptContextTxInfo.txInfoMint) :
+    ∃ ix o, outputAt ctx.scriptContextTxInfo.txInfoOutputs ix = some o ∧
+      AtLaunchAddress start o := by
+  obtain ⟨d, r, hd, hr, _⟩ := spend_parts hw ha
+  let s : MultiTx.Step := ⟨ctx, own, d, r⟩
+  have hs : s.Accepted p := ⟨ha, hw, hd, hr⟩
+  have cont : ∃ ix o, outputAt ctx.scriptContextTxInfo.txInfoOutputs ix = some o ∧
+      s.cont = some o ∧ o.txOutAddress = own.txOutAddress ∧
+      withoutLovelace o.txOutValue = withoutLovelace own.txOutValue := by
+    cases r with
+    | propose ix =>
+      obtain ⟨o, _, ho, haddr, _, _, hval, _⟩ :=
+        Propose.propose_requires_continuation hw hd hr ha
+      exact ⟨ix, o, ho, ho, haddr, hval⟩
+    | apply ix =>
+      obtain ⟨o, _, ho, haddr, _, _, hval, _⟩ :=
+        Apply.apply_requires_continuation hw hd hr ha
+      exact ⟨ix, o, ho, ho, haddr, hval⟩
+    | close =>
+      obtain ⟨sh, key, q, hsh, hm, hq⟩ := Close.close_requires_burn hw hr ha
+      simp [scriptHashOf, hsrc.address, hscript] at hsh
+      subst sh
+      obtain ⟨name, _, hval⟩ := singleton_quantity (info := ctx.scriptContextTxInfo) hv hm
+      have h := hn name
+      rw [hval, if_pos rfl] at h
+      exact absurd h (Int.not_le.mpr hq)
+  obtain ⟨ix, o, ho, hc, haddr, hval⟩ := cont
+  exact ⟨ix, o, ho, haddr.trans hsrc.address, hval.trans hsrc.assets,
+    MultiTx.live_output_wellformed (p := p) (.inr ⟨s, hs, hc⟩)⟩
+
+private theorem positive_input {a b : Nat} {z : Int}
+    (h : (a : Int) = (b : Int) + z) (hz : z ≤ 0) (ha : 0 < a) : 0 < b := by omega
+
+theorem Invariant.preserved (inv : Invariant p l start before)
+    (step : Later p l before tx after) : Invariant p l start after := by
+  have hcap : supply p l.policy after ≤ 1 :=
+    Nat.le_trans (step.nonincreasing inv.launched p.tokenName) inv.cap
+  refine ⟨inv.launched, inv.script, hcap, ?_, ?_⟩
+  · intro name hne
+    have hn := step.nonincreasing inv.launched name
+    rw [inv.other name hne] at hn
+    omega
+  intro i hi hp
+  obtain ⟨unchanged, hpre, hpost⟩ := step.frame
+  rcases List.mem_append.mp (hpost.mem_iff.mp hi) with hnew | hstay
+  · have houts := supply_pos hnew hp
+    rw [supply_created] at houts
+    have hins : 0 < inputUnits p l.policy tx := positive_input
+      (step.conserved p.tokenName) (step.no_mint inv.launched p.tokenName) houts
+    obtain ⟨q, hmem, hq⟩ := Nat.sum_pos_iff_exists_pos.mp hins
+    obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hmem
+    have hold := inv.custody j (step.input_mem hj) hq
+    have haddr := congrArg (·.addressCredential) hold.address
+    obtain ⟨raw, r, _, hw, ha⟩ := step.spending j hj (haddr.trans inv.script)
+    obtain ⟨ix, o, ho, hkeep⟩ := update_preserves_state inv.script hold hw ha
+      step.validMint (no_burn_of_surviving_state inv step (supply_pos hi hp))
+    have hchosen := step.output_mem (created_mem (tx := tx) ho)
+    have hasset : nftUnits p l.policy o = nftUnits p l.policy j.txInInfoResolved := by
+      unfold nftUnits
+      rw [hkeep.assets, hold.assets]
+    have eq := (unique_holder hcap hi hp hchosen (by
+      change 0 < nftUnits p l.policy o
+      rw [hasset]
+      exact hq)).1
+    rw [eq]
+    exact hkeep
+  · exact inv.custody i (hpre.mem_iff.mpr (List.mem_append_right _ hstay)) hp
+
+/-- Every prefix has at most one unit. Any surviving holder has the full
+launch address, the original non-ADA value and a well-formed inline datum. -/
+theorem History.invariant (h : History p l start after) : Invariant p l start after := by
+  induction h with
+  | launch hzero hl hout hval step => exact (launch_invariant hzero hl hout hval step).1
+  | next _ step ih => exact ih.preserved step
+
 end Formal.Settings.Properties.Ledger
