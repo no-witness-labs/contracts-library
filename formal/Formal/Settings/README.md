@@ -48,6 +48,34 @@ about transaction submission and ledger inclusion.
 
 The decisions above record catalogue acceptance. For a completed proof, record the checked theorem, its assumptions and bounds, and the commands and results for the controls. For compiled claims, link the artifact and a direct proof or checked agreement with the model. Record build and axiom checks.
 
+## How do the theorem links support each property?
+
+The [catalogue](properties.json) links 11 entries to checked evidence. A link
+can cover one part of a claim or a bounded transaction shape.
+
+| Properties | What the linked theorems establish |
+| --- | --- |
+| SET-001, SET-002 | The Apply experiment proves the deadline and promoted datum directly. The model and Apply soundness cover the separate agreement shape. |
+| SET-003, SET-009 | Both model rules preserve the full address, exact non-ADA assets and at least the input lovelace. The compiled shapes fix the staking credential to none and require an inline datum and no reference script by construction. |
+| SET-004, SET-005 | The same proposal theorem gives the deadline floor, unchanged current value and distinct pending value. |
+| SET-006, SET-014 | Four action rules require the configured credential. Compiled checks use fixed keys. `authorized_iff` covers keys and script withdrawals in the Lean model. |
+| SET-007 | The Mint rules establish seed consumption, the named NFT quantity, and the initial output and datum. |
+| SET-016 | Close and Burn each accept under the stated conditions. Pair them using the same transaction info and a single entry of −1 for the configured NFT under its policy. |
+| SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
+
+For accepted transactions, `*_sound` carries compiled acceptance to the model.
+For SET-016 and SET-017, `*_complete` carries model acceptance to the compiled
+handler. Each direction requires the corresponding [transaction bounds](#which-proofs-use-the-compiled-script).
+
+Six entries still need evidence for their full claims.
+
+| Properties | Remaining proof |
+| --- | --- |
+| SET-008, SET-013 | Track the configured NFT across all unspent outputs, pair Close with Burn, and use one-shot seed consumption to rule out relaunch. |
+| SET-010 | Compare acceptance in two contexts that differ in unrelated inputs or outputs. |
+| SET-011, SET-015 | [Linked steps](Properties/MultiTx.lean#L307) constrain validity bounds and the preceding proposal. The ledger claims require inclusion times and proposal ordering across the lifecycle. |
+| SET-012 | [Launch custody](Properties/MultiTx.lean#L283) covers spent inputs along a linked chain. Account for every live holder, including the final unspent output. |
+
 ## Which proofs use the compiled script?
 
 [Apply](Properties/Apply.lean), [Propose](Properties/Propose.lean), and the
@@ -75,8 +103,8 @@ up to two signatories. Mint uses one policy, up to two inputs and two outputs,
 and assumes valid output values with ADA and one other token per output.
 The full Close and Burn lifecycle in `SET-008` remains open.
 
-The default project build includes Mint separately. To check all five actions
-from `formal/`, run `lake build +Formal.Settings.Settings +Formal.Settings.Agreement.Mint`.
+From `formal/`, run `lake build +Formal.Settings` to check all five actions
+through the [catalogue entry point](../Settings.lean).
 
 ## How do we run the compiled fixture?
 
