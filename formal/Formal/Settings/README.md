@@ -131,21 +131,30 @@ this step without Blaster. The combined Apply result still depends on the
 Blaster proofs for the option tags. When changing the pinned program, recheck
 the lower-bound binder and the proof's step batches in `Deadline.lean`.
 
-**Arbitrary inputs.** [Full SET-020 rejection](Agreement/UpdateDatum.lean#L44)
+**Arbitrary inputs.** [Full SET-020 rejection](Agreement/UpdateDatum.lean#L45)
 is equivalent to proving rejection for two remaining families of constructors
 that fail the [model decoder](Common.lean#L132).
 
 - For Propose, the datum constructor has at least one field. [P2](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L354-L357)
   leaves the previous pending values unconstrained. Rejection of invalid
   encodings of those fields remains open.
-- For Apply, [the remaining cases](Agreement/UpdateDatum.lean#L123) have a
+- For Apply, [the remaining cases](Agreement/UpdateDatum.lean#L124) have a
   wrong outer tag or extra fields in the datum or either option constructor.
 
-**Linked outputs.** If the resolved input matches a SET-019 output and the
-ledger supplies its inline datum, [the raw datum](Agreement/UpdateDatum.lean#L91)
-has tag zero and exactly three fields. Both pending fields are absent or
-both are present with an integer deadline. This [excludes both families](Agreement/UpdateDatum.lean#L106)
-without assuming the next spend succeeds.
+**Linked outputs.** The [spending reference](Agreement/UpdateDatum.lean#L150)
+must name the SET-019 producer’s transaction ID and selected output index.
+We assume [consistent resolution](Properties/Ledger.lean#L135) of inputs
+from that producer and the V3 ledger model’s `validScriptInfo` rule. The
+[lookup proof](Properties/Ledger.lean#L177) derives the resolved output and
+inline datum delivery for any input position. The [raw datum](Agreement/UpdateDatum.lean#L92)
+then has tag zero and exactly three fields, with the pending value and
+integer deadline both present or both absent. This [excludes both open
+families](Agreement/UpdateDatum.lean#L107) without assuming the spend succeeds.
+
+For any accepted spend with valid script information, the [recorded
+redeemer](Agreement/UpdateDatum.lean#L171) for its reference decodes to the
+same action. This uses the existing Blaster-backed redeemer proof and
+requires no producer assumption.
 
 From `formal/`, run `lake build +Formal.Settings` to check all five actions
 through the [catalogue entry point](../Settings.lean).

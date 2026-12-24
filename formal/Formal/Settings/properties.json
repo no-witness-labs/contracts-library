@@ -203,6 +203,7 @@
       "Formal.Settings.Agreement.PendingPair.mint_output_wellformed",
       "Formal.Settings.Agreement.PendingPair.propose_output_wellformed",
       "Formal.Settings.Agreement.PendingPair.apply_output_wellformed",
+      "Formal.Settings.Agreement.UpdateDatum.referenced_spend_encoding",
       "Formal.Settings.Properties.MultiTx.live_output_wellformed",
       "Formal.Settings.Properties.MultiTx.datum_always_wellformed",
       "Formal.Settings.Properties.Mint.mint_requires_output",
@@ -237,6 +238,8 @@
       "Formal.Settings.Agreement.UpdateDatum.set020_iff_remaining",
       "Formal.Settings.Agreement.UpdateDatum.linked_spend_encoding",
       "Formal.Settings.Agreement.UpdateDatum.live_fields_exclude_remaining",
+      "Formal.Settings.Agreement.UpdateDatum.referenced_spend_encoding",
+      "Formal.Settings.Agreement.UpdateDatum.accepted_recorded_redeemer",
       "Formal.Settings.Common.reject_malformed_spend",
       "Formal.Settings.Common.reject_spend_bad_datum",
       "Formal.Settings.Common.reject_spend_bad_redeemer"
