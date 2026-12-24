@@ -127,6 +127,32 @@ theorem datumData_inj {sd₁ sd₂ : SettingsDatum} (h : datumData sd₁ = datum
   rw [h, datumOfData_datumData] at this
   exact (Option.some.inj this).symm
 
+/-- The constructor syntax accepted by the Settings datum decoder. The two
+options are independent here. Pairing is a separate lifecycle invariant. -/
+def DatumEncoding (tag : Int) (fields : List Data) : Prop :=
+  tag = 0 ∧ ∃ current next deadline, fields = [current, next, deadline] ∧
+    (next = .Constr 1 [] ∨ ∃ n, next = .Constr 0 [n]) ∧
+    (deadline = .Constr 1 [] ∨ ∃ t, deadline = .Constr 0 [.I t])
+
+/-- The raw constructor has exactly the tag, arity and field encodings
+above if and only if the model can decode it. -/
+theorem constructor_decodes_iff {tag : Int} {fields : List Data} :
+    (∃ d, datumOfData (.Constr tag fields) = some d) ↔ DatumEncoding tag fields := by
+  constructor
+  · rintro ⟨⟨c, n, a⟩, hd⟩
+    obtain ⟨ht, hf⟩ := Data.Constr.inj (datumOfData_eq hd)
+    refine ⟨ht, c, optionData id n, optionData Data.I a, hf, ?_, ?_⟩
+    · cases n <;> simp [optionData]
+    · cases a <;> simp [optionData]
+  · rintro ⟨rfl, c, n, a, rfl, rfl | ⟨x, rfl⟩, rfl | ⟨t, rfl⟩⟩
+    all_goals simp [datumOfData, optionOfData, intOfData]
+
+/-- A malformed constructor is precisely a decoder failure. -/
+theorem constructor_fails_iff {tag : Int} {fields : List Data} :
+    datumOfData (.Constr tag fields) = none ↔ ¬ DatumEncoding tag fields := by
+  rw [← constructor_decodes_iff]
+  cases datumOfData (.Constr tag fields) <;> simp
+
 end Datum
 
 /-! ## Settings outputs -/

@@ -90,4 +90,18 @@ theorem apply_output_wellformed (tx : Apply.ApplyTx)
   update_output_wellformed ⟨tx.ownRef, _, rfl⟩ (.inr rfl)
     (Apply.apply_sound tx c hC hN hOut hSig hVal h)
 
+/-- SET-019 to SET-020. If the next spend consumes the selected output
+and the ledger supplies its inline datum, the spending datum decodes with
+both pending fields present or both absent. The spend need not be accepted. -/
+theorem linked_spend_datum_decodes {producer spend : ScriptContext} {outIx : Int}
+    (houtput : WellFormedAt producer outIx)
+    (hlink : outputAt producer.scriptContextTxInfo.txInfoOutputs outIx = ownInputOf spend)
+    (hinline : ∀ o raw, ownInputOf spend = some o → o.txOutDatum = .OutputDatum raw →
+      ∃ ref, spend.scriptContextScriptInfo = .SpendingScript ref (some raw)) :
+    ∃ d : SettingsDatum, spendDatumOf spend = some d ∧ WellFormed d := by
+  obtain ⟨o, ho, d, hd, hw⟩ := houtput
+  rw [hlink] at ho
+  obtain ⟨ref, hsi⟩ := hinline o _ ho hd
+  exact ⟨d, by simp [spendDatumOf, hsi, Common.datumOfData_datumData], hw⟩
+
 end Formal.Settings.Agreement.PendingPair
