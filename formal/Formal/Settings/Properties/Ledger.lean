@@ -6,7 +6,7 @@ import Formal.Settings.Properties.Apply
 import Formal.Settings.Properties.Close
 
 /-!
-# Settings: NFT retirement
+# Settings: NFT retirement and input resolution
 
 `burn_requires_authorized_close` derives the spend of the live Settings input,
 its recorded Close redeemer and the applier's authorization from a net burn.
@@ -125,5 +125,70 @@ theorem burn_requires_authorized_close {policy : CurrencySymbol} {live : TxOutRe
   refine ⟨⟨i, hi, href, hpos⟩, ?_, Close.close_requires_authorization hw hr ha⟩
   rw [← href, hlookup]
   exact hr
+
+/-! ## Resolving a producer output by reference -/
+
+open CardanoLedgerApi.V3.Contexts (validScriptInfo validInputDatum)
+
+/-- Every input from this producer resolves to the output at its recorded
+index. This is the cross-transaction fact missing from a single TxInfo. -/
+def ResolvesOutputs (producer consumer : TxInfo) : Prop :=
+  ∀ i ∈ consumer.txInfoInputs, i.txInInfoOutRef.txOutRefId = producer.txInfoId →
+    outputAt producer.txInfoOutputs i.txInInfoOutRef.txOutRefIdx = some i.txInInfoResolved
+
+private theorem resolved_input_mem {ref : TxOutRef} {inputs : List TxInInfo} {i : TxInInfo}
+    (h : resolveInput ref inputs = some i) :
+    i ∈ inputs ∧ i.txInInfoOutRef = ref := by
+  induction inputs with
+  | nil => contradiction
+  | cons j inputs ih =>
+    change (if j.txInInfoOutRef == ref then some j else resolveInput ref inputs) = some i at h
+    split at h
+    · rename_i hj
+      cases h
+      exact ⟨List.mem_cons_self, eq_of_beq hj⟩
+    · obtain ⟨hi, he⟩ := ih h
+      exact ⟨List.mem_cons_of_mem j hi, he⟩
+
+/-- Resolving a spending purpose recovers the referenced input and its
+recorded redeemer. An inline datum is delivered unchanged. The input may
+appear anywhere in the input list. -/
+theorem valid_spend_input {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (hv : validScriptInfo ctx = true) :
+    findRedeemer (.Spending ref) ctx.scriptContextTxInfo.txInfoRedeemers =
+        some ctx.scriptContextRedeemer ∧
+    ∃ i ∈ ctx.scriptContextTxInfo.txInfoInputs,
+      i.txInInfoOutRef = ref ∧ ownInputOf ctx = some i.txInInfoResolved ∧
+      ∀ data, i.txInInfoResolved.txOutDatum = .OutputDatum data → raw = some data := by
+  cases hr : resolveInput ref ctx.scriptContextTxInfo.txInfoInputs with
+  | none => simp [validScriptInfo, hsi, hr] at hv
+  | some i =>
+    simp only [validScriptInfo, hsi, hr, Bool.and_eq_true] at hv
+    obtain ⟨hred, _, hd⟩ := hv
+    obtain ⟨him, href⟩ := resolved_input_mem hr
+    refine ⟨eq_of_beq hred, i, him, href, by simp [ownInputOf, hsi, hr], ?_⟩
+    intro data he
+    cases raw <;> simp [validInputDatum, he] at hd ⊢
+    exact hd
+
+/-- The script purpose selects the producer by id and output index. Ledger
+resolution and the V3 script-info rule then give the output and its datum. -/
+theorem referenced_output {producer : TxInfo} {ctx : ScriptContext}
+    {outIx : Int} {raw : Option Datum}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ⟨producer.txInfoId, outIx⟩ raw)
+    (hv : validScriptInfo ctx = true)
+    (hledger : ResolvesOutputs producer ctx.scriptContextTxInfo) :
+    outputAt producer.txInfoOutputs outIx = ownInputOf ctx ∧
+    ∀ o data, ownInputOf ctx = some o → o.txOutDatum = .OutputDatum data →
+      raw = some data := by
+  obtain ⟨_, i, hi, href, hown, hd⟩ := valid_spend_input hsi hv
+  have hout := hledger i hi (by rw [href])
+  rw [href] at hout
+  refine ⟨hout.trans hown.symm, ?_⟩
+  intro o data he
+  rw [hown] at he
+  cases he
+  exact hd data
 
 end Formal.Settings.Properties.Ledger

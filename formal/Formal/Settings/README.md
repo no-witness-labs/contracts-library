@@ -29,7 +29,7 @@ Each row gives a valid example and a planned distinguishing check. Single-action
 | `SET-017` | Keeps proposal replacement available before the old deadline. | **Compiled validator.** An authorized replacement uses a finite upper bound and a continuation meeting the new proposal’s value, datum, and timing checks. [Propose](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/spend.ak#L19-L49) · [Continuation](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/utils.ak#L36-L55) | A valid replacement succeeds before the old deadline. A new deadline below its own floor rejects. | Accept. A pending deadline gives a concrete replacement case. |
 | `SET-018` | Protects the applier’s authority to retire the instance. | **Ledger trace.** Any burn of the genuine Settings NFT requires an authorized `Close` of the same instance in that transaction. [Source](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L290-L292) | An authorized close burns the NFT. A burn without the matching authorized close must be impossible in a valid trace. | Accept. SET-008 starts from a close. This property starts from a burn. |
 | `SET-019` | Keeps each pending value tied to a deadline. | **Lifecycle invariant.** From launch onward, each live Settings datum has both `next` and `next_apply` present or both absent. [Source](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L303-L305) | Launch clears both fields, Propose sets both, and Apply clears both. A datum with only one field present violates the invariant. | Accept. The pairing must hold across successive updates. |
-| `SET-020` | Requires a valid datum and redeemer before a spend can change or retire the state. | **Spend decoding.** `Propose`, `Apply` and `Close` must reject a missing or undecodable datum or an undecodable redeemer. [Model](Spec.lean#L12-L16) | An otherwise valid `Apply` with decodable inputs succeeds. If the datum is missing or either decoder fails, the model rejects. | Accept. One decoding rule covers all three spending actions. |
+| `SET-020` | Keeps actions identifiable and the live Settings state readable. | **Spend decoding.** Every spend needs a decodable redeemer. `Propose` needs `current`. `Apply` needs a pending value and an integer deadline. The genuine NFT holder always stores a well-formed inline datum. [Handlers](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/spend.ak#L28-L81) | A valid proposal can be applied at its deadline. Removing the deadline prevents acceptance. A datum hash cannot replace the live inline datum. | Accept. Each action needs the fields it reads. The NFT identifies the state that must remain fully readable. |
 
 ## Which properties apply to each redeemer?
 
@@ -41,10 +41,10 @@ about transaction submission and ledger inclusion.
 
 | Which redeemer? | Which properties cover its action or helper? | Which paired or lifecycle properties involve it? |
 | --- | --- | --- |
-| `Mint` | `SET-006`, `SET-007`, `SET-014` | `SET-008`, `SET-012`, `SET-013`, `SET-019` |
-| `Propose` | `SET-003`, `SET-004`, `SET-005`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-017`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
-| `Apply` | `SET-001`, `SET-002`, `SET-003`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
-| `Close` | `SET-006`, `SET-014`, `SET-020` | `SET-008`, `SET-013`, `SET-016`, `SET-018`, `SET-019` |
+| `Mint` | `SET-006`, `SET-007`, `SET-014` | `SET-008`, `SET-012`, `SET-013`, `SET-018`, `SET-019`, `SET-020` |
+| `Propose` | `SET-003`, `SET-004`, `SET-005`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-017`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-018`, `SET-019`, `SET-020` |
+| `Apply` | `SET-001`, `SET-002`, `SET-003`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-018`, `SET-019`, `SET-020` |
+| `Close` | `SET-006`, `SET-014`, `SET-020` (redeemer only) | `SET-008`, `SET-013`, `SET-016`, `SET-018`, `SET-019` |
 | `Burn` | None | `SET-008`, `SET-013`, `SET-016`, `SET-018` |
 
 ## Proof evidence
@@ -65,9 +65,9 @@ can cover one part of a claim or a bounded transaction shape.
 | SET-007 | The Mint rules establish seed consumption, the named NFT quantity, and the initial output and datum. |
 | SET-016 | Close and Burn each accept under the stated conditions. Pair them using the same transaction info and a single entry of −1 for the configured NFT under its policy. |
 | SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
-| SET-018 | [A net burn forces an authorized Close](Properties/Ledger.lean#L103) at the live reference in the same transaction. The [assumptions](Properties/Ledger.lean#L42) cover at most one input unit, custody at the live Settings output, conservation and model acceptance with the recorded spending redeemers. Deriving custody and the supply bound from launch remains open. |
-| SET-019 | The model covers [linked spends](Properties/MultiTx.lean#L298) and [every selected output](Properties/MultiTx.lean#L309), including the final unspent state. For [bounded Mint, Propose and Apply](Agreement/PendingPair.lean), compiled acceptance guarantees an output at `outIx` with both pending fields present or both absent. |
-| SET-020 | [Malformed spends reject in the model](Common.lean#L230), even if the input fails to resolve. P2 and A2 cover Propose and Apply datums. The [spec leaves the Close datum unconstrained](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L393). The general [decoding rule](Spec.lean#L12-L16) is a model assumption. Compiled behavior remains unverified. |
+| SET-018 | [From launch](Properties/History.lean#L272), a net burn consumes the unique holder with the recorded Close and applier authorization. Supply falls from one to zero. The [compiled result](Agreement/History.lean#L146) uses bounded action proofs at each step. |
+| SET-019 | [Each selected output](Properties/MultiTx.lean#L309) has both pending fields or neither. The [history proof](Agreement/History.lean#L139) covers every surviving NFT holder, including the final unspent output. |
+| SET-020 | The [handler](Agreement/UpdateDatum.lean#L197) and [model](Agreement/UpdateDatum.lean#L229) agree on [rejection when required fields are missing](Agreement/UpdateDatum.lean#L254). Every [live NFT holder](Agreement/History.lean#L173) in a checked history carries a well-formed inline datum. |
 
 For accepted transactions, `*_sound` carries compiled acceptance to the model.
 For SET-016 and SET-017, `*_complete` carries model acceptance to the compiled
@@ -97,7 +97,8 @@ SET-019 uses [Mint](Agreement/PendingPair.lean#L34),
 [Propose](Agreement/PendingPair.lean#L70) and [Apply](Agreement/PendingPair.lean#L82)
 soundness to prove the pending pair invariant for each accepted action under
 the bounds below. These proofs inherit `Blaster.Tactic.blasterProven`.
-The links between transactions remain assumptions in the [model](Properties/MultiTx.lean#L27).
+The [linked model](Properties/MultiTx.lean#L27) assumes each spend uses the previous continuation. The history proof
+below tracks the unspent outputs directly.
 
 [Apply](Agreement/Apply.lean) and [Propose](Agreement/Propose.lean) put the
 Settings input first and allow at most one output and one signer. The input's
@@ -114,6 +115,101 @@ input first with an inline datum and no staking credential. Close and Mint allow
 up to two signatories. Mint uses one policy, up to two inputs and two outputs,
 and assumes valid output values with ADA and one other token per output.
 The full Close and Burn lifecycle in `SET-008` remains open.
+
+[SET-020](Agreement/Decoding.lean) uses raw spending data with the same fixed
+parameters. [Rejection](../Common.lean#L21-L24) means the handler does not
+accept within 5,000,000 steps. Lean and Blaster checked 40 symbolic cases
+using `Blaster.Tactic.blasterProven`.
+
+- Every spend needs a decodable redeemer. SET-020 places no datum requirement on Close.
+- Propose needs a datum constructor with a first field, `current`, of any `Data` type.
+  [§5.b](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L185-L188) leaves previous pending values unused.
+- [Apply](Agreement/Decoding.lean#L268) requires both `Some` tags, a pending
+  value and an integer deadline. A decodable idle datum falls under R4.
+
+The [deadline proof](Agreement/Deadline.lean#L126) uses the [CEK stack lemma](Agreement/Cek.lean#L95)
+to reason about all possible results of the preceding checks. Lean verifies
+this step without Blaster. The combined Apply result still depends on the
+Blaster proofs for the option tags. When changing the pinned program, recheck
+the lower-bound binder and the proof's step batches in `Deadline.lean`.
+
+**Arbitrary inputs.** [P2 and A2](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L356-L373)
+describe the input for each update. The [required fields](Agreement/UpdateDatum.lean#L189)
+are necessary for acceptance. SET-020 leaves the result unspecified when
+those fields are readable but the rest of the encoding is malformed.
+The [stronger claim](Agreement/UpdateDatum.lean#L45) remains unproved for
+nonempty Propose constructors that fail the model decoder and for [Apply
+constructors with a wrong outer tag or extra fields](Agreement/UpdateDatum.lean#L124).
+The [model](Spec.lean#L306-L311) decodes the full datum even for Close.
+The [written Close rule](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L381-L393)
+leaves it unconstrained. [#204](https://github.com/no-witness-labs/contracts-library/issues/204) tracks that difference.
+
+**Datum storage.** [R9](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L435-L437)
+requires inline data at launch and on each continuation. The raw spend proof
+examines the datum delivered to the handler regardless of its source. It leaves
+room for a resolved hash on an unrelated input. The pinned [V3 ledger model](https://github.com/input-output-hk/CardanoLedgerApiBlaster/blob/577e3eb03b5be09354cfdb1c0d0c12e9e16541a0/CardanoLedgerApi/V3/Contexts.lean#L826-L832)
+only delivers a present datum from an inline output. The proofs give no
+acceptance guarantee for spending a hash-backed input.
+
+**Linked outputs.** The [spending reference](Agreement/UpdateDatum.lean#L150)
+must name the SET-019 producer’s transaction ID and selected output index.
+We assume [consistent resolution](Properties/Ledger.lean#L135) of inputs
+from that producer and the V3 ledger model’s `validScriptInfo` rule. The
+[lookup proof](Properties/Ledger.lean#L177) derives the resolved output and
+inline datum delivery for any input position. The [raw datum](Agreement/UpdateDatum.lean#L92)
+then has tag zero and exactly three fields, with the pending value and
+integer deadline both present or both absent. This [excludes both noncanonical
+families](Agreement/UpdateDatum.lean#L107) without assuming the spend succeeds.
+
+For any accepted spend with valid script information, the [recorded
+redeemer](Agreement/UpdateDatum.lean#L171) for its reference decodes to the
+same action. This uses the existing Blaster-backed redeemer proof and
+requires no producer assumption.
+
+## What does the history proof assume?
+
+The [history](Properties/History.lean#L42) starts with zero supply of every
+token name under the Settings policy, an accepted launch and a canonical
+value at its selected output. Each [transaction](Properties/Supply.lean#L30)
+replaces its inputs with indexed outputs, preserves untouched entries,
+has a valid mint value and conserves each token name under that policy.
+Later transactions cannot reuse launch inputs.
+
+The [model](Properties/History.lean#L233) derives the supply bound and
+custody from these premises and accepted script purposes. The model's
+[spend premise](Properties/Ledger.lean#L42) requires a datum witness for
+the recorded redeemer. It permits unrelated transactions between updates.
+[Zero supply](Properties/History.lean#L262)
+persists after retirement.
+
+The [compiled history](Agreement/History.lean#L87) uses the five existing
+soundness results for any finite number of steps. Each invocation must
+satisfy its own bounds. The launch uses the accepted Mint context directly.
+Later policy changes and Settings spends use recorded redeemers. Each
+spent Settings output must be the first input, with a decoded inline datum
+and no staking credential. That excludes multiple Settings inputs in one
+transaction and spends of staked launch outputs.
+
+For a new spend of a [genuine NFT holder](Agreement/History.lean#L162),
+inputs drawn from that history and valid V3 script information ensure
+the resolved holder supplies a decodable, paired datum. The new spend need
+not be accepted. The [inline storage guarantee](Agreement/History.lean#L173)
+also covers unspent holders without assuming a future spend or datum lookup.
+
+## Can the history premises hold together?
+
+Lean proves existence for [immediate retirement](Agreement/HistoryExistence.lean#L262)
+and for [retirement after both updates](Agreement/HistoryExistence.lean#L432).
+In the second history, Propose stages a different integer value at the
+earliest allowed deadline. Apply’s validity lower bound equals that deadline.
+Each step consumes the preceding output. Close and Burn share one transaction.
+
+Both proofs derive script acceptance from the existing completeness
+theorems and inherit `Blaster.Tactic.blasterProven`. They assume a positive
+lovelace amount and a policy ordered after ADA. The launch, proposal and
+application IDs must each differ from the seed transaction ID. Inclusion
+time, global ID uniqueness, transaction hashes, fees and full ledger
+admission are outside the proof.
 
 From `formal/`, run `lake build +Formal.Settings` to check all five actions
 through the [catalogue entry point](../Settings.lean).
