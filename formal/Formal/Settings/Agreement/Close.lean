@@ -12,7 +12,7 @@ The compiled spend handler and the spec agree on the `CloseTx` shape:
 - `close_sound`: everything the validator accepts as a close, the spec accepts.
 - `close_complete`: everything the spec accepts as a close, the validator accepts.
 
-The bounds: fewer than 2 signatories, fewer than 2 tokens under the own policy, and
+The bounds: fewer than 3 signatories, fewer than 3 tokens under the own policy, and
 fewer than 2 entries under other policies before and after it in the mint.
 Everything else is arbitrary: the datum, the value of the Settings UTxO, the other
 inputs, and the outputs.
@@ -67,8 +67,8 @@ def CloseTx.ctx (tx : CloseTx) : ScriptContext :=
 
 /-! ## Agreement -/
 
-theorem close_sound (tx : CloseTx) (hSig : tx.signatories.length < 2)
-    (hTok : tx.tokens.length < 2)
+theorem close_sound (tx : CloseTx) (hSig : tx.signatories.length < 3)
+    (hTok : tx.tokens.length < 3)
     (hBef : tx.before.length < 2) (hAft : tx.after.length < 2)
     (hMint : validMintValue tx.mint = true) :
     Sound spendValidator tx.ctx := by
@@ -83,8 +83,8 @@ theorem close_sound (tx : CloseTx) (hSig : tx.signatories.length < 2)
     | (rcases after with _ | ⟨⟨_, _, _⟩, after⟩))
   all_goals (clear hSig hTok hBef hAft; revert hMint; blaster)
 
-theorem close_complete (tx : CloseTx) (hSig : tx.signatories.length < 2)
-    (hTok : tx.tokens.length < 2)
+theorem close_complete (tx : CloseTx) (hSig : tx.signatories.length < 3)
+    (hTok : tx.tokens.length < 3)
     (hBef : tx.before.length < 2) (hAft : tx.after.length < 2)
     (hMint : validMintValue tx.mint = true) :
     Complete spendValidator tx.ctx := by

@@ -10,9 +10,8 @@ import Formal.Settings.Properties.Apply
 import Formal.Settings.Properties.Close
 import Formal.Settings.Properties.MultiTx
 
--- import Formal.Settings.Agreement.Burn
--- import Formal.Settings.Agreement.Close
--- import Formal.Settings.Agreement.Mint
+import Formal.Settings.Agreement.Burn
+import Formal.Settings.Agreement.Close
 import Formal.Settings.Agreement.Apply
--- import Formal.Settings.Agreement.Propose
--- import Formal.Settings.Experiments.ApplyCompiled
+import Formal.Settings.Agreement.Propose
+import Formal.Settings.Experiments.ApplyCompiled
