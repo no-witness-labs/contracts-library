@@ -52,12 +52,22 @@ The decisions above record catalogue acceptance. For a completed proof, record t
 
 [Apply](Properties/Apply.lean), [Propose](Properties/Propose.lean), and the
 [linked transactions](Properties/MultiTx.lean) prove properties of the Lean model.
-[Compiled Apply](Experiments/ApplyCompiled.lean) uses the [pinned program](Script.lean)
-with the fixture parameters below and a 100,000-step limit.
+The [Apply experiment](Experiments/ApplyCompiled.lean) checks the [pinned program](Script.lean)
+with the fixture parameters below and a 100,000-step limit. It covers the two
+catalogue theorems for `SET-001` and `SET-002`.
 
-[Burn](Agreement/Burn.lean), [Close](Agreement/Close.lean), and [Mint](Agreement/Mint.lean)
-use [fixed synthetic parameters and transaction shapes](TxBuilder.lean) and a
-[5,000,000-step limit](../Common.lean). Each assumes a valid mint value with
+All five agreement modules use [fixed synthetic parameters](TxBuilder.lean)
+and a [5,000,000-step limit](../Common.lean).
+
+[Apply](Agreement/Apply.lean) and [Propose](Agreement/Propose.lean) put the
+Settings input first and allow at most one output and one signer. The input's
+`current` and any pending value are integers. The input and continuation have
+valid values with ADA and one other token, script addresses without staking
+credentials, inline datums and no reference scripts. The continuation datum
+can be arbitrary `Data`. The two-output Apply experiment uses a different shape.
+
+[Burn](Agreement/Burn.lean), [Close](Agreement/Close.lean), and
+[Mint](Agreement/Mint.lean) each assume a valid mint value with
 at most two token entries under the Settings policy. Burn and Close allow up to
 one other policy on each side, each with one token entry. Close puts the Settings
 input first with an inline datum and no staking credential. Close and Mint allow
@@ -65,8 +75,8 @@ up to two signatories. Mint uses one policy, up to two inputs and two outputs,
 and assumes valid output values with ADA and one other token per output.
 The full Close and Burn lifecycle in `SET-008` remains open.
 
-The default project build includes the larger Mint agreement proof separately.
-From `formal/`, run `lake build +Formal.Settings.Agreement.Mint` to check it on its own.
+The default project build includes Mint separately. To check all five actions
+from `formal/`, run `lake build +Formal.Settings.Settings +Formal.Settings.Agreement.Mint`.
 
 ## How do we run the compiled fixture?
 
