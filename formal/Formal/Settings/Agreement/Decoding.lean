@@ -1,5 +1,6 @@
 import Blaster
 import Formal.Settings.Common
+import Formal.Settings.Agreement.Deadline
 import Formal.Settings.TxBuilder
 
 /-!
@@ -257,16 +258,36 @@ theorem apply_requires_option_fields {tag outIx : Int} {fields : List Data}
     exact ⟨c, x, xs, ys, rest, rfl⟩
   all_goals exact False.elim (reject_short_apply_datum hsi enc (by simp) ha)
 
-/-- Propose needs a current value. Apply also requires both Some tags
-and a pending-value payload. Close has no datum obligation in SET-020. -/
+/-- The two Some fields must carry a pending value and an integer deadline.
+This still permits a different outer tag or trailing fields at any level. -/
+def ApplyPayloads (fields : List Data) : Prop :=
+  ∃ c x t xs ys rest, fields = c :: .Constr 0 (x :: xs) :: .Constr 0 (.I t :: ys) :: rest
+
+/-- SET-020. Acceptance by the pinned Apply handler forces a pending value
+and an integer deadline without assuming that the input datum decodes. -/
+theorem apply_requires_payloads {tag outIx : Int} {fields : List Data}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref (some (.Constr tag fields)))
+    (hr : spendRedeemerOf ctx = some (.apply outIx))
+    (ha : validatorAccepts ctx spendValidator) : ApplyPayloads fields := by
+  obtain ⟨c, x, xs, ys, rest, rfl⟩ := apply_requires_option_fields hsi hr ha
+  have enc : ctx.scriptContextRedeemer = spendRedeemerData (.apply outIx) :=
+    Common.spendRedeemerOfData_eq hr
+  have hd : ∃ t ts, ys = Data.I t :: ts := by
+    apply Classical.byContradiction
+    intro h
+    exact Deadline.reject_bad_deadline hsi enc (fun t ts e => h ⟨t, ts, e⟩) ha
+  obtain ⟨t, ts, rfl⟩ := hd
+  exact ⟨c, x, t, xs, ts, rest, rfl⟩
+
+/-- Field checks for SET-020. Close has no datum obligation. -/
 def MissingUpdateField (r : SpendRedeemer) (fields : List Data) : Prop :=
   match r with
   | .propose _ => fields = []
-  | .apply _ => ¬ ApplyOptionFields fields
+  | .apply _ => ¬ ApplyPayloads fields
   | .close => False
 
-/-- SET-020. Both sides reject undecodable constructors with a missing
-field covered above. A decoded idle datum belongs to the separate pending
+/-- SET-020. Both sides reject undecodable constructors that fail the
+required field checks above. A decoded idle datum belongs to the separate pending
 pair rule for Apply. -/
 theorem constructor_agrees {tag : Int} {fields : List Data} {r : SpendRedeemer}
     (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref (some (.Constr tag fields)))
@@ -285,7 +306,7 @@ theorem constructor_agrees {tag : Int} {fields : List Data} {r : SpendRedeemer}
       | nil => exact reject_empty_update_datum (r := .propose i) (by simp) hsi enc
       | cons => simp [MissingUpdateField] at hmissing
     | apply i =>
-      exact fun ha => hmissing (apply_requires_option_fields hsi hr ha)
+      exact fun ha => hmissing (apply_requires_payloads hsi hr ha)
   exact ⟨fun h => False.elim (hcompiled h), fun h => by simp [hmodel] at h⟩
 
 end Formal.Settings.Agreement.Decoding
