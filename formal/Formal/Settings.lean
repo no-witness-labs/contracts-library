@@ -1,2 +1,3 @@
 import Formal.Settings.Settings
 import Formal.Settings.Agreement.Mint
+import Formal.Settings.Agreement.PendingPair
