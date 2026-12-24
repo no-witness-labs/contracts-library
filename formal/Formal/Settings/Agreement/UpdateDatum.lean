@@ -23,13 +23,13 @@ open Formal.Settings.Agreement.Decoding
 open Formal.Settings.Agreement.PendingPair
 
 /-- Undecodable constructors beyond the checked cases. Propose still has
-a current value. Apply still has both Some tags and a pending-value payload.
+a current value. Apply still has a pending value and an integer deadline.
 Neither case assumes that the compiled handler accepts the transaction. -/
 def RemainingConstructor (r : SpendRedeemer) (tag : Int) (fields : List Data) : Prop :=
   ¬ Common.DatumEncoding tag fields ∧
   match r with
   | .propose _ => fields ≠ []
-  | .apply _ => ApplyOptionFields fields
+  | .apply _ => ApplyPayloads fields
   | .close => False
 
 /-- This is exactly the undecodable update case outside `constructor_agrees`. -/
@@ -110,5 +110,29 @@ theorem live_fields_exclude_remaining {fields : List Data} (hlive : LiveFields f
   rcases hlive with ⟨c, rfl | ⟨n, t, rfl⟩⟩
   · exact ⟨rfl, c, _, _, rfl, .inl rfl, .inl rfl⟩
   · exact ⟨rfl, c, _, _, rfl, .inr ⟨n, rfl⟩, .inr ⟨t, rfl⟩⟩
+
+/-- When both payloads are present, the decoder only needs the outer tag
+and the three lists to end exactly where expected. -/
+private theorem apply_encoding_iff {tag t : Int} {c x : Data} {xs ys rest : List Data} :
+    Common.DatumEncoding tag (c :: .Constr 0 (x :: xs) :: .Constr 0 (.I t :: ys) :: rest) ↔
+      tag = 0 ∧ xs = [] ∧ ys = [] ∧ rest = [] := by
+  simp [Common.DatumEncoding, and_assoc, and_left_comm, and_comm]
+
+/-- Apply is now open exactly for a wrong outer tag or extra fields in
+the datum, pending value or deadline constructor. -/
+theorem remaining_apply_iff {outIx tag : Int} {fields : List Data} :
+    RemainingConstructor (.apply outIx) tag fields ↔
+      ∃ c x t xs ys rest, fields = c :: .Constr 0 (x :: xs) :: .Constr 0 (.I t :: ys) :: rest ∧
+        (tag ≠ 0 ∨ xs ≠ [] ∨ ys ≠ [] ∨ rest ≠ []) := by
+  constructor
+  · rintro ⟨hbad, hp⟩
+    change ApplyPayloads fields at hp
+    obtain ⟨c, x, t, xs, ys, rest, rfl⟩ := hp
+    refine ⟨c, x, t, xs, ys, rest, rfl, ?_⟩
+    simpa only [apply_encoding_iff, Decidable.not_and_iff_not_or_not, ne_eq] using hbad
+  · rintro ⟨c, x, t, xs, ys, rest, rfl, hbad⟩
+    refine ⟨?_, ?_⟩
+    · simpa only [apply_encoding_iff, Decidable.not_and_iff_not_or_not, ne_eq] using hbad
+    · exact ⟨c, x, t, xs, ys, rest, rfl⟩
 
 end Formal.Settings.Agreement.UpdateDatum
