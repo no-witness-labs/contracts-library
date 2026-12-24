@@ -41,9 +41,9 @@ about transaction submission and ledger inclusion.
 
 | Which redeemer? | Which properties cover its action or helper? | Which paired or lifecycle properties involve it? |
 | --- | --- | --- |
-| `Mint` | `SET-006`, `SET-007`, `SET-014` | `SET-008`, `SET-012`, `SET-013`, `SET-019` |
-| `Propose` | `SET-003`, `SET-004`, `SET-005`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-017`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
-| `Apply` | `SET-001`, `SET-002`, `SET-003`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
+| `Mint` | `SET-006`, `SET-007`, `SET-014` | `SET-008`, `SET-012`, `SET-013`, `SET-018`, `SET-019` |
+| `Propose` | `SET-003`, `SET-004`, `SET-005`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-017`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-018`, `SET-019` |
+| `Apply` | `SET-001`, `SET-002`, `SET-003`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-018`, `SET-019` |
 | `Close` | `SET-006`, `SET-014`, `SET-020` (redeemer only) | `SET-008`, `SET-013`, `SET-016`, `SET-018`, `SET-019` |
 | `Burn` | None | `SET-008`, `SET-013`, `SET-016`, `SET-018` |
 
@@ -65,8 +65,8 @@ can cover one part of a claim or a bounded transaction shape.
 | SET-007 | The Mint rules establish seed consumption, the named NFT quantity, and the initial output and datum. |
 | SET-016 | Close and Burn each accept under the stated conditions. Pair them using the same transaction info and a single entry of −1 for the configured NFT under its policy. |
 | SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
-| SET-018 | [A net burn forces an authorized Close](Properties/Ledger.lean#L103) at the live reference in the same transaction. The [assumptions](Properties/Ledger.lean#L42) cover at most one input unit, custody at the live Settings output, conservation and model acceptance with the recorded spending redeemers. Deriving custody and the supply bound from launch remains open. |
-| SET-019 | The model covers [linked spends](Properties/MultiTx.lean#L298) and [every selected output](Properties/MultiTx.lean#L309), including the final unspent state. For [bounded Mint, Propose and Apply](Agreement/PendingPair.lean), compiled acceptance guarantees an output at `outIx` with both pending fields present or both absent. |
+| SET-018 | [From launch](Properties/History.lean#L272), a net burn consumes the unique holder with the recorded Close and applier authorization. Supply falls from one to zero. The [compiled result](Agreement/History.lean#L146) uses bounded action proofs at each step. |
+| SET-019 | [Each selected output](Properties/MultiTx.lean#L309) has both pending fields or neither. The [history proof](Agreement/History.lean#L139) covers every surviving NFT holder, including the final unspent output. |
 | SET-020 | P2 and A2 describe the input datums for Propose and Apply. The [model](Spec.lean#L306-L311) also requires a decoded datum for Close. The [spec](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L381-L393) leaves the Close datum unconstrained. [Decoder agreement](Agreement/Decoding.lean#L105) and [constructor agreement](Agreement/Decoding.lean#L292) cover the cases below. |
 
 For accepted transactions, `*_sound` carries compiled acceptance to the model.
@@ -97,7 +97,8 @@ SET-019 uses [Mint](Agreement/PendingPair.lean#L34),
 [Propose](Agreement/PendingPair.lean#L70) and [Apply](Agreement/PendingPair.lean#L82)
 soundness to prove the pending pair invariant for each accepted action under
 the bounds below. These proofs inherit `Blaster.Tactic.blasterProven`.
-The links between transactions remain assumptions in the [model](Properties/MultiTx.lean#L27).
+The [linked model](Properties/MultiTx.lean#L27) assumes each spend uses the previous continuation. The history proof
+below tracks the unspent outputs directly.
 
 [Apply](Agreement/Apply.lean) and [Propose](Agreement/Propose.lean) put the
 Settings input first and allow at most one output and one signer. The input's
@@ -155,6 +156,35 @@ For any accepted spend with valid script information, the [recorded
 redeemer](Agreement/UpdateDatum.lean#L171) for its reference decodes to the
 same action. This uses the existing Blaster-backed redeemer proof and
 requires no producer assumption.
+
+## What does the history proof assume?
+
+The [history](Properties/History.lean#L42) starts with zero supply of every
+token name under the Settings policy, an accepted launch and a canonical
+value at its selected output. Each [transaction](Properties/Supply.lean#L30)
+replaces its inputs with indexed outputs, preserves untouched entries,
+has a valid mint value and conserves each token name under that policy.
+Later transactions cannot reuse launch inputs.
+
+The [model](Properties/History.lean#L233) derives the supply bound and
+custody from these premises and accepted script purposes. The model's
+[spend premise](Properties/Ledger.lean#L42) requires a datum witness for
+the recorded redeemer. It permits unrelated transactions between updates.
+[Zero supply](Properties/History.lean#L262)
+persists after retirement.
+
+The [compiled history](Agreement/History.lean#L87) uses the five existing
+soundness results for any finite number of steps. Each invocation must
+satisfy its own bounds. The launch uses the accepted Mint context directly.
+Later policy changes and Settings spends use recorded redeemers. Each
+spent Settings output must be the first input, with a decoded inline datum
+and no staking credential. That excludes multiple Settings inputs in one
+transaction and spends of staked launch outputs.
+
+For a new spend of a [genuine NFT holder](Agreement/History.lean#L162),
+inputs drawn from that history and valid V3 script information ensure
+the resolved holder supplies a decodable, paired datum. The new spend need
+not be accepted. The two unrestricted SET-020 cases remain open.
 
 From `formal/`, run `lake build +Formal.Settings` to check all five actions
 through the [catalogue entry point](../Settings.lean).

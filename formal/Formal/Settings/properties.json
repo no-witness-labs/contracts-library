@@ -188,8 +188,13 @@
     "title": "Burning the Settings NFT requires an authorized Close",
     "category": "settings-nft-lifecycle",
     "summary": "In a ledger-valid lifecycle starting from a genuine launch, any transaction that burns the configured Settings NFT must also spend the same instance’s live Settings UTxO with Close and satisfy its applier credential.",
-    "spec_refs": ["C1", "C2", "C3", "I1", "I3"],
+    "spec_refs": ["M1", "M2", "M3", "C1", "C2", "C3", "I1", "I2", "I3"],
     "theorems": [
+      "Formal.Settings.Agreement.History.burn_requires_authorized_close",
+      "Formal.Settings.Properties.Ledger.burn_from_launch",
+      "Formal.Settings.Properties.Ledger.launch_invariant",
+      "Formal.Settings.Properties.Ledger.History.invariant",
+      "Formal.Settings.Properties.Ledger.History.zero_preserved",
       "Formal.Settings.Properties.Ledger.burn_requires_authorized_close"
     ]
   },
@@ -200,6 +205,8 @@
     "summary": "Throughout a valid Settings lifecycle starting at launch, every live Settings datum has both next and next_apply present or both absent.",
     "spec_refs": ["M4", "P4", "A2", "A5", "I5"],
     "theorems": [
+      "Formal.Settings.Agreement.History.holder_at_launch_address",
+      "Formal.Settings.Properties.Ledger.History.invariant",
       "Formal.Settings.Agreement.PendingPair.mint_output_wellformed",
       "Formal.Settings.Agreement.PendingPair.propose_output_wellformed",
       "Formal.Settings.Agreement.PendingPair.apply_output_wellformed",
@@ -239,6 +246,8 @@
       "Formal.Settings.Agreement.UpdateDatum.linked_spend_encoding",
       "Formal.Settings.Agreement.UpdateDatum.live_fields_exclude_remaining",
       "Formal.Settings.Agreement.UpdateDatum.referenced_spend_encoding",
+      "Formal.Settings.Agreement.History.holder_datum",
+      "Formal.Settings.Properties.Ledger.History.holder_datum",
       "Formal.Settings.Agreement.UpdateDatum.accepted_recorded_redeemer",
       "Formal.Settings.Common.reject_malformed_spend",
       "Formal.Settings.Common.reject_spend_bad_datum",
