@@ -240,6 +240,29 @@ theorem reject_malformed_spend {ref : TxOutRef} {raw : Option Datum}
     · exact reject_spend_bad_datum hown hd
     · exact reject_spend_bad_redeemer hown hr
 
+/-- A decoded spending redeemer has exactly the corresponding encoding. -/
+theorem spendRedeemerOfData_eq {raw : Redeemer} {r : SpendRedeemer}
+    (h : spendRedeemerOfData raw = some r) : raw = spendRedeemerData r := by
+  unfold spendRedeemerOfData at h
+  split at h
+  · rename_i tag i
+    by_cases h₀ : tag = 0
+    · simp [h₀] at h
+      subst r
+      simp [spendRedeemerData, h₀]
+    · by_cases h₁ : tag = 1
+      · simp [h₁] at h
+        subst r
+        simp [spendRedeemerData, h₁]
+      · simp [h₀, h₁] at h
+  · rename_i tag
+    by_cases h₂ : tag = 2
+    · simp [h₂] at h
+      subst r
+      simp [spendRedeemerData, h₂]
+    · simp [h₂] at h
+  · contradiction
+
 end Spend
 
 end Formal.Settings.Common

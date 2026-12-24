@@ -46,7 +46,7 @@ theorem reject_bad_redeemer {raw : Option Datum}
   generalize IsData.toData info = tx
   generalize IsData.toData ref = refData
   clear info ref
-  -- A constructor can carry zero fields, one index or at least two fields.
+  -- Split the redeemer by field count before checking the index type.
   cases r with
   | Constr tag fields =>
     rcases fields with _ | ⟨x, _ | ⟨y, rest⟩⟩
@@ -97,5 +97,36 @@ theorem reject_nonconstructor_update_datum {d : Datum} {r : SpendRedeemer}
   all_goals clear hd
   all_goals cases r <;> simp at hupdate
   all_goals blaster (gen-cex: 0)
+
+/-- Both sides reject an undecodable spending redeemer. For Propose and Apply,
+agreement also covers a missing datum or a datum outside the constructor form.
+The datum rules for Close and the internal fields of a constructor remain open. -/
+theorem decoding_agrees {raw : Option Datum}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (hbad : spendRedeemerOf ctx = none ∨
+      (spendRedeemerOf ctx ≠ some .close ∧ ∀ tag fields, raw ≠ some (.Constr tag fields))) :
+    Agrees spendValidator ctx := by
+  suffices both : validatorRejects ctx spendValidator ∧ specAccepts fixedParams ctx = false by
+    exact ⟨fun h => False.elim (both.1 h), fun h => by simp [both.2] at h⟩
+  cases hr : spendRedeemerOf ctx with
+  | none =>
+    exact ⟨reject_bad_redeemer hsi hr, Common.reject_malformed_spend hsi (.inr hr)⟩
+  | some r =>
+    rw [hr] at hbad
+    obtain ⟨hu, hd⟩ := hbad.resolve_left (by simp)
+    have hupdate : r ≠ .close := fun e => hu (congrArg some e)
+    have enc : ctx.scriptContextRedeemer = spendRedeemerData r := Common.spendRedeemerOfData_eq hr
+    cases raw with
+    | none =>
+      exact ⟨reject_missing_update_datum hupdate hsi enc,
+        Common.reject_malformed_spend hsi (.inl (by simp [spendDatumOf, hsi]))⟩
+    | some d =>
+      have hnc : ∀ tag fields, d ≠ .Constr tag fields :=
+        fun tag fields e => hd tag fields (congrArg some e)
+      refine ⟨reject_nonconstructor_update_datum hupdate hsi enc hnc,
+        Common.reject_malformed_spend hsi (.inl ?_)⟩
+      cases d with
+      | Constr tag fields => exact False.elim (hnc tag fields rfl)
+      | _ => simp [spendDatumOf, hsi, datumOfData]
 
 end Formal.Settings.Agreement.Decoding
