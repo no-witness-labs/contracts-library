@@ -87,4 +87,36 @@ theorem set020_iff_remaining :
       have hs := (decoding_agrees hsi (.inr ⟨hu, hnc⟩)).1 ha
       simp [hm] at hs
 
+/-- A live datum has one of the two exact field layouts. Both setting
+values stay arbitrary Data. Only the deadline has to be an integer. -/
+def LiveFields (fields : List Data) : Prop :=
+  ∃ c, fields = [c, .Constr 1 [], .Constr 1 []] ∨
+    ∃ n t, fields = [c, .Constr 0 [n], .Constr 0 [.I t]]
+
+/-- For a linked SET-019 output the raw constructor has tag zero, exactly
+three fields, and the idle or pending layout. This uses only the link and
+inline delivery premises, independently of acceptance by the next spend. -/
+theorem linked_spend_encoding {producer spend : ScriptContext} {outIx : Int}
+    (houtput : WellFormedAt producer outIx)
+    (hlink : outputAt producer.scriptContextTxInfo.txInfoOutputs outIx = ownInputOf spend)
+    (hinline : ∀ o raw, ownInputOf spend = some o → o.txOutDatum = .OutputDatum raw →
+      ∃ ref, spend.scriptContextScriptInfo = .SpendingScript ref (some raw)) :
+    ∃ ref fields, spend.scriptContextScriptInfo = .SpendingScript ref (some (.Constr 0 fields)) ∧
+      LiveFields fields := by
+  obtain ⟨o, ho, d, hd, hw⟩ := houtput
+  rw [hlink] at ho
+  obtain ⟨ref, hsi⟩ := hinline o _ ho hd
+  rcases d with ⟨c, _ | n, _ | t⟩ <;> simp [Properties.MultiTx.WellFormed] at hw
+  · exact ⟨ref, _, hsi, c, .inl rfl⟩
+  · exact ⟨ref, _, hsi, c, .inr ⟨n, t, rfl⟩⟩
+
+/-- Both linked layouts exclude every remaining SET-020 constructor case. -/
+theorem live_fields_exclude_remaining {fields : List Data} (hlive : LiveFields fields)
+    (r : SpendRedeemer) : ¬ RemainingConstructor r 0 fields := by
+  rintro ⟨hbad, _⟩
+  apply hbad
+  rcases hlive with ⟨c, rfl | ⟨n, t, rfl⟩⟩
+  · exact ⟨rfl, c, _, _, rfl, .inl rfl, .inl rfl⟩
+  · exact ⟨rfl, c, _, _, rfl, .inr ⟨n, rfl⟩, .inr ⟨t, rfl⟩⟩
+
 end Formal.Settings.Agreement.UpdateDatum
