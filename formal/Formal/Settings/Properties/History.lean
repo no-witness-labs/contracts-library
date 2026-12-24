@@ -235,4 +235,70 @@ theorem History.invariant (h : History p l start after) : Invariant p l start af
   | launch hzero hl hout hval step => exact (launch_invariant hzero hl hout hval step).1
   | next _ step ih => exact ih.preserved step
 
+/-- SET-019 to SET-020. If the script spends a live NFT holder, the ledger
+delivers an inline, decodable datum with both pending fields or neither.
+The consumer need not be accepted. No producer or output index is supplied. -/
+theorem History.holder_datum (past : History p l start before)
+    {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum} {own : TxOut}
+    (hinputs : ctx.scriptContextTxInfo.txInfoInputs ⊆ before)
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (hv : Contexts.validScriptInfo ctx = true)
+    (hown : ownInputOf ctx = some own) (hnft : 0 < nftUnits p l.policy own) :
+    ∃ d, raw = some (datumData d) ∧ spendDatumOf ctx = some d ∧ WellFormed d := by
+  obtain ⟨_, i, hi, _, hw, hd⟩ := valid_spend_input hsi hv
+  rw [hown] at hw
+  cases hw
+  obtain ⟨d, hdatum, hpair⟩ := (past.invariant.custody i (hinputs hi) hnft).datum
+  have he := hd _ hdatum
+  exact ⟨d, he, by simp [spendDatumOf, hsi, he, datumOfData_datumData], hpair⟩
+
+/-! ## Burn of an instance launched in this history -/
+
+private theorem retirement_balance {a b : Nat} {z : Int}
+    (h : (a : Int) = (b : Int) + z) (hcap : b ≤ 1) (hburn : z < 0) :
+    b = 1 ∧ a = 0 ∧ z = -1 := by omega
+
+/-- A zero supply stays zero in every later ledger step. -/
+theorem History.zero_preserved (past : History p l start before)
+    (step : Later p l before tx after) (hzero : supply p l.policy before = 0) :
+    supply p l.policy after = 0 := by
+  have hn : supply p l.policy after ≤ supply p l.policy before :=
+    step.nonincreasing past.invariant.launched p.tokenName
+  omega
+
+/-- SET-018. The burn transaction spends the unique live output from
+this history with Close and applier authorization. Supply drops from
+one to zero. Neither custody nor an input supply bound is assumed. -/
+theorem burn_from_launch (past : History p l start before)
+    (step : Later p l before tx after)
+    (hburn : (valueOf l.policy p.tokenName tx.txInfoMint : Int) < 0) :
+    supply p l.policy before = 1 ∧ supply p l.policy after = 0 ∧
+    valueOf l.policy p.tokenName tx.txInfoMint = -1 ∧
+    ∃ i ∈ tx.txInfoInputs, i ∈ before ∧ nftUnits p l.policy i.txInInfoResolved = 1 ∧
+      (∀ j ∈ before, 0 < nftUnits p l.policy j.txInInfoResolved → j = i) ∧
+      AtLaunchAddress start i.txInInfoResolved ∧
+      (findRedeemer (.Spending i.txInInfoOutRef) tx.txInfoRedeemers).bind spendRedeemerOfData =
+        some .close ∧ AuthorizedBy p.applyAuth tx := by
+  have inv := past.invariant
+  have hcap : InputSupplyBound p l.policy tx :=
+    Nat.le_trans (step.input_bound p.tokenName) inv.cap
+  have hcon : NftConserved p l.policy tx := step.conserved p.tokenName
+  obtain ⟨hbefore, hafter, hdelta⟩ :=
+    retirement_balance (step.balance p.tokenName) inv.cap hburn
+  have hone := (retirement_balance hcon hcap hburn).1
+  have hin : 0 < inputUnits p l.policy tx := by omega
+  obtain ⟨q, hmem, hq⟩ := Nat.sum_pos_iff_exists_pos.mp hin
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hmem
+  have hold := step.input_mem hi
+  have hloc := inv.custody i hold hq
+  have huniq : ∀ j ∈ before, 0 < nftUnits p l.policy j.txInInfoResolved → j = i :=
+    fun j hj hp => (unique_holder inv.cap hj hp hold hq).1
+  have hcustody : LiveCustody p l.policy i.txInInfoOutRef tx := by
+    intro j hj hp
+    rw [huniq j (step.input_mem hj) hp, hloc.address]
+    exact ⟨rfl, inv.script⟩
+  obtain ⟨_, hr, ha⟩ := burn_requires_authorized_close hburn step.spending hcap hcon hcustody
+  exact ⟨hbefore, hafter, hdelta, i, hi, hold,
+    (unique_holder inv.cap hold hq hold hq).2, huniq, hloc, hr, ha⟩
+
 end Formal.Settings.Properties.Ledger
