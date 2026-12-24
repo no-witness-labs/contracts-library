@@ -217,6 +217,10 @@
     "summary": "Every Settings spend must reject a missing or undecodable datum or an undecodable spending redeemer.",
     "spec_refs": ["P2", "A2"],
     "theorems": [
+      "Formal.Settings.Agreement.Decoding.decoding_agrees",
+      "Formal.Settings.Agreement.Decoding.reject_bad_redeemer",
+      "Formal.Settings.Agreement.Decoding.reject_missing_update_datum",
+      "Formal.Settings.Agreement.Decoding.reject_nonconstructor_update_datum",
       "Formal.Settings.Common.reject_malformed_spend",
       "Formal.Settings.Common.reject_spend_bad_datum",
       "Formal.Settings.Common.reject_spend_bad_redeemer"
