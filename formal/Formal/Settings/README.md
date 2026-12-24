@@ -186,6 +186,21 @@ inputs drawn from that history and valid V3 script information ensure
 the resolved holder supplies a decodable, paired datum. The new spend need
 not be accepted. The two unrestricted SET-020 cases remain open.
 
+## Can the history premises hold together?
+
+Lean proves existence for [immediate retirement](Agreement/HistoryExistence.lean#L262)
+and for [retirement after both updates](Agreement/HistoryExistence.lean#L432).
+In the second history, Propose stages a different integer value at the
+earliest allowed deadline. Apply’s validity lower bound equals that deadline.
+Each step consumes the preceding output. Close and Burn share one transaction.
+
+Both proofs derive script acceptance from the existing completeness
+theorems and inherit `Blaster.Tactic.blasterProven`. They assume a positive
+lovelace amount and a policy ordered after ADA. The launch, proposal and
+application IDs must each differ from the seed transaction ID. Inclusion
+time, global ID uniqueness, transaction hashes, fees and full ledger
+admission are outside the proof.
+
 From `formal/`, run `lake build +Formal.Settings` to check all five actions
 through the [catalogue entry point](../Settings.lean).
 

@@ -4,9 +4,9 @@ import Formal.Settings.Agreement.History
 # Settings: existence of an authorized launch and retirement
 
 A symbolic witness for the premises of the SET-018 history theorem.
-The existing completeness proofs give acceptance of the three script
-purposes. The witness covers the ledger premises in the history model.
-Full ledger admission is outside its scope.
+The existing completeness proofs give acceptance of all five actions
+across the two histories. We cover the ledger premises in the history
+model. Full ledger admission is outside its scope.
 -/
 
 set_option autoImplicit false
@@ -426,8 +426,9 @@ private theorem application_step (base : TxInfo) (l : Launch) (ref : TxOutRef)
       hseed hfresh rfl rfl rfl rfl checked⟩
 
 /-- SET-018 and SET-019 have a common bounded history that includes both
-updates. Propose sets the minimum allowed deadline. Apply consumes the pending
-output exactly at that deadline. The final burn uses the promoted output. -/
+updates. Propose sets the minimum allowed deadline. Apply spends the pending
+output with a validity lower bound equal to that deadline. The final burn
+uses the promoted output. -/
 theorem updated_retirement_exists (launchBase proposalBase applyBase retireBase : TxInfo)
     (policy : CurrencySymbol) (owner recipient : Address) (ada current next upper : Int)
     (hpolicy : adaSymbol < policy) (ha : 0 < ada) (hne : next ≠ current)
