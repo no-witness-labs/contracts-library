@@ -225,6 +225,8 @@
       "Formal.Settings.Agreement.Decoding.reject_empty_update_datum",
       "Formal.Settings.Agreement.Decoding.reject_short_apply_datum",
       "Formal.Settings.Agreement.Decoding.reject_missing_pending_payload",
+      "Formal.Settings.Agreement.Decoding.reject_bad_apply_options",
+      "Formal.Settings.Agreement.Decoding.apply_requires_option_fields",
       "Formal.Settings.Agreement.PendingPair.linked_spend_datum_decodes",
       "Formal.Settings.Common.constructor_decodes_iff",
       "Formal.Settings.Common.constructor_fails_iff",
