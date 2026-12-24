@@ -189,7 +189,9 @@
     "category": "settings-nft-lifecycle",
     "summary": "In a ledger-valid lifecycle starting from a genuine launch, any transaction that burns the configured Settings NFT must also spend the same instance’s live Settings UTxO with Close and satisfy its applier credential.",
     "spec_refs": ["C1", "C2", "C3", "I1", "I3"],
-    "theorems": []
+    "theorems": [
+      "Formal.Settings.Properties.Security.burn_requires_authorized_close"
+    ]
   },
   {
     "id": "SET-019",
@@ -198,6 +200,7 @@
     "summary": "Throughout a valid Settings lifecycle starting at launch, every live Settings datum has both next and next_apply present or both absent.",
     "spec_refs": ["M4", "P4", "A2", "A5", "I5"],
     "theorems": [
+      "Formal.Settings.Properties.Security.live_output_wellformed",
       "Formal.Settings.Properties.MultiTx.datum_always_wellformed",
       "Formal.Settings.Properties.Mint.mint_requires_output",
       "Formal.Settings.Properties.Propose.propose_writes_pending",
@@ -211,6 +214,7 @@
     "summary": "Every Settings spend must reject a missing or undecodable datum or an undecodable spending redeemer.",
     "spec_refs": ["P2", "A2"],
     "theorems": [
+      "Formal.Settings.Properties.Security.reject_malformed_spend",
       "Formal.Settings.Common.reject_spend_bad_datum",
       "Formal.Settings.Common.reject_spend_bad_redeemer"
     ]

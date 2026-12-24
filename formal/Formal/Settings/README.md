@@ -53,7 +53,7 @@ The decisions above record catalogue acceptance. For a completed proof, record t
 
 ## How do the theorem links support each property?
 
-The [catalogue](properties.json) links 13 entries to theorem evidence. A link
+The [catalogue](properties.json) links 14 entries to theorem evidence. A link
 can cover one part of a claim or a bounded transaction shape.
 
 | Properties | What the linked theorems establish |
@@ -65,19 +65,19 @@ can cover one part of a claim or a bounded transaction shape.
 | SET-007 | The Mint rules establish seed consumption, the named NFT quantity, and the initial output and datum. |
 | SET-016 | Close and Burn each accept under the stated conditions. Pair them using the same transaction info and a single entry of −1 for the configured NFT under its policy. |
 | SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
-| SET-019 | In the Lean model, [`datum_always_wellformed`](Properties/MultiTx.lean#L296) covers spent datums in a linked chain from launch. The Mint, Propose and Apply output theorems cover the state each action produces, including the latest unspent state. |
-| SET-020 | The [model theorems](Common.lean#L211-L226) assume the spent input resolves. P2 and A2 cover input datums for Propose and Apply. The [spec leaves the Close datum unconstrained](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L393). The general [decoding rule](Spec.lean#L12-L16) is a model assumption. Compiled behavior remains unverified. |
+| SET-018 | [A net burn forces an authorized Close](Properties/Security.lean#L100) at the live reference in the same transaction. This assumes a single NFT in circulation, custody at the live Settings output, conservation and model acceptance of script inputs with their recorded redeemers. Deriving custody and supply from launch remains open. |
+| SET-019 | [Every selected output](Properties/Security.lean#L37) has both pending fields or neither, from launch through the final unspent continuation. [Linked spends](Properties/MultiTx.lean#L296) cover the consumed states. |
+| SET-020 | [Malformed spends reject in the model](Properties/Security.lean#L22), even if the input fails to resolve. P2 and A2 cover Propose and Apply datums. The [spec leaves the Close datum unconstrained](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L393). The general [decoding rule](Spec.lean#L12-L16) is a model assumption. Compiled behavior remains unverified. |
 
 For accepted transactions, `*_sound` carries compiled acceptance to the model.
 For SET-016 and SET-017, `*_complete` carries model acceptance to the compiled
 handler. Each direction requires the corresponding [transaction bounds](#which-proofs-use-the-compiled-script).
 
-Seven entries have no linked theorems.
+Six entries have no linked theorems.
 
 | Properties | Remaining proof |
 | --- | --- |
 | SET-008, SET-013 | Track the configured NFT across all unspent outputs, pair Close with Burn, and use one-shot seed consumption to rule out relaunch. |
-| SET-018 | Derive the matching Close and applier authorization from a burn of the instance NFT, without assuming the two actions are paired. |
 | SET-010 | Compare acceptance in two contexts that differ in unrelated inputs or outputs. |
 | SET-011, SET-015 | [Linked steps](Properties/MultiTx.lean#L307) constrain validity bounds and the preceding proposal. The ledger claims require inclusion times and proposal ordering across the lifecycle. |
 | SET-012 | [Launch custody](Properties/MultiTx.lean#L283) covers spent inputs along a linked chain. Account for every live holder, including the final unspent output. |
