@@ -12,13 +12,15 @@ What holds over a chain of spends of the Settings UTxO, where each spend uses th
 continuation of the spend before it. Stated for `Spec.specAccepts`, for chains of
 any length, and proved in plain Lean, without Blaster.
 
-## Main theorems (one for each property)
+## Main theorems
 
 - `nft_stays_at_launch_address`: from a launch, every Settings
   UTxO in the chain has the full address of the launch output, and holds only the
   NFT and ADA.
 - `datum_always_wellformed`: from a launch, every datum in the chain is well
   formed.
+- `live_output_wellformed`: the launch output and every continuation have a
+  well-formed datum, even if no later step spends that output.
 - `apply_uses_latest_proposal`: an apply installs the value of the
   propose just before it, at or after its deadline.
 
@@ -301,6 +303,37 @@ theorem datum_always_wellformed {l : Launch} {s₀ : Step} {rest : List Step}
   rcases List.mem_cons.mp hs with rfl | hs
   · simp [WellFormed, hn₀, ht₀]
   · exact chain_wellformed h s hs
+
+/-- SET-019. Every selected launch or continuation output has a pending
+pair or neither field. The output need never be spent by a later step. -/
+theorem live_output_wellformed {o : TxOut}
+    (hout : (∃ l : Launch, l.Accepted p ∧
+      outputAt l.ctx.scriptContextTxInfo.txInfoOutputs l.outIx = some o) ∨
+      (∃ s : Step, s.Accepted p ∧ s.cont = some o)) :
+    ∃ d : SettingsDatum, o.txOutDatum = .OutputDatum (datumData d) ∧ WellFormed d := by
+  rcases hout with ⟨l, hl, ho⟩ | ⟨s, hs, hc⟩
+  · obtain ⟨hacc, hsi, hr⟩ := hl
+    obtain ⟨_, c, he, _, _, _, hd, _⟩ := Mint.mint_requires_output hsi hr hacc
+    rw [ho] at he
+    cases he
+    exact ⟨⟨c, none, none⟩, hd, rfl⟩
+  · obtain ⟨hacc, hown, hd, hr⟩ := hs
+    cases hri : s.r with
+    | propose i =>
+      rw [hri] at hr
+      simp only [Step.cont, hri] at hc
+      obtain ⟨_, n, t, _, _, he, hdat, _⟩ := Propose.propose_writes_pending hown hd hr hacc
+      rw [hc] at he
+      cases he
+      exact ⟨⟨s.d.current, some n, some t⟩, hdat, rfl⟩
+    | apply i =>
+      rw [hri] at hr
+      simp only [Step.cont, hri] at hc
+      obtain ⟨n, _, _, he, hdat, _⟩ := Apply.apply_promotes_next hown hd hr hacc
+      rw [hc] at he
+      cases he
+      exact ⟨⟨n, none, none⟩, hdat, rfl⟩
+    | close => simp [Step.cont, hri] at hc
 
 /-- Apply installs the preceding proposal's value at or after its
 stored deadline, which is at least the proposal's upper bound plus the delay. -/

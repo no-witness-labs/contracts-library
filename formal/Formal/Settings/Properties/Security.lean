@@ -1,8 +1,9 @@
-import Formal.Settings.Properties.MultiTx
+import Formal.Settings.Properties.Propose
+import Formal.Settings.Properties.Apply
 import Formal.Settings.Properties.Close
 
 /-!
-# Settings lifecycle properties
+# Settings NFT retirement
 
 These are theorems about `specAccepts`. The ledger premises for SET-018 are
 explicit. No theorem in this module assumes agreement with the compiled script.
@@ -13,39 +14,8 @@ namespace Formal.Settings.Properties.Security
 open CardanoLedgerApi.V3
 open Formal.Settings.Spec
 open Formal.Settings.Common
-open Formal.Settings.Properties.MultiTx
 
 variable {p : Params}
-
-/-- SET-019. Every selected launch or continuation output has a pending
-pair or neither field. The output need never be spent by a later step. -/
-theorem live_output_wellformed {o : TxOut}
-    (hout : (∃ l : Launch, l.Accepted p ∧
-      outputAt l.ctx.scriptContextTxInfo.txInfoOutputs l.outIx = some o) ∨
-      (∃ s : Step, s.Accepted p ∧ s.cont = some o)) :
-    ∃ d : SettingsDatum, o.txOutDatum = .OutputDatum (datumData d) ∧ WellFormed d := by
-  rcases hout with ⟨l, hl, ho⟩ | ⟨s, hs, hc⟩
-  · obtain ⟨_, c, he, _, _, _, hd, _⟩ := Mint.mint_requires_output hl.2.1 hl.2.2 hl.1
-    rw [ho] at he
-    cases he
-    exact ⟨⟨c, none, none⟩, hd, rfl⟩
-  · obtain ⟨ha, hw, hd, hr⟩ := hs
-    cases hri : s.r with
-    | propose i =>
-      rw [hri] at hr
-      simp only [Step.cont, hri] at hc
-      obtain ⟨_, n, t, _, _, he, hdat, _⟩ := Propose.propose_writes_pending hw hd hr ha
-      rw [hc] at he
-      cases he
-      exact ⟨⟨s.d.current, some n, some t⟩, hdat, rfl⟩
-    | apply i =>
-      rw [hri] at hr
-      simp only [Step.cont, hri] at hc
-      obtain ⟨n, _, _, he, hdat, _⟩ := Apply.apply_promotes_next hw hd hr ha
-      rw [hc] at he
-      cases he
-      exact ⟨⟨n, none, none⟩, hdat, rfl⟩
-    | close => simp [Step.cont, hri] at hc
 
 /-- An accepted spend without any output preserving its non-ADA value
 can only be a Close. Both update redeemers require such an output. -/
