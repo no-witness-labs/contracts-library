@@ -200,6 +200,9 @@
     "summary": "Throughout a valid Settings lifecycle starting at launch, every live Settings datum has both next and next_apply present or both absent.",
     "spec_refs": ["M4", "P4", "A2", "A5", "I5"],
     "theorems": [
+      "Formal.Settings.Agreement.PendingPair.mint_output_wellformed",
+      "Formal.Settings.Agreement.PendingPair.propose_output_wellformed",
+      "Formal.Settings.Agreement.PendingPair.apply_output_wellformed",
       "Formal.Settings.Properties.MultiTx.live_output_wellformed",
       "Formal.Settings.Properties.MultiTx.datum_always_wellformed",
       "Formal.Settings.Properties.Mint.mint_requires_output",

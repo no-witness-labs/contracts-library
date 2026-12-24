@@ -66,7 +66,7 @@ can cover one part of a claim or a bounded transaction shape.
 | SET-016 | Close and Burn each accept under the stated conditions. Pair them using the same transaction info and a single entry of −1 for the configured NFT under its policy. |
 | SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
 | SET-018 | [A net burn forces an authorized Close](Properties/Ledger.lean#L103) at the live reference in the same transaction. The [assumptions](Properties/Ledger.lean#L42) cover at most one input unit, custody at the live Settings output, conservation and model acceptance with the recorded spending redeemers. Deriving custody and the supply bound from launch remains open. |
-| SET-019 | [Every selected output](Properties/MultiTx.lean#L309) has both pending fields or neither, from launch through the final unspent continuation. [Linked spends](Properties/MultiTx.lean#L298) cover the consumed states. |
+| SET-019 | The model covers [linked spends](Properties/MultiTx.lean#L298) and [every selected output](Properties/MultiTx.lean#L309), including the final unspent state. For [bounded Mint, Propose and Apply](Agreement/PendingPair.lean), compiled acceptance guarantees an output at `outIx` with both pending fields present or both absent. |
 | SET-020 | [Malformed spends reject in the model](Common.lean#L230), even if the input fails to resolve. P2 and A2 cover Propose and Apply datums. The [spec leaves the Close datum unconstrained](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L393). The general [decoding rule](Spec.lean#L12-L16) is a model assumption. Compiled behavior remains unverified. |
 
 For accepted transactions, `*_sound` carries compiled acceptance to the model.
@@ -90,8 +90,14 @@ The [Apply experiment](Experiments/ApplyCompiled.lean) checks the [pinned progra
 with the fixture parameters below and a 100,000-step limit. It covers the two
 catalogue theorems for `SET-001` and `SET-002`.
 
-All five agreement modules use [fixed synthetic parameters](TxBuilder.lean)
+The five action proofs use [fixed synthetic parameters](TxBuilder.lean)
 and a [5,000,000-step limit](../Common.lean).
+
+SET-019 uses [Mint](Agreement/PendingPair.lean#L34),
+[Propose](Agreement/PendingPair.lean#L70) and [Apply](Agreement/PendingPair.lean#L82)
+soundness to prove the pending pair invariant for each accepted action under
+the bounds below. These proofs inherit `Blaster.Tactic.blasterProven`.
+The links between transactions remain assumptions in the [model](Properties/MultiTx.lean#L27).
 
 [Apply](Agreement/Apply.lean) and [Propose](Agreement/Propose.lean) put the
 Settings input first and allow at most one output and one signer. The input's
