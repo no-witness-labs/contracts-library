@@ -77,4 +77,25 @@ theorem reject_missing_update_datum {r : SpendRedeemer} (hupdate : r ≠ .close)
   cases r <;> simp at hupdate
   all_goals blaster (gen-cex: 0)
 
+/-- Propose and Apply reject datums outside the constructor form. -/
+theorem reject_nonconstructor_update_datum {d : Datum} {r : SpendRedeemer}
+    (hupdate : r ≠ .close)
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref (some d))
+    (hr : ctx.scriptContextRedeemer = spendRedeemerData r)
+    (hd : ∀ tag fields, d ≠ .Constr tag fields) : validatorRejects ctx spendValidator := by
+  rcases ctx with ⟨info, rd, si⟩
+  change si = _ at hsi
+  change rd = _ at hr
+  subst si rd
+  unfold validatorRejects validatorAccepts toTerm
+  rw [spend_encoding]
+  generalize IsData.toData info = tx
+  generalize IsData.toData ref = refData
+  clear info ref
+  cases d
+  · exact False.elim (hd _ _ rfl)
+  all_goals clear hd
+  all_goals cases r <;> simp at hupdate
+  all_goals blaster (gen-cex: 0)
+
 end Formal.Settings.Agreement.Decoding
