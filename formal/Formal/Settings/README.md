@@ -27,6 +27,7 @@ Each row gives a valid example and a planned distinguishing check. Single-action
 | `SET-015` | Prevents a superseded value from becoming active. | **Ledger trace.** In a genuine lifecycle, `Apply` uses the latest accepted proposal since launch or the previous `Apply`. [Source](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L185-L198) | Stage two distinct values. An apply using the latest succeeds. An apply using the superseded value rejects. | Accept. The trace distinguishes the latest proposal from the superseded one. |
 | `SET-016` | Keeps authorized retirement available while a proposal waits. | **Compiled validator.** On a genuine input with a decoded idle or pending datum, an authorized `Close` and its paired `Burn` accept one `-1` entry for the configured NFT. [Close](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/spend.ak#L93-L113) · [Burn](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/mint.ak#L74-L88) | An authorized close with the paired burn succeeds from idle and pending states. Close without the burn rejects. | Accept. Availability is checkable in both datum states. |
 | `SET-017` | Keeps proposal replacement available before the old deadline. | **Compiled validator.** An authorized replacement uses a finite upper bound and a continuation meeting the new proposal’s value, datum, and timing checks. [Propose](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/spend.ak#L19-L49) · [Continuation](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/utils.ak#L36-L55) | A valid replacement succeeds before the old deadline. A new deadline below its own floor rejects. | Accept. A pending deadline gives a concrete replacement case. |
+| `SET-018` | Protects the applier’s authority to retire the instance. | **Ledger trace.** Any burn of the genuine Settings NFT requires an authorized `Close` of the same instance in that transaction. [Source](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L290-L292) | An authorized close burns the NFT. A burn without the matching authorized close must be impossible in a valid trace. | Accept. SET-008 starts from a close. This property starts from a burn. |
 
 ## Which properties apply to each redeemer?
 
@@ -41,8 +42,8 @@ about transaction submission and ledger inclusion.
 | `Mint` | `SET-006`, `SET-007`, `SET-014` | `SET-008`, `SET-012`, `SET-013` |
 | `Propose` | `SET-003`, `SET-004`, `SET-005`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-017` | `SET-011`, `SET-012`, `SET-013`, `SET-015` |
 | `Apply` | `SET-001`, `SET-002`, `SET-003`, `SET-006`, `SET-009`, `SET-010`, `SET-014` | `SET-011`, `SET-012`, `SET-013`, `SET-015` |
-| `Close` | `SET-006`, `SET-014` | `SET-008`, `SET-013`, `SET-016` |
-| `Burn` | None | `SET-008`, `SET-013`, `SET-016` |
+| `Close` | `SET-006`, `SET-014` | `SET-008`, `SET-013`, `SET-016`, `SET-018` |
+| `Burn` | None | `SET-008`, `SET-013`, `SET-016`, `SET-018` |
 
 ## Proof evidence
 
@@ -67,11 +68,12 @@ For accepted transactions, `*_sound` carries compiled acceptance to the model.
 For SET-016 and SET-017, `*_complete` carries model acceptance to the compiled
 handler. Each direction requires the corresponding [transaction bounds](#which-proofs-use-the-compiled-script).
 
-Six entries still need evidence for their full claims.
+Seven entries have no linked theorems.
 
 | Properties | Remaining proof |
 | --- | --- |
 | SET-008, SET-013 | Track the configured NFT across all unspent outputs, pair Close with Burn, and use one-shot seed consumption to rule out relaunch. |
+| SET-018 | Derive the matching Close and applier authorization from a burn of the instance NFT, without assuming the two actions are paired. |
 | SET-010 | Compare acceptance in two contexts that differ in unrelated inputs or outputs. |
 | SET-011, SET-015 | [Linked steps](Properties/MultiTx.lean#L307) constrain validity bounds and the preceding proposal. The ledger claims require inclusion times and proposal ordering across the lifecycle. |
 | SET-012 | [Launch custody](Properties/MultiTx.lean#L283) covers spent inputs along a linked chain. Account for every live holder, including the final unspent output. |
