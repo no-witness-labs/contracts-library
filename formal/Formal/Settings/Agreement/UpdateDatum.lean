@@ -3,7 +3,7 @@ import Formal.Settings.Agreement.Decoding
 import Formal.Settings.Agreement.PendingPair
 
 /-!
-# SET-020: remaining constructor obligations
+# SET-020: required spending fields and linked datum encoding
 
 The raw-input claim below uses the pinned spend handler and the same
 5,000,000-step limit as the other agreement proofs. Close is subject to
@@ -40,8 +40,8 @@ theorem remaining_iff {r : SpendRedeemer} {tag : Int} {fields : List Data} :
   rw [Common.constructor_fails_iff]
   cases r <;> simp [RemainingConstructor, MissingUpdateField]
 
-/-- Proving rejection for the two remaining constructor families is necessary
-and sufficient for the full SET-020 claim on arbitrary spending contexts. -/
+/-- The original, stronger full-decoding claim on arbitrary inputs is equivalent
+to rejecting these two families. SET-020 now requires only the fields read. -/
 theorem set020_iff_remaining :
     (∀ (ctx : ScriptContext) (ref : TxOutRef) (raw : Option Datum),
       ctx.scriptContextScriptInfo = .SpendingScript ref raw →
@@ -103,7 +103,7 @@ theorem linked_spend_encoding {producer spend : ScriptContext} {outIx : Int}
   · exact ⟨ref, _, hsi, c, .inl rfl⟩
   · exact ⟨ref, _, hsi, c, .inr ⟨n, t, rfl⟩⟩
 
-/-- Both linked layouts exclude every remaining SET-020 constructor case. -/
+/-- Both linked layouts exclude every noncanonical case above. -/
 theorem live_fields_exclude_remaining {fields : List Data} (hlive : LiveFields fields)
     (r : SpendRedeemer) : ¬ RemainingConstructor r 0 fields := by
   rintro ⟨hbad, _⟩
@@ -119,8 +119,8 @@ private theorem apply_encoding_iff {tag t : Int} {c x : Data} {xs ys rest : List
       tag = 0 ∧ xs = [] ∧ ys = [] ∧ rest = [] := by
   simp [Common.DatumEncoding, and_assoc, and_left_comm, and_comm]
 
-/-- Apply is now open exactly for a wrong outer tag or extra fields in
-the datum, pending value or deadline constructor. -/
+/-- For Apply the stronger decoder also checks the outer tag and excludes
+extra fields in the datum, pending value or deadline constructor. -/
 theorem remaining_apply_iff {outIx tag : Int} {fields : List Data} :
     RemainingConstructor (.apply outIx) tag fields ↔
       ∃ c x t xs ys rest, fields = c :: .Constr 0 (x :: xs) :: .Constr 0 (.I t :: ys) :: rest ∧
@@ -181,5 +181,81 @@ theorem accepted_recorded_redeemer {spend : ScriptContext} {ref : TxOutRef} {raw
     have enc : spend.scriptContextRedeemer = spendRedeemerData r :=
       Common.spendRedeemerOfData_eq hr
     exact ⟨r, rfl, (valid_spend_input hsi hv).1.trans (congrArg some enc)⟩
+
+/-! ## Required fields for arbitrary spending inputs -/
+
+/-- Necessary fields in the datum supplied to the handler. The origin of the
+datum and the encoding of unused fields are unrestricted. -/
+def RequiredFields (r : SpendRedeemer) (raw : Option Datum) : Prop :=
+  match r with
+  | .propose _ => ∃ tag current tail, raw = some (.Constr tag (current :: tail))
+  | .apply _ => ∃ tag fields, raw = some (.Constr tag fields) ∧ ApplyPayloads fields
+  | .close => True
+
+/-- SET-020. Acceptance requires a decodable redeemer and the fields its
+action reads. No ledger, producer or full input decoding premise is needed. -/
+theorem accepted_spend_fields {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (ha : validatorAccepts ctx spendValidator) :
+    ∃ r, spendRedeemerOf ctx = some r ∧ RequiredFields r raw := by
+  cases hr : spendRedeemerOf ctx with
+  | none => exact False.elim (reject_bad_redeemer hsi hr ha)
+  | some r =>
+    refine ⟨r, rfl, ?_⟩
+    by_cases hu : r = .close
+    · subst r
+      exact True.intro
+    have enc : ctx.scriptContextRedeemer = spendRedeemerData r :=
+      Common.spendRedeemerOfData_eq hr
+    have hc : ∃ tag fields, raw = some (.Constr tag fields) := by
+      cases raw with
+      | none => exact False.elim (reject_missing_update_datum hu hsi enc ha)
+      | some d =>
+        apply Classical.byContradiction
+        intro h
+        exact reject_nonconstructor_update_datum hu hsi enc
+          (fun tag fields e => h ⟨tag, fields, congrArg some e⟩) ha
+    obtain ⟨tag, fields, rfl⟩ := hc
+    cases r with
+    | propose i =>
+      cases fields with
+      | nil => exact False.elim (reject_empty_update_datum hu hsi enc ha)
+      | cons c tail => exact ⟨tag, c, tail, rfl⟩
+    | apply i => exact ⟨tag, fields, rfl, apply_requires_payloads hsi hr ha⟩
+    | close => exact False.elim (hu rfl)
+
+/-- The model decodes the entire datum. Its accepted spends therefore meet
+the same minimum requirements, for any choice of model parameters. -/
+theorem model_spend_fields {p : Params} {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (ha : specAccepts p ctx = true) :
+    ∃ r, spendRedeemerOf ctx = some r ∧ RequiredFields r raw := by
+  cases hown : ownInputOf ctx with
+  | none => simp [specAccepts, hsi, specSpend, hown] at ha
+  | some own =>
+    obtain ⟨d, r, hd, hr, _⟩ := Common.spend_parts hown ha
+    have enc : raw = some (datumData d) := by
+      cases raw with
+      | none => simp [spendDatumOf, hsi] at hd
+      | some data =>
+        exact congrArg some (Common.datumOfData_eq (by simpa [spendDatumOf, hsi] using hd))
+    refine ⟨r, hr, ?_⟩
+    rw [enc]
+    cases r with
+    | close => exact True.intro
+    | propose _ => exact ⟨0, d.current, _, rfl⟩
+    | apply _ =>
+      obtain ⟨n, t, hn, ht⟩ := Properties.Apply.apply_requires_pending hown hd hr ha
+      refine ⟨0, _, rfl, d.current, n, t, [], [], [], ?_⟩
+      simp [hn, ht, optionData]
+
+/-- The model and handler agree on rejection whenever a required field or
+decodable redeemer is missing. No converse is claimed for readable data. -/
+theorem missing_fields_agree {ctx : ScriptContext} {ref : TxOutRef} {raw : Option Datum}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
+    (hbad : ¬ ∃ r, spendRedeemerOf ctx = some r ∧ RequiredFields r raw) :
+    TxBuilder.Agrees spendValidator ctx :=
+  ⟨fun ha => False.elim (hbad (accepted_spend_fields hsi ha)),
+   fun ha => False.elim (hbad (model_spend_fields hsi ha))⟩
 
 end Formal.Settings.Agreement.UpdateDatum
