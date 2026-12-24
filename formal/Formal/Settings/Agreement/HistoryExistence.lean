@@ -16,7 +16,7 @@ namespace Formal.Settings.Agreement.History
 open PlutusCore.Data (Data)
 open CardanoLedgerApi.V1.Value (valueOf)
 open CardanoLedgerApi.V3 (CurrencySymbol TokenName TxOut TxInInfo TxOutRef TxInfo
-  Address validTxOutValue adaSymbol lovelaceValue withoutLovelace resolveInput findRedeemer)
+  Address TxId validTxOutValue adaSymbol lovelaceValue withoutLovelace resolveInput findRedeemer)
 open CardanoLedgerApi.V3.Contexts (validMintValue validScriptInfo)
 open Formal.Settings.Spec
 open Formal.Settings.TxBuilder
@@ -171,13 +171,13 @@ private theorem recorded_burn (policy : CurrencySymbol) (ref : TxOutRef) :
   simp
 
 /-- The minting and spending purposes refer to one retirement transaction.
-Its input is the output created at index zero of the launch. -/
-private theorem retirement_exists (base : TxInfo) (l : Launch) (current : Data)
+Its input is the live output at index zero of the preceding transaction. -/
+private theorem retirement_exists (base : TxInfo) (l : Launch) (liveId : TxId) (current : Data)
     (recipient : Address) (ada : Int) (hpolicy : adaSymbol < l.policy)
     (hseed : l.ctx.scriptContextTxInfo.txInfoInputs.map (·.txInInfoOutRef) =
       [fixedParams.seedUtxo])
-    (hfresh : l.ctx.scriptContextTxInfo.txInfoId ≠ fixedParams.seedUtxo.txOutRefId) :
-    let ref : TxOutRef := ⟨l.ctx.scriptContextTxInfo.txInfoId, 0⟩
+    (hfresh : liveId ≠ fixedParams.seedUtxo.txOutRefId) :
+    let ref : TxOutRef := ⟨liveId, 0⟩
     let d : SettingsDatum := ⟨current, none, none⟩
     let o : TokenOut := ⟨⟨.ScriptCredential l.policy, none⟩, ada, l.policy, fixedParams.tokenName,
       1, .OutputDatum (datumData d), none⟩
@@ -276,9 +276,9 @@ theorem launch_and_retirement_exist (launchBase retireBase : TxInfo)
   obtain ⟨l, hpol, _, hid, hseed, past⟩ :=
     launch_exists launchBase policy current owner ada hpolicy ha
   subst policy
-  obtain ⟨tx, htx, hout, step, hburn⟩ := retirement_exists retireBase l current recipient ada
-    hpolicy (by rw [hseed]; rfl) (by rw [hid]; exact hfresh)
-  rw [hid] at step
+  obtain ⟨tx, htx, hout, step, hburn⟩ :=
+    retirement_exists retireBase l launchBase.txInfoId current recipient ada hpolicy
+      (by rw [hseed]; rfl) hfresh
   exact ⟨l, _, _, tx, rfl, hid, hseed, rfl, rfl, htx, hout, past, step, by rw [hburn]; decide⟩
 
 /-! ## A proposal and an application at the deadline -/
@@ -335,6 +335,7 @@ private theorem proposal_step (base : TxInfo) (l : Launch) (ref : TxOutRef)
     let idle : SettingsDatum := ⟨.I current, none, none⟩
     let pending : SettingsDatum := ⟨.I current, some (.I next), some (upper + fixedParams.applyDelay)⟩
     ∃ info, info.txInfoId = base.txInfoId ∧ upperOf info = some upper ∧
+      info.txInfoRedeemers = [(.Spending ref, spendRedeemerData (.propose 0))] ∧
       CheckedStep l [settingsInput ref l.policy v idle] info
         [settingsInput ⟨base.txInfoId, 0⟩ l.policy v pending] := by
   intro v idle pending
@@ -371,7 +372,7 @@ private theorem proposal_step (base : TxInfo) (l : Launch) (ref : TxOutRef)
   have hlen : 1 < 2 := by decide
   have checked : SpendCheck tx.ctx := .propose tx current rfl hn hlen hlen hv
     (Propose.propose_complete tx current rfl hn hlen hlen hv hacc)
-  exact ⟨tx.ctx.scriptContextTxInfo, rfl, hupper,
+  exact ⟨tx.ctx.scriptContextTxInfo, rfl, hupper, rfl,
     update_step (o := out.toTxOut) (d := idle) (r := .propose 0)
       hseed hfresh rfl rfl rfl rfl checked⟩
 
@@ -384,6 +385,7 @@ private theorem application_step (base : TxInfo) (l : Launch) (ref : TxOutRef)
     let pending : SettingsDatum := ⟨.I current, some (.I next), some deadline⟩
     let active : SettingsDatum := ⟨.I next, none, none⟩
     ∃ info, info.txInfoId = base.txInfoId ∧ nowOf info = some deadline ∧
+      info.txInfoRedeemers = [(.Spending ref, spendRedeemerData (.apply 0))] ∧
       CheckedStep l [settingsInput ref l.policy v pending] info
         [settingsInput ⟨base.txInfoId, 0⟩ l.policy v active] := by
   intro v pending active
@@ -419,8 +421,57 @@ private theorem application_step (base : TxInfo) (l : Launch) (ref : TxOutRef)
   have hlen : 1 < 2 := by decide
   have checked : SpendCheck tx.ctx := .apply tx current rfl hn hlen hlen hv
     (Apply.apply_complete tx current rfl hn hlen hlen hv hacc)
-  exact ⟨tx.ctx.scriptContextTxInfo, rfl, hnow,
+  exact ⟨tx.ctx.scriptContextTxInfo, rfl, hnow, rfl,
     update_step (o := out.toTxOut) (d := pending) (r := .apply 0)
       hseed hfresh rfl rfl rfl rfl checked⟩
+
+/-- SET-018 and SET-019 have a common bounded history that includes both
+updates. Propose sets the minimum allowed deadline. Apply consumes the pending
+output exactly at that deadline. The final burn uses the promoted output. -/
+theorem updated_retirement_exists (launchBase proposalBase applyBase retireBase : TxInfo)
+    (policy : CurrencySymbol) (owner recipient : Address) (ada current next upper : Int)
+    (hpolicy : adaSymbol < policy) (ha : 0 < ada) (hne : next ≠ current)
+    (hl : launchBase.txInfoId ≠ fixedParams.seedUtxo.txOutRefId)
+    (hp : proposalBase.txInfoId ≠ fixedParams.seedUtxo.txOutRefId)
+    (hu : applyBase.txInfoId ≠ fixedParams.seedUtxo.txOutRefId) :
+    let v := [assetEntry "" [("", ada)], assetEntry policy [(fixedParams.tokenName, 1)]]
+    let deadline := upper + fixedParams.applyDelay
+    let initial := settingsInput ⟨launchBase.txInfoId, 0⟩ policy v ⟨.I current, none, none⟩
+    let staged := settingsInput ⟨proposalBase.txInfoId, 0⟩ policy v
+      ⟨.I current, some (.I next), some deadline⟩
+    let applied := settingsInput ⟨applyBase.txInfoId, 0⟩ policy v ⟨.I next, none, none⟩
+    ∃ l proposal application retirement,
+      l.policy = policy ∧ l.ctx.scriptContextTxInfo.txInfoId = launchBase.txInfoId ∧
+      l.ctx.scriptContextTxInfo.txInfoInputs =
+        [⟨fixedParams.seedUtxo, ⟨owner, lovelaceValue ada, .NoOutputDatum, none⟩⟩] ∧
+      CheckedHistory l initial.txInInfoResolved [initial] ∧
+      proposal.txInfoId = proposalBase.txInfoId ∧ upperOf proposal = some upper ∧
+      proposal.txInfoRedeemers = [(.Spending initial.txInInfoOutRef, spendRedeemerData (.propose 0))] ∧
+      CheckedStep l [initial] proposal [staged] ∧
+      application.txInfoId = applyBase.txInfoId ∧ nowOf application = some deadline ∧
+      application.txInfoRedeemers = [(.Spending staged.txInInfoOutRef, spendRedeemerData (.apply 0))] ∧
+      CheckedStep l [staged] application [applied] ∧
+      CheckedHistory l initial.txInInfoResolved [applied] ∧
+      retirement.txInfoId = retireBase.txInfoId ∧
+      retirement.txInfoOutputs = [⟨recipient, lovelaceValue ada, .NoOutputDatum, none⟩] ∧
+      CheckedStep l [applied] retirement (created retirement) ∧
+      (valueOf l.policy fixedParams.tokenName retirement.txInfoMint : Int) < 0 := by
+  intro v deadline initial staged applied
+  obtain ⟨l, hpol, _, hid, hseed, past⟩ :=
+    launch_exists launchBase policy (.I current) owner ada hpolicy ha
+  subst policy
+  have hsingle : l.ctx.scriptContextTxInfo.txInfoInputs.map (·.txInInfoOutRef) =
+      [fixedParams.seedUtxo] := by rw [hseed]; rfl
+  obtain ⟨proposal, pid, hupper, hrp, ps⟩ :=
+    proposal_step proposalBase l ⟨launchBase.txInfoId, 0⟩ ada current next upper hsingle
+      (fun e => hl (congrArg TxOutRef.txOutRefId e)) hpolicy ha hne
+  obtain ⟨application, aid, hnow, hra, as⟩ :=
+    application_step applyBase l ⟨proposalBase.txInfoId, 0⟩ ada current next deadline hsingle
+      (fun e => hp (congrArg TxOutRef.txOutRefId e)) hpolicy ha
+  obtain ⟨retirement, rid, hout, rs, hburn⟩ :=
+    retirement_exists retireBase l applyBase.txInfoId (.I next) recipient ada hpolicy hsingle hu
+  exact ⟨l, proposal, application, retirement, rfl, hid, hseed, past,
+    pid, hupper, hrp, ps, aid, hnow, hra, as, .next (.next past ps) as, rid, hout, rs,
+    by rw [hburn]; decide⟩
 
 end Formal.Settings.Agreement.History
