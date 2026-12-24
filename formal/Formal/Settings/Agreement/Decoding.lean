@@ -100,7 +100,7 @@ theorem reject_nonconstructor_update_datum {d : Datum} {r : SpendRedeemer}
 
 /-- Both sides reject an undecodable spending redeemer. For Propose and Apply,
 agreement also covers a missing datum or a datum outside the constructor form.
-The datum rules for Close and the internal fields of a constructor remain open. -/
+The constructor cases below use a separate agreement theorem. -/
 theorem decoding_agrees {raw : Option Datum}
     (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref raw)
     (hbad : spendRedeemerOf ctx = none ∨
@@ -191,5 +191,39 @@ theorem reject_missing_pending_payload {tag outIx : Int} {c n : Data} {rest : Li
   case Constr.cons => exact False.elim (hempty t x xs rfl)
   all_goals clear hempty
   all_goals blaster (gen-cex: 0)
+
+/-- The fields covered by the constructor proofs. Apply reads the pending
+value and deadline. Propose only reads the current value. -/
+def MissingUpdateField (r : SpendRedeemer) (fields : List Data) : Prop :=
+  match r, fields with
+  | .propose _, [] => True
+  | .apply _, _ :: n :: _ :: _ => ∀ t x xs, n ≠ .Constr t (x :: xs)
+  | .apply _, _ => True
+  | _, _ => False
+
+/-- SET-020. Both sides reject undecodable constructors with a missing
+field covered above. A decoded idle datum belongs to the separate pending
+pair rule for Apply. -/
+theorem constructor_agrees {tag : Int} {fields : List Data} {r : SpendRedeemer}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref (some (.Constr tag fields)))
+    (hr : spendRedeemerOf ctx = some r)
+    (hd : datumOfData (.Constr tag fields) = none)
+    (hmissing : MissingUpdateField r fields) :
+    Agrees spendValidator ctx := by
+  have hmodel : specAccepts fixedParams ctx = false :=
+    Common.reject_malformed_spend hsi (.inl (by simpa [spendDatumOf, hsi] using hd))
+  have enc : ctx.scriptContextRedeemer = spendRedeemerData r := Common.spendRedeemerOfData_eq hr
+  have hcompiled : validatorRejects ctx spendValidator := by
+    cases r with
+    | close => simp [MissingUpdateField] at hmissing
+    | propose i =>
+      cases fields with
+      | nil => exact reject_empty_update_datum (r := .propose i) (by simp) hsi enc
+      | cons => simp [MissingUpdateField] at hmissing
+    | apply i =>
+      rcases fields with _ | ⟨c, _ | ⟨n, _ | ⟨a, rest⟩⟩⟩
+      case cons.cons.cons => exact reject_missing_pending_payload hsi enc hmissing
+      all_goals exact reject_short_apply_datum hsi enc (by simp)
+  exact ⟨fun h => False.elim (hcompiled h), fun h => by simp [hmodel] at h⟩
 
 end Formal.Settings.Agreement.Decoding
