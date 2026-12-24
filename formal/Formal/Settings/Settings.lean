@@ -15,4 +15,5 @@ import Formal.Settings.Agreement.Burn
 import Formal.Settings.Agreement.Close
 import Formal.Settings.Agreement.Apply
 import Formal.Settings.Agreement.Propose
+import Formal.Settings.Agreement.Decoding
 import Formal.Settings.Experiments.ApplyCompiled
