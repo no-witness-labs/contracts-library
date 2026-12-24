@@ -29,7 +29,7 @@ Each row gives a valid example and a planned distinguishing check. Single-action
 | `SET-017` | Keeps proposal replacement available before the old deadline. | **Compiled validator.** An authorized replacement uses a finite upper bound and a continuation meeting the new proposal’s value, datum, and timing checks. [Propose](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/spend.ak#L19-L49) · [Continuation](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/utils.ak#L36-L55) | A valid replacement succeeds before the old deadline. A new deadline below its own floor rejects. | Accept. A pending deadline gives a concrete replacement case. |
 | `SET-018` | Protects the applier’s authority to retire the instance. | **Ledger trace.** Any burn of the genuine Settings NFT requires an authorized `Close` of the same instance in that transaction. [Source](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L290-L292) | An authorized close burns the NFT. A burn without the matching authorized close must be impossible in a valid trace. | Accept. SET-008 starts from a close. This property starts from a burn. |
 | `SET-019` | Keeps each pending value tied to a deadline. | **Lifecycle invariant.** From launch onward, each live Settings datum has both `next` and `next_apply` present or both absent. [Source](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L303-L305) | Launch clears both fields, Propose sets both, and Apply clears both. A datum with only one field present violates the invariant. | Accept. The pairing must hold across successive updates. |
-| `SET-020` | Requires a valid datum and redeemer before a spend can change or retire the state. | **Spend decoding.** `Propose`, `Apply` and `Close` must reject a missing or undecodable datum or an undecodable redeemer. [Model](Spec.lean#L12-L16) | An otherwise valid `Apply` with decodable inputs succeeds. If the datum is missing or either decoder fails, the model rejects. | Accept. One decoding rule covers all three spending actions. |
+| `SET-020` | Prevents an unknown action or unreadable state from driving an update. | **Spend decoding.** Every spend rejects an undecodable redeemer. `Propose` and `Apply` also reject a missing or undecodable `SettingsDatum`. [Dispatcher](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/onchain/lib/settings/reference.ak#L25-L39) | An otherwise valid `Apply` succeeds. Removing its datum or supplying an undecodable redeemer causes rejection. | Accept. All spends need a recognized action. Only updates read the datum. |
 
 ## Which properties apply to each redeemer?
 
@@ -44,7 +44,7 @@ about transaction submission and ledger inclusion.
 | `Mint` | `SET-006`, `SET-007`, `SET-014` | `SET-008`, `SET-012`, `SET-013`, `SET-019` |
 | `Propose` | `SET-003`, `SET-004`, `SET-005`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-017`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
 | `Apply` | `SET-001`, `SET-002`, `SET-003`, `SET-006`, `SET-009`, `SET-010`, `SET-014`, `SET-020` | `SET-011`, `SET-012`, `SET-013`, `SET-015`, `SET-019` |
-| `Close` | `SET-006`, `SET-014`, `SET-020` | `SET-008`, `SET-013`, `SET-016`, `SET-018`, `SET-019` |
+| `Close` | `SET-006`, `SET-014`, `SET-020` (redeemer only) | `SET-008`, `SET-013`, `SET-016`, `SET-018`, `SET-019` |
 | `Burn` | None | `SET-008`, `SET-013`, `SET-016`, `SET-018` |
 
 ## Proof evidence
@@ -67,7 +67,7 @@ can cover one part of a claim or a bounded transaction shape.
 | SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
 | SET-018 | [A net burn forces an authorized Close](Properties/Ledger.lean#L103) at the live reference in the same transaction. The [assumptions](Properties/Ledger.lean#L42) cover at most one input unit, custody at the live Settings output, conservation and model acceptance with the recorded spending redeemers. Deriving custody and the supply bound from launch remains open. |
 | SET-019 | The model covers [linked spends](Properties/MultiTx.lean#L298) and [every selected output](Properties/MultiTx.lean#L309), including the final unspent state. For [bounded Mint, Propose and Apply](Agreement/PendingPair.lean), compiled acceptance guarantees an output at `outIx` with both pending fields present or both absent. |
-| SET-020 | [The model](Common.lean#L230) rejects missing or undecodable datums and undecodable redeemers. P2 and A2 cover Propose and Apply. The [spec leaves the Close datum unconstrained](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L393). [Compiled agreement](Agreement/Decoding.lean#L104) covers the cases below. |
+| SET-020 | P2 and A2 describe the input datums for Propose and Apply. The [model](Spec.lean#L306-L311) also requires a decoded datum for Close. The [spec](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L381-L393) leaves the Close datum unconstrained. [Compiled agreement](Agreement/Decoding.lean#L104) covers the cases below. |
 
 For accepted transactions, `*_sound` carries compiled acceptance to the model.
 For SET-016 and SET-017, `*_complete` carries model acceptance to the compiled
@@ -121,8 +121,8 @@ accept within 5,000,000 steps. Lean and Blaster checked 21 symbolic cases
 using `Blaster.Tactic.blasterProven`. The model and compiled handler both
 reject an undecodable spending redeemer whether or not a datum is present.
 Propose and Apply also reject a missing datum or one outside the constructor
-form. Rejection of malformed constructor data and the
-[Close datum assumption](Spec.lean#L12-L16) remain unproved for the compiled handler.
+form. Rejection of malformed constructor data on Propose and Apply remains
+unproved for the compiled handler.
 
 From `formal/`, run `lake build +Formal.Settings` to check all five actions
 through the [catalogue entry point](../Settings.lean).

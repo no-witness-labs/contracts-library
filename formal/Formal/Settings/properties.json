@@ -212,9 +212,9 @@
   },
   {
     "id": "SET-020",
-    "title": "Settings spends reject missing or malformed data",
+    "title": "All spends require a decodable redeemer and updates require a decodable datum",
     "category": "settings-state-transition",
-    "summary": "Every Settings spend must reject a missing or undecodable datum or an undecodable spending redeemer.",
+    "summary": "Every Settings spend rejects an undecodable spending redeemer. Propose and Apply also reject a missing or undecodable SettingsDatum.",
     "spec_refs": ["P2", "A2"],
     "theorems": [
       "Formal.Settings.Agreement.Decoding.decoding_agrees",
