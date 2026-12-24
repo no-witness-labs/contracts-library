@@ -67,7 +67,7 @@ can cover one part of a claim or a bounded transaction shape.
 | SET-017 | Propose accepts a valid replacement regardless of the previous deadline. |
 | SET-018 | [A net burn forces an authorized Close](Properties/Ledger.lean#L103) at the live reference in the same transaction. The [assumptions](Properties/Ledger.lean#L42) cover at most one input unit, custody at the live Settings output, conservation and model acceptance with the recorded spending redeemers. Deriving custody and the supply bound from launch remains open. |
 | SET-019 | The model covers [linked spends](Properties/MultiTx.lean#L298) and [every selected output](Properties/MultiTx.lean#L309), including the final unspent state. For [bounded Mint, Propose and Apply](Agreement/PendingPair.lean), compiled acceptance guarantees an output at `outIx` with both pending fields present or both absent. |
-| SET-020 | P2 and A2 describe the input datums for Propose and Apply. The [model](Spec.lean#L306-L311) also requires a decoded datum for Close. The [spec](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L381-L393) leaves the Close datum unconstrained. [Decoder agreement](Agreement/Decoding.lean#L104) and [constructor agreement](Agreement/Decoding.lean#L271) cover the cases below. |
+| SET-020 | P2 and A2 describe the input datums for Propose and Apply. The [model](Spec.lean#L306-L311) also requires a decoded datum for Close. The [spec](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L381-L393) leaves the Close datum unconstrained. [Decoder agreement](Agreement/Decoding.lean#L105) and [constructor agreement](Agreement/Decoding.lean#L292) cover the cases below. |
 
 For accepted transactions, `*_sound` carries compiled acceptance to the model.
 For SET-016 and SET-017, `*_complete` carries model acceptance to the compiled
@@ -122,24 +122,24 @@ using `Blaster.Tactic.blasterProven`.
 
 - Every spend rejects an undecodable redeemer, with or without a datum.
 - Propose and Apply reject missing datums, nonconstructor data and empty constructors.
-- [Apply](Agreement/Decoding.lean#L234) requires at least three fields. Both
-  pending options must carry the `Some` tag (0), and the pending value must
-  have a payload. A decodable idle datum falls under the separate pending
-  pair rule (R4).
+- [Apply](Agreement/Decoding.lean#L268) requires both `Some` tags, a pending
+  value and an integer deadline. A decodable idle datum falls under R4.
+
+The [deadline proof](Agreement/Deadline.lean#L126) uses the [CEK stack lemma](Agreement/Cek.lean#L95)
+to reason about all possible results of the preceding checks. Lean verifies
+this step without Blaster. The combined Apply result still depends on the
+Blaster proofs for the option tags. When changing the pinned program, recheck
+the lower-bound binder and the proof's step batches in `Deadline.lean`.
 
 **Arbitrary inputs.** [Full SET-020 rejection](Agreement/UpdateDatum.lean#L44)
 is equivalent to proving rejection for two remaining families of constructors
 that fail the [model decoder](Common.lean#L132).
 
-- For Propose, the datum constructor has at least one field.
-- For Apply, both [required option tags](Agreement/Decoding.lean#L229) and the
-  pending value are present. The proof leaves the deadline payload and exact
-  field counts open.
-
-The open cases include wrong outer tags, extra fields, nonempty truncated
-Propose datums and malformed deadline payloads. For Propose, [P2](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L354-L357)
-leaves the previous pending values unconstrained. SET-020 separately asks
-whether the handler rejects invalid encodings of those fields.
+- For Propose, the datum constructor has at least one field. [P2](https://github.com/input-output-hk/contracts-library/blob/edf462893d0b766640fe80b8e1ca6726b3dd1708/docs/settings/spec.md#L354-L357)
+  leaves the previous pending values unconstrained. Rejection of invalid
+  encodings of those fields remains open.
+- For Apply, [the remaining cases](Agreement/UpdateDatum.lean#L123) have a
+  wrong outer tag or extra fields in the datum or either option constructor.
 
 **Linked outputs.** If the resolved input matches a SET-019 output and the
 ledger supplies its inline datum, [the raw datum](Agreement/UpdateDatum.lean#L91)
