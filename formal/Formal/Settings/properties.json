@@ -182,5 +182,13 @@
       "Formal.Settings.Properties.Propose.propose_accepts",
       "Formal.Settings.Agreement.Propose.propose_complete"
     ]
+  },
+  {
+    "id": "SET-018",
+    "title": "Burning the Settings NFT requires an authorized Close",
+    "category": "settings-nft-lifecycle",
+    "summary": "In a ledger-valid lifecycle starting from a genuine launch, any transaction that burns the configured Settings NFT must also spend the same instance’s live Settings UTxO with Close and satisfy its applier credential.",
+    "spec_refs": ["C1", "C2", "C3", "I1", "I3"],
+    "theorems": []
   }
 ]
