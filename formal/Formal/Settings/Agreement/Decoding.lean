@@ -129,4 +129,47 @@ theorem decoding_agrees {raw : Option Datum}
       | Constr tag fields => exact False.elim (hnc tag fields rfl)
       | _ => simp [spendDatumOf, hsi, datumOfData]
 
+/-! ## Datum constructor fields -/
+
+/-- Both update actions require a nonempty datum constructor. -/
+theorem reject_empty_update_datum {tag : Int} {r : SpendRedeemer}
+    (hupdate : r ≠ .close)
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref (some (.Constr tag [])))
+    (hr : ctx.scriptContextRedeemer = spendRedeemerData r) :
+    validatorRejects ctx spendValidator := by
+  rcases ctx with ⟨info, rd, si⟩
+  change si = _ at hsi
+  change rd = _ at hr
+  subst si rd
+  unfold validatorRejects validatorAccepts toTerm
+  rw [spend_encoding]
+  generalize IsData.toData info = tx
+  generalize IsData.toData ref = refData
+  clear info ref
+  cases r <;> simp at hupdate
+  all_goals blaster (gen-cex: 0)
+
+/-- Apply needs all three fields, even when the pending value is arbitrary. -/
+theorem reject_short_apply_datum {tag outIx : Int} {fields : List Data}
+    (hsi : ctx.scriptContextScriptInfo = .SpendingScript ref (some (.Constr tag fields)))
+    (hr : ctx.scriptContextRedeemer = spendRedeemerData (.apply outIx))
+    (hlen : fields.length < 3) : validatorRejects ctx spendValidator := by
+  cases fields with
+  | nil => exact reject_empty_update_datum (r := .apply outIx) (by simp) hsi hr
+  | cons c fields =>
+    rcases ctx with ⟨info, rd, si⟩
+    change si = _ at hsi
+    change rd = _ at hr
+    subst si rd
+    unfold validatorRejects validatorAccepts toTerm
+    rw [spend_encoding]
+    generalize IsData.toData info = tx
+    generalize IsData.toData ref = refData
+    clear info ref
+    rcases fields with _ | ⟨n, _ | ⟨a, rest⟩⟩
+    · blaster (gen-cex: 0)
+    · cases n <;> blaster (gen-cex: 0)
+    · simp only [List.length_cons] at hlen
+      omega
+
 end Formal.Settings.Agreement.Decoding
