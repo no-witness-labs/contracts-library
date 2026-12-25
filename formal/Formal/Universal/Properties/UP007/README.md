@@ -85,6 +85,16 @@ This setting covers proof elaboration only. The CEK bound stays at 1,000,000
 steps and the pairing deadline stays at 300 seconds. A missed or unproved
 comparison leaves the original goal available to the other proof attempts.
 
+For a byte string followed by three integers and a single fieldless action
+at tag zero, the [scheduled signer proof](../ScheduledSigner.lean) can
+exclude redirect rejection. Both the claim and its guard receive the same
+8,000,000-heartbeat allowance. The schema and a sample execution guide
+selection only. The proof must cover malformed inputs, the three schedule
+comparisons, all signer lists and arbitrary output replacements at equal
+fuel. The datum tag and trailing fields remain unrestricted. A successful
+exclusion makes the shared check inapplicable. The same redirect premise
+is checked separately for UP-008, UP-011 and UP-014.
+
 Another [sufficient condition](FirstStake.lean) proves
 explicit rejection for two kinds of first output. The first pays a key.
 The second returns to the script with a staking credential. An error

@@ -1,17 +1,29 @@
 import Formal.Universal.Properties.SharedContinuation
 import Formal.Universal.Properties.UP011.Verify
 import Formal.Universal.Properties.UP011.FirstPayment
+import Formal.Universal.Properties.UP011.HeadPayment
+import Formal.Universal.Properties.UP007.CheckTransition
+import Formal.Universal.Properties.ContinuationRun
 
 namespace Formal.Universal.Properties.UP011
 
 open Lean Elab Tactic Meta
 
-/-- A stronger result on serialized inputs can prove the full implication.
-    An error within 1,024 steps persists to the registered bound. -/
-private def firstReturn : TacticM Bool := do
+/-- First compare both paths at equal fuel. On a miss, try the older
+    sufficient condition of an explicit error within 1,024 steps. -/
+private def firstReturn (tags : List Nat) : TacticM Bool := do
   let ns ← getCurrNamespace
   let program := mkIdent (ns ++ `program)
   let hash := mkIdent (ns ++ `targetScriptHash)
+  if ContinuationRun.transitionLayout tags then
+    let proof ← `(tactic|
+      set_option maxRecDepth 65536 in
+      refine (iff_true_intro (HeadPayment.applies $program
+        (UP007.SignedTransition.certificate (by checkSignedTransition $program))
+        $hash Support.ledgerFuel CardanoLedgerApi.V3.validScriptContext)).2 ?_)
+    if ← ContinuationCheck.checked proof true then
+      logInfo "UP-011 proved rejection by equal-cost signer and payment comparison"
+      return true
   let attempt ← `(tactic| refine (iff_true_intro (FirstPayment.applies $program 1024
       Support.ledgerFuel $hash CardanoLedgerApi.V3.validScriptContext (by decide) (by
         unfold FirstPayment.Certificate
@@ -22,7 +34,8 @@ private def firstReturn : TacticM Bool := do
     return true
   return false
 
-elab "verifySharedPayment" tags:num* : tactic =>
-  SharedContinuation.verify ``vacuous ``excluded ``refutedShared ``witnessed firstReturn (tags.toList.map (·.getNat))
+elab "verifySharedPayment" tags:num* : tactic => do
+  let hints := tags.toList.map (·.getNat)
+  SharedContinuation.verify ``vacuous ``excluded ``refutedShared ``witnessed (firstReturn hints) hints
 
 end Formal.Universal.Properties.UP011

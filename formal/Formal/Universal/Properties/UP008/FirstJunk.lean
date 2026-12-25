@@ -101,12 +101,40 @@ private theorem rejectedJunk (cert : Certificate program n) (enough : n ≤ fuel
     exact (cert hash hash _ _ _ (IsData.toData sc) _ _ _ tailFields _ ada asset.policy asset.name qty).2.2
       (smaller ada asset.policy asset.name qty sorted)
 
-private def fund (c : ScriptContext) (ref : TxOutRef) (a : Int) : ScriptContext :=
+def fund (c : ScriptContext) (ref : TxOutRef) (a : Int) : ScriptContext :=
   let added : TxInInfo := ⟨ref, TxBuilder.toKey unrelatedKey (TxBuilder.adaAnd a lastPolicy lastPolicy 1)⟩
   let payment := TxBuilder.toKey unrelatedKey (TxBuilder.ada a)
   { c with scriptContextTxInfo := { c.scriptContextTxInfo with
     txInfoInputs := c.scriptContextTxInfo.txInfoInputs ++ [added]
     txInfoOutputs := c.scriptContextTxInfo.txInfoOutputs ++ [payment] } }
+
+/-- Funding preserves the first input and appends a payment after the
+    current outputs. The first matching script output alone receives the asset. -/
+theorem fundFirst {c : ScriptContext} {own : TxInInfo} {other : List TxInInfo}
+    {d : Data} {first : TxOut} {os : List TxOut} {sc : Option StakingCredential}
+    (sp : c.scriptContextScriptInfo = .SpendingScript own.txInInfoOutRef (some d))
+    (inputs : c.scriptContextTxInfo.txInfoInputs = own :: other)
+    (outs : c.scriptContextTxInfo.txInfoOutputs = first :: os)
+    (adr : own.txInInfoResolved.txOutAddress = ⟨.ScriptCredential hash, none⟩)
+    (script : first.txOutAddress = ⟨.ScriptCredential hash, sc⟩)
+    (ref : TxOutRef) (a : Int) :
+    let f := fund c ref a
+    let changed := {first with txOutValue := List.append first.txOutValue [junk]}
+    let rest := os ++ [TxBuilder.toKey unrelatedKey (TxBuilder.ada a)]
+    let more := other ++ [⟨ref, TxBuilder.toKey unrelatedKey (TxBuilder.adaAnd a lastPolicy lastPolicy 1)⟩]
+    f.scriptContextTxInfo.txInfoInputs = own :: more ∧
+      addJunkFrom c ref a = withOutputs f (changed :: rest) := by
+  intro f changed rest more
+  have fi : f.scriptContextTxInfo.txInfoInputs = own :: more := by
+    simp only [f, fund, inputs, List.cons_append, more]
+  have fo : f.scriptContextTxInfo.txInfoOutputs = first :: rest := by
+    simp only [f, fund, outs, List.cons_append, rest]
+  have fs : f.scriptContextScriptInfo = .SpendingScript own.txInInfoOutRef (some d) := sp
+  have matched : isContinuation f first = true := by
+    simp [isContinuation, ownInput?, fs, fi, adr, script]
+  refine ⟨fi, ?_⟩
+  change changeContinuation f (fun o => {o with txOutValue := List.append o.txOutValue [junk]}) = _
+  simp only [changeContinuation, fo, changeFirst, matched, if_true, changed]
 
 /-- A valid changed first output has the fixed asset after any existing
     policy. Explicit errors for this serialized shape prove the registered
@@ -126,16 +154,8 @@ theorem applies (p : Program) (steps bound : Nat) (h : ByteString)
   let changed := { first with txOutValue := List.append first.txOutValue [junk] }
   let rest := os ++ [TxBuilder.toKey unrelatedKey (TxBuilder.ada a)]
   let more := other ++ [⟨ref, TxBuilder.toKey unrelatedKey (TxBuilder.adaAnd a lastPolicy lastPolicy 1)⟩]
-  have fi : f.scriptContextTxInfo.txInfoInputs = own :: more := by
-    simp only [f, fund, c, inputs, List.cons_append, more]
-  have fo : f.scriptContextTxInfo.txInfoOutputs = first :: rest := by
-    simp only [f, fund, c, outs, List.cons_append, rest]
+  obtain ⟨fi, exactChange⟩ := fundFirst sp inputs outs adr script ref a
   have fs : f.scriptContextScriptInfo = .SpendingScript own.txInInfoOutRef (some d) := sp
-  have matched : isContinuation f first = true := by
-    simp [isContinuation, ownInput?, fs, fi, adr, script]
-  have exactChange : addJunkFrom c ref a = withOutputs f (changed :: rest) := by
-    change changeContinuation f (fun o => { o with txOutValue := List.append o.txOutValue [junk] }) = _
-    simp only [changeContinuation, fo, changeFirst, matched, if_true, changed]
   rw [exactChange] at ok ⊢
   exact rejectedJunk cert enough _ own more d changed rest fs fi refs adr rfl sc script
     asset ada qty (by simp only [changed, value]) ok

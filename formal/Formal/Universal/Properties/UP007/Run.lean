@@ -6,14 +6,6 @@ namespace Formal.Universal.Properties.UP007
 open Workflow.Declarative (PropertyRun)
 open ContinuationRun (goal sharedComponents)
 
-/-- A search heuristic only. The proof independently checks both actions,
-    arbitrary raw data and the complete compiled program. -/
-def transitionLayout (tags : List Nat) : Bool :=
-  match Workflow.Preparation.Compatibility.SimpleRecord.unpack tags with
-  | some s => s.fields == [.bytes, .byteList, .integer] &&
-      s.actions.contains 0 && s.actions.contains 1
-  | none => false
-
 def run : PropertyRun := {
   models := #[{ id := "TxM-022", limitations := #[
     "Pinned spending programs retain all TxM-021 action profiles. Other admitted programs use one shared TxM-016 spending family.",
@@ -26,10 +18,7 @@ def run : PropertyRun := {
   components := fun _ => sharedComponents ``statement ``applicability
   applicabilityFirst := fun _ => true
   witnessTags := ContinuationRun.witnessTags
-  declarationHeartbeats := fun target job =>
-    if job.role == .property && job.component == some "shared" &&
-        transitionLayout (ContinuationRun.witnessTags target).toList then some 8000000
-    else none
+  declarationHeartbeats := ContinuationRun.transitionHeartbeats
   proofFor := fun _ job =>
     if job.component == some "shared" then
       some ⟨"Formal.Universal.Properties.UP007.SharedVerify", "verifySharedStake"⟩

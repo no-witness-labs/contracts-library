@@ -122,7 +122,8 @@ open Lean Elab Tactic Meta in
 /-- Check the selected spending domain. The symbolic subfamily can witness
     applicability or refute the rule, but it cannot prove the universal. -/
 def checkRange (timed : Bool) (count : Nat) (candidateAt : Nat → TacticM Term)
-    (tryOpenError : TacticM Bool) : TacticM Unit := do
+    (tryReplacementError : TacticM Bool) (tryRecord : Bool → TacticM Bool := fun _ => pure false) :
+    TacticM Unit := do
   let profile := if timed then "timed" else "shared"
   let goal ← getMainTarget
   let isMain := goal.isForall
@@ -161,10 +162,14 @@ def checkRange (timed : Bool) (count : Nat) (candidateAt : Nat → TacticM Term)
           evalTactic (← `(tactic| blaster))
           return
         if acceptedCandidate.isSome then
-          if ← tryOpenError then
+          if ← tryReplacementError then
             logInfo "UP-013 timed proved explicit error on the unbounded replacement"
             evalTactic (← `(tactic| blaster))
             return
+      if timed && acceptedCandidate.isNone then
+        if ← tryRecord isMain then
+          evalTactic (← `(tactic| blaster))
+          return
       let embed ← if timed then `(term| fun p => TxModels.TxM023.Leaves.mk p none)
                    else `(term| id)
       -- Symbolic payments use only the original open-ended inputs.

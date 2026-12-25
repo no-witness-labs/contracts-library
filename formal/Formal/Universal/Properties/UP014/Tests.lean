@@ -26,6 +26,27 @@ private def property (run : PropertyRun := Historical.run) : Property := {
 
 private def contains (source fragment : String) : Bool := (source.splitOn fragment).length > 1
 
+private def unrelated : PlutusCore.UPLC.Term.Program :=
+  .Program (.Version 1 1 0) (.Lam "context" (.Const .Unit))
+
+open Elab Tactic Meta in
+example : statement CardanoLedgerApi.V3.validScriptContext
+    (ContinuationCheck.accepts unrelated Support.ledgerFuel)
+    (ContinuationCheck.rejects unrelated Support.ledgerFuel) (TxModels.TxM016.spend "sample") := by
+  unfold statement
+  run_tac do
+    let before ← getGoals
+    let goal ← getMainTarget
+    let proof ← `(tactic| refine (iff_true_intro (HeadDatum.applies unrelated
+      (by checkDatumTransition unrelated) "sample" Support.ledgerFuel
+      CardanoLedgerApi.V3.validScriptContext)).2 ?_)
+    if ← ContinuationCheck.checked proof true then throwError "accepted a mismatched program"
+    unless before == (← getGoals) && goal == (← getMainTarget) do
+      throwError "a missed datum comparison changed the goal"
+  intro p c1 c2 start finish recovery _ _ redirected
+  exact False.elim (Support.acceptance_excludes_rejection unrelated _ Support.ledgerFuel
+    (by rfl) redirected)
+
 private def expectError (label : String) (kind : Generator.ErrorKind)
     (result : Except Generator.Error GenerationPlan) : IO Unit := do
   match result with

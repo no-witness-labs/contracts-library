@@ -38,9 +38,12 @@ For one to three datum fields, the search handles two basic redeemer shapes.
 - For an integer redeemer, the search tries zero with a 2 ms validity
   interval and varies the datum fields.
 
-For four datum fields, UP-000 tries one datum and a single key payout. It tries
-up to eight declared fieldless tags in order or one integer redeemer with
-a finite interval. This limit affects only the suggested examples.
+For four datum fields, UP-000 tries one datum and a single key payout. For
+fieldless actions it tries the first eight declared tags in order at the
+original start. If the datum contains an integer and fewer than eight
+examples were used, it retries those tags with the other start times from
+the common examples. Only the lower bound changes. The total stays within
+eight additional examples. An integer redeemer still gets one finite interval.
 
 For a constructor or union with payloads, each alternative must declare
 zero to two supported fields. UP-000 keeps the tag and argument order.
@@ -53,14 +56,24 @@ Lean checks `validScriptContext` and a unit halt on the supplied program
 before accepting a concrete witness. The diagnostic gives the zero-based
 index in that program's candidate list.
 
+After a miss, Blaster can search for one key payment with a separate input
+covering the fee. This search uses records with one integer and two or three
+byte strings. It preserves field order and uses distinct sample keys. The
+first key signs and the second receives the full script input amount.
+The amount, integer field and action tag vary. The tag must be one of
+the first eight declared fieldless actions. Z3 gets up to five seconds for
+this optional query. Lean preparation and the remaining searches still
+share the 300-second pairing limit. An inconclusive query leaves the
+original existential available.
+
 Blaster can also search an ADA-only layout with two key payments.
 The input amount, fee, validity start and first payment vary independently.
 The second payment receives the balance.
 The keys, signers, datum, redeemer and other fields stay fixed in this search.
-A witness in this layout proves existence on TxM-023. The symbolic search
-does not print a concrete transaction.
+A witness in either layout proves existence on TxM-023. The symbolic
+search does not print a concrete transaction.
 
-If the symbolic layout misses, Lean tries a stronger nonacceptance proof.
+If the symbolic searches miss, Lean tries a stronger nonacceptance proof.
 It checks whether the program can return unit on any serialized datum within
 1,000,000 CEK steps. Every modeled context has such an encoding. A proof
 that none can return unit rules out the entire family. If this attempt

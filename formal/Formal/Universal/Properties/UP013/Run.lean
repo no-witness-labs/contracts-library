@@ -1,4 +1,5 @@
 import Formal.Universal.Properties.UP013.WitnessSearch
+import Formal.Universal.Properties.SpendingSearch
 import Formal.Universal.Workflow.Declarative.Types
 import Formal.Universal.TxModels.TimedProfiles
 
@@ -31,7 +32,7 @@ def run : PropertyRun := {
   proofTactic := "verifyUP013"
   witnessTags := fun target =>
     if TxModels.TxM018.admitsVesting target then #[]
-    else Workflow.Preparation.Compatibility.SimpleRecord.hints target
+    else Workflow.Preparation.Compatibility.SimpleRecord.acceptanceHints SpendingSearch.maxRecordFields target
   proofFor := fun target job =>
     if job.component == some "timed" && job.txModelId == some "TxM-024" &&
         !TxModels.TxM018.admitsVesting target then

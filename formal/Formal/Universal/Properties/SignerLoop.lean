@@ -147,7 +147,7 @@ structure Certificate (prog : Program) (n m : Nat) : Prop where
 
 variable {prog : Program} {n m : Nat} (h : Certificate prog n m)
 
-private theorem noUnit {s : State} {steps fuel : Nat}
+theorem noUnit {s : State} {steps fuel : Nat}
     (err : runFor s steps = some .Error) (ok : runSteps default s fuel = unitHalt) : False := by
   have hp := terminal_more (accepted_runFor ok) steps
   have hn := terminal_more err fuel
