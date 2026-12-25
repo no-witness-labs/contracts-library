@@ -166,4 +166,72 @@ theorem unreachable {prog : Program} (h : Certificate prog) (hash : ByteString) 
   | none => exact ok
   | some _ => exact preserves h hash fuel p _ ok
 
+/-- A single sample can rule out an irrelevant proof attempt. Only the
+    complete symbolic certificate below can discharge the guard. -/
+def detects (prog : Program) : Bool :=
+  let seed := TxModels.TxM016.candidates[0]'(by decide)
+  SignerLoop.search 718 0 (SignerLoop.start prog "sample" "key"
+    {seed with validFrom := 2} 0 [.I 1, .I 1, .I 1] []) == some 717
+
+open Lean Elab Tactic Meta in
+elab "proveScheduledSignerExclusion " prog:term : tactic => do
+  let probe ← elabTerm (← `(term| detects $prog)) none
+  unless (← whnf probe).isConstOf ``Bool.true do
+    throwError "No scheduled signer search detected"
+  evalTactic (← `(tactic|
+    (apply unreachable (prog := $prog)
+     constructor
+     · intro hash p r bad
+       cases r with
+       | Constr tag fields =>
+         cases tag with
+         | negSucc _ => rfl
+         | ofNat t =>
+           cases t with
+           | zero => cases fields with
+             | nil => exact False.elim (bad rfl)
+             | cons _ _ => rfl
+           | succ _ => rfl
+       | Map _ | List _ | I _ | B _ => rfl
+     · intro hash p d bad
+       cases d with
+       | Constr t fields =>
+         cases fields with
+         | nil => rfl
+         | cons a l =>
+           cases l with
+           | nil => rfl
+           | cons b l =>
+             cases l with
+             | nil => rfl
+             | cons c rest =>
+               cases c with
+               | I n => exact False.elim (bad ⟨t, a, b, n, rest, rfl⟩)
+               | Map _ | List _ | Constr _ _ | B _ => rfl
+       | Map _ | List _ | I _ | B _ => rfl
+     · intros; constructor <;> rfl
+     · intro hash p t a b n rest bad
+       cases rest with
+       | nil => rfl
+       | cons num xs =>
+         cases num with
+         | I k => exact False.elim (bad ⟨k, xs, rfl⟩)
+         | Map _ | List _ | Constr _ _ | B _ => rfl
+     · intros; constructor <;> rfl
+     · intro hash p t a b n k xs bad
+       cases b with
+       | I z => exact False.elim (bad z rfl)
+       | Map _ | List _ | Constr _ _ | B _ => rfl
+     · intros; constructor <;> rfl
+     · intro hash p t a z n k xs bad
+       cases a with
+       | B key => exact False.elim (bad key rfl)
+       | Map _ | List _ | Constr _ _ | I _ => rfl
+     · intros
+       constructor
+       · rfl
+       · rfl
+       · exact ⟨rfl, by intros; rfl, by intros; rfl, by intros; rfl⟩
+       · intro b; cases b <;> rfl)))
+
 end Formal.Universal.Properties.ScheduledSigner
