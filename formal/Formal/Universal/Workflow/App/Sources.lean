@@ -182,15 +182,14 @@ private def updateEntry (session : Session) (name : String) (f : Entry → Entry
   session.state.modify fun state => { state with entries := state.entries.map (fun entry =>
     if entry.moduleName == name then f entry else entry) }
 
-private def compile (session : Session) (leanPath : String) (deadline : Nat) (entry : Entry) : IO Unit := do
-  if entry.state == "compiled" then
-    let current ← hash (session.directory / relativeSource entry.moduleName)
-    let compiled ← hash (session.directory / relativeCompiled entry.moduleName)
-    unless current == entry.sha256 && some compiled == entry.compiledSha256 do
-      throw (IO.userError s!"saved source or compiled module changed: {entry.moduleName}")
-    return
-  unless entry.state == "captured" do
-    throw (IO.userError s!"source compilation previously failed: {entry.moduleName}")
+private def verifySaved (session : Session) (entry : Entry) : IO Unit := do
+  let current ← hash (session.directory / relativeSource entry.moduleName)
+  let compiled ← hash (session.directory / relativeCompiled entry.moduleName)
+  unless current == entry.sha256 && some compiled == entry.compiledSha256 do
+    throw (IO.userError s!"saved source or compiled module changed: {entry.moduleName}")
+
+-- Workers write only the source-specific log and output. The coordinator owns the index.
+private def compile (session : Session) (leanPath : String) (deadline : Nat) (entry : Entry) : IO String := do
   let now ← IO.monoMsNow
   if now ≥ deadline then throw (IO.userError "source preparation exceeded its time budget")
   unless (← hash (session.directory / relativeSource entry.moduleName)) == entry.sha256 do
@@ -205,29 +204,57 @@ private def compile (session : Session) (leanPath : String) (deadline : Nat) (en
     ("command", .str session.options.timeoutCommand), ("args", toJson args),
     ("cwd", .str session.directory.toString),
     ("environment", Json.mkObj [("LEAN_PATH", .str leanPath)])]).pretty
-  updateEntry session entry.moduleName fun value => { value with state := "compiling" }
+  let result ← IO.Process.output {
+    cmd := session.options.timeoutCommand, args, cwd := some session.directory,
+    env := #[("LEAN_PATH", some leanPath)], setsid := true }
+  writeText (FilePath.mk (log.toString ++ ".stdout")) result.stdout
+  writeText (FilePath.mk (log.toString ++ ".stderr")) result.stderr
+  writeText (FilePath.mk (log.toString ++ ".result.json")) (Json.mkObj [
+    ("exit_code", toJson result.exitCode.toNat), ("elapsed_ms", toJson ((← IO.monoMsNow) - now))]).pretty
+  unless result.exitCode == 0 do
+    throw (IO.userError s!"source compilation failed ({result.exitCode}): {entry.moduleName}; see sources/_logs")
+  unless (← hash (session.directory / source)) == entry.sha256 do
+    throw (IO.userError s!"source changed during compilation: {entry.moduleName}")
+  hash (session.directory / compiled)
+
+/-- Compile independent imports together under a common preparation deadline.
+    Wait for every started compiler before recording failures or starting dependents. -/
+private def compileBatch (session : Session) (leanPath : String) (deadline : Nat)
+    (entries : Array Entry) : IO Unit := do
+  for entry in entries do
+    updateEntry session entry.moduleName fun value => { value with state := "compiling" }
   save session
-  try
-    let result ← IO.Process.output {
-      cmd := session.options.timeoutCommand, args, cwd := some session.directory,
-      env := #[("LEAN_PATH", some leanPath)], setsid := true }
-    writeText (FilePath.mk (log.toString ++ ".stdout")) result.stdout
-    writeText (FilePath.mk (log.toString ++ ".stderr")) result.stderr
-    writeText (FilePath.mk (log.toString ++ ".result.json")) (Json.mkObj [
-      ("exit_code", toJson result.exitCode.toNat), ("elapsed_ms", toJson ((← IO.monoMsNow) - now))]).pretty
-    unless result.exitCode == 0 do
-      throw (IO.userError s!"source compilation failed ({result.exitCode}): {entry.moduleName}; see sources/_logs")
-    unless (← hash (session.directory / source)) == entry.sha256 do
-      throw (IO.userError s!"source changed during compilation: {entry.moduleName}")
-    let digest ← hash (session.directory / compiled)
-    updateEntry session entry.moduleName fun value =>
-      { value with state := "compiled", compiledSha256 := some digest }
-    save session
-  catch error =>
-    updateEntry session entry.moduleName fun value =>
-      { value with state := "failed", error := some error.toString }
-    save session
-    throw error
+  let tasks ← entries.mapM fun entry => IO.asTask (compile session leanPath deadline entry) .dedicated
+  let results ← tasks.mapM fun task => do IO.wait task
+  let mut failure := none
+  for entry in entries, result in results do
+    match result with
+    | .ok digest =>
+      updateEntry session entry.moduleName fun value =>
+        { value with state := "compiled", compiledSha256 := some digest }
+    | .error error =>
+      updateEntry session entry.moduleName fun value =>
+        { value with state := "failed", error := some error.toString }
+      failure := failure.orElse fun _ => some error
+  save session
+  if let some error := failure then throw error
+
+private def compileSources (session : Session) (leanPath : String) (deadline : Nat) : IO Unit := do
+  let entries := (← session.state.get).entries
+  for entry in entries do
+    if entry.state == "compiled" then verifySaved session entry
+    else unless entry.state == "captured" do
+      throw (IO.userError s!"source compilation previously failed: {entry.moduleName}")
+  let mut pending := entries.filter (·.state == "captured")
+  while !pending.isEmpty do
+    let names := pending.map (·.moduleName)
+    let (ready, deferred) := pending.partition fun entry => !entry.imports.any names.contains
+    if ready.isEmpty then throw (IO.userError "cyclic project imports in captured sources")
+    -- Bound simultaneous Lean processes, including on large catalogues.
+    let batchSize := 4
+    for i in [0:ready.size:batchSize] do
+      compileBatch session leanPath deadline (ready.extract i (i + batchSize))
+    pending := deferred
 
 /-- Capture imports before execution and compile only the saved project sources. -/
 def prepare (session : Session) (plan : GenerationPlan) : IO String := do
@@ -239,8 +266,7 @@ def prepare (session : Session) (plan : GenerationPlan) : IO String := do
         capture session generated #[] dependency
     let leanPath := s!"{session.directory}:{session.options.leanPath}"
     let deadline := (← IO.monoMsNow) + session.options.budgetMs
-    for entry in (← session.state.get).entries do
-      compile session leanPath deadline entry
+    compileSources session leanPath deadline
     save session
     return leanPath
   catch error =>

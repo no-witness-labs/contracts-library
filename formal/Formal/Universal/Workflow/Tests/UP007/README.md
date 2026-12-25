@@ -1,6 +1,7 @@
 # UP-007 workflow scenarios
 
-The UP-007 scenarios preserve an expected official FAIL for guarded continuation
+The [historical Claim scenarios](../../../Properties/UP007/Tests/Historical.lean)
+preserve an expected official FAIL for guarded continuation
 staking-credential rejection on the original linear-vesting artifact. They use
 [UP007/Definition.lean](../../../Properties/UP007/Definition.lean),
 the original compiled fixture at [UP012/Inputs/plutus.json](../UP012/Inputs/plutus.json),
@@ -17,13 +18,18 @@ lake exe workflow_up007_tests --control
 lake exe workflow_declarative_up007_tests
 ```
 
-The automated scenario invokes the app API. The public CLI is a separate check:
+The app API scenarios use the historical Claim fixture. The declarative suite
+also checks the current TxM-022 registration against the four examples and both
+vesting programs. It verifies that each profile gets a separate applicability
+check before its main obligation.
+
+The public CLI uses TxM-022. To check the reference vesting program, run
 
 ```sh
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-007 --timeout-ms 300000
 ```
 
-The reference expectation is Falsified for `continuationStake_claim` and Valid
+The historical test expects Falsified for `continuationStake_claim` and Valid
 for `continuationStake_claim_applies`, producing one official FAIL combination.
 The native main goal still expects Valid; the regression test requires the
 reference's actual Falsified observation and resulting FAIL. A passing regression
@@ -32,10 +38,12 @@ do not replace fresh execution evidence. The
 [validation record](../../../Properties/UP007/VALIDATION.md)
 records the checked commands and their limits.
 
-The terminal's `Review` path links the `UP-007-v1-TxM-007` directory, containing
-`check-result.json`, execution records, and generated `Types.lean`, `Tx.lean`,
-and `Checks.lean`. Shared captured sources include the selected property and model
-modules. Generated output stays under ignored `formal/output/` folders.
+The CLI review links to `UP-007-v1-TxM-022`. On either vesting program it
+records `claim`, `claimWide` and `cancel` separately. The original Claim retains
+its symbolic script credential. The wider profile binds the program hash and
+allows two independent continuation outputs. Both versions save
+`check-result.json`, execution records and generated Lean sources.
+Generated output stays under ignored `formal/output/` folders.
 A zero app exit means orchestration and retention completed; the individual
 property remains FAIL when its qualified observations falsify the rule.
 
@@ -49,23 +57,29 @@ guarded verdict without trustworthy linked applicability.
 
 Continuations match the spent input's payment credential alone. The mutation
 changes only the first continuation's staking credential, preserving its payment
-credential, value, and datum. The original own input and continuation have no
+credential, value, and datum. The historical Claim input and continuation have no
 staking credential. The separate `redirectContinuations` guard changes matching
 outputs' addresses and removes their datums. Rejection of that combined change
 does not independently prove reliance on staking credentials. Rejection means an
 error or non-unit halt within 1,000,000 CEK steps; fuel exhaustion does not count.
 
-Cancel is not registered. TxM-008 supplies no continuation, making redirection
-the identity and its acceptance/rejection premises incompatible. The preserved
-standalone Cancel applicability is an expected falsification; its vacuous primary
-result provides no mutation coverage.
+The historical standalone Cancel family has no continuation, so redirection
+leaves the context unchanged. TxM-022 retains the TxM-021 Cancel check with arbitrary output
+lists on fixed inputs. The compiled program accepts every such list, including
+the redirected one. Both families exclude the joint guards in their respective
+domains. An unreachable guard provides no mutation coverage.
 
 ## Admission and control
 
-The property admits only the original reference fixture. Its run declaration
+The historical TxM-007 binding admits only the original reference fixture. It
 skips the second vesting artifact recognized by native model admission. Native
 admission rejects the incompatible vault. Both paths generate no proof
-obligations and establish no passing property.
+obligations and establish no passing property. The current model instead admits
+all four examples and the original vesting reference on their pinned profiles.
+Other unparameterized V3 spending programs use a single `shared` profile.
+Each profile requires its own evidence. A proved unreachable profile appears
+as not applicable. When every profile is unreachable the summary counts the
+pairing under SKIPPED, with the observations retained in its review.
 
 The enforcing control executes the frozen compiled
 [stake-enforcing program](../../../Properties/UP007/Tests/Standalone/Control.lean).
@@ -96,7 +110,7 @@ Use `--control` to run only the compiled enforcing control.
 ## Scope and earlier evidence
 
 The [property guide](../../../Properties/UP007/README.md) records
-the fixed model, symbolic script credential, original-artifact restriction, and
+the current model, the historical Claim restriction and the
 Blaster trust boundary. Falsification refutes this guarded first-continuation
 rejection rule. It establishes neither a vulnerability nor full staking-credential
 preservation, arbitrary transaction coverage, ledger reachability, or funds loss.

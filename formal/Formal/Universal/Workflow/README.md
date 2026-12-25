@@ -56,10 +56,10 @@ requirement. Input requires embedded compiled code and an explicit Plutus
 version. Current adapters accept absent/empty parameters; applying nonempty
 parameter lists, standalone CBOR intake, and function targets remain separate work.
 
-The catalogue contains 10 experimental properties and 24 pairings over 11
-models. Many pairings admit fixed artifacts or transaction shapes. Registration
-and successful tests do not establish general applicability. Read the selected
-[property guide](../Properties/README.md) before interpreting a result.
+Each of the 10 experimental properties selects one model. These 10 pairings
+use five distinct models. Many pairings admit fixed artifacts or transaction
+shapes. Registration and successful tests do not establish general applicability.
+Read the [property guide](../Properties/README.md) before interpreting a result.
 
 Each result concerns a declared formula, model, assumptions, and CEK-step bound.
 Bounded nonacceptance and explicit rejection have different meanings; exhaustion

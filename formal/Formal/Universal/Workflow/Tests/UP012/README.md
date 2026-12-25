@@ -8,7 +8,26 @@ preserves the four claims from PR #55 at
 `f5cbda7df624f2496dd2e6fe354a0cd15365b923`. [Profile.lean](Profile.lean) composes
 these obligations with [shared test-only preparation](../Profiles/LinearVesting.lean),
 which owns the pinned artifact guard and imports the native types/models from Formal/Universal/TxModels.
-UP-015 reuses the same compiled validator input and native TxM-007 Claim model.
+The historical UP-015 fixture uses the same compiled validator and TxM-007 Claim model.
+
+## Spending profile evidence
+
+UP-012 v1 uses TxM-024. Both pinned vesting programs keep Claim, Cancel
+and open-ended `shared` spending. Other admitted programs use `timed`,
+which allows an optional finite end. The `keyDatum` profile retains its
+schema check. Every profile removes the signer at position zero.
+
+The frozen `never_accept` control admits `keyDatum` and `timed`. Each
+conditional should be Valid with Falsified applicability, giving an
+INCONCLUSIVE assessment. Earlier TxM-020 results used `keyDatum` and
+`shared` for this program.
+
+From `formal/`, run `lake exe workflow_up012_tests --check-shared-vacuity RUN_DIRECTORY`
+to recheck retained results. The command reads TxM-016, TxM-020 or TxM-024
+from the run index. It checks the generated sources, compiler observations
+and applicability links against the recorded assessment.
+
+## Legacy scenarios
 
 From `formal/`:
 
@@ -57,7 +76,7 @@ path; the original four-vesting-job `checks`/`jobs` API remains vesting scoped.
 
 [ReusableTests.lean](ReusableTests.lean) uses the fixed
 [reusable.json](Inputs/reusable.json) snapshot from the manually built
-[preparation-demo](../Projects/preparation-demo) project. Three programs share the
+[preparation-demo](preparation-demo/README.md) project. Three programs share the
 same input schema but have different logic. Expected outcomes are PASS for
 `controller_gate`, FAIL for `missing_signature`, and failed applicability with
 ERROR for `never_accept`. The last case must never become PASS. Runtime validation
@@ -88,8 +107,9 @@ DefinitionEquivalence.lean checks their equivalence to the expanded formulas.
 The independent second-artifact snapshot is
 [Profiles/Inputs/linear-vesting-aiken-1.1.21.json](../Profiles/Inputs/linear-vesting-aiken-1.1.21.json).
 The original inputs and frozen declarations remain unchanged. The editable
-[vault-demo project](../Projects/vault-demo/README.md) builds this second artifact
-manually; aggregate workflow tests do not invoke Aiken.
+[linear-vesting example](../Projects/linear-vesting/README.md) contains the source
+and compiled blueprint for this second artifact. The aggregate workflow tests
+use the pinned inputs without invoking Aiken.
 
 Generated headers identify the current Lean emitter and the original PR/SHA
 provenance. Runtime generation uses the profile and candidate module. Edit the

@@ -188,6 +188,15 @@ def run : IO Unit := do
     check s!"maintained {id} record binds to its registered version and primary"
       (provider.propertyDefinition.any fun metadata => metadata.id? == some id &&
         metadata.version? == some 1 && metadata.primary? == some primary)
+  let activeOrder := Formal.Universal.Properties.Index.up015
+  let orderMetadata ← IO.ofExcept (← PropertyDefinition.readRecord activeOrder.metadataPath)
+  check "active output-order policy binds the v2 record to its current Lean statement"
+    (activeOrder.definitionVersion == 2 && orderMetadata.version? == some activeOrder.definitionVersion &&
+      activeOrder.primary == ``Formal.Universal.Properties.UP015.OrderPolicy.statement &&
+      orderMetadata.primary? == some activeOrder.primary.toString)
+  check "the legacy reversal provider refuses v2-only metadata"
+    ((Formal.Universal.Workflow.Tests.Legacy.Candidates.Catalogue.withDefinitions
+      (some "UP-015") #[orderMetadata]).isOk == false)
   let target : TargetDescription := {
     name := "fixture.target", plutusVersion := "v3", compiledCode := "480100002221200101"
     handlers := #[], parameters := none, definitions := none, compiler := none }

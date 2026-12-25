@@ -9,6 +9,7 @@ inductive Admission where
   | pinnedSpending (compiledPrograms : Array String)
   | spending (inputs : SpendingInputs)
   | unparameterizedV3
+  | unparameterizedSpendingV3
 
 /-- A model exposes its existing builder without prescribing its input structure. -/
 structure Runnable where

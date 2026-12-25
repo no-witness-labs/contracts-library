@@ -13,20 +13,10 @@ open Formal.Universal.Support (runFor rejectedWithin)
 open Formal.Universal.Support.Continuations
 open Formal.Universal.TxModels
 
-private theorem unitHalt (s : State) (fuel : Nat)
-    (halts : runSteps default s fuel = .Halt (.VCon Const.Unit)) :
-    runFor s fuel = some (.Halt (.VCon Const.Unit)) := by
-  induction fuel generalizing s with
-  | zero => cases s <;> simp_all [runSteps, runFor]
-  | succ n ih => cases s <;> simp_all [runSteps, runFor]
-
 theorem acceptance_excludes_rejection (program : Program) (args : List Term) (fuel : Nat)
     (accepted : cekExecuteProgram program args fuel = .Halt (.VCon Const.Unit)) :
-    ¬ rejectedWithin program args fuel := by
-  cases program with
-  | Program ver body =>
-    have terminated := unitHalt (initialState (applyParams body args)) fuel accepted
-    simp [rejectedWithin, terminated]
+    ¬ rejectedWithin program args fuel :=
+  Formal.Universal.Support.acceptance_excludes_rejection program args fuel accepted
 
 local macro "reduce_single_payout" : tactic =>
   `(tactic| (simp only [redirectContinuations, ownInput?, TxBuilder.Spend.context,

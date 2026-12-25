@@ -1,5 +1,6 @@
 import Formal.Universal.Workflow.Tests.Support
 import Formal.Universal.Workflow.Tests.UP001.Tests
+import Formal.Universal.Workflow.Tests.UP001.PurposeControls
 import Formal.Universal.Support.Compatibility
 
 open Formal.Universal.Workflow.Tests.Support
@@ -11,7 +12,7 @@ private def expectedModels : Array (String × String) := #[
   ("otherPurpose_vote", "TxM-004"),
   ("otherPurpose_propose", "TxM-005")]
 
-def main : IO Unit := do
+private def legacyScenario : IO Unit := do
   Formal.Universal.Workflow.Tests.UP001.Tests.run
   let blueprint := "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json"
   let passing ← invoke blueprint "vault.vault" (some "UP-001") 120000
@@ -51,3 +52,10 @@ def main : IO Unit := do
   check "whole-workflow runs remain isolated" (directories.eraseDups.length == directories.length)
   check "earlier report remains intact" ((← IO.FS.readFile (passing.directory / "report.json")) == earlierReport)
   IO.println "UP001 whole-workflow checks passed."
+
+def main (args : List String) : IO Unit := do
+  match args with
+  | [] => legacyScenario
+  | ["--check-purpose-controls", dir] =>
+    Formal.Universal.Workflow.Tests.UP001.PurposeControls.readback dir
+  | _ => throw (IO.userError "Usage: workflow_up001_tests [--check-purpose-controls RUN_DIRECTORY]")

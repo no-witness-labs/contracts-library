@@ -26,9 +26,9 @@ workflow scenarios remain M1.1 fixtures; they do not run M1.2's validator proofs
 The [milestone ownership guide](../README.md#milestone-ownership) records the layout
 change and the limits of the updated command examples.
 
-[Aiken test projects](Projects/README.md) provide editable examples for manual
-inspection. Start with [vault-demo](Projects/vault-demo/README.md) to see generated
-UP-001 Lean files for passing and deliberately failing validators.
+The [Aiken examples](Projects/README.md) each include a compiled blueprint. Run
+`plutus-upv run` in the [vault example](Projects/vault/README.md) to inspect the
+Lean files generated for its UP-001 checks.
 
 From `formal/`, run all workflow tests with verbose logs:
 
@@ -100,23 +100,27 @@ lake exe workflow_review_tests
 
 | Scenario | Coverage | Definition/model source |
 | --- | --- | --- |
-| [UP000](UP000/README.md) | Native app/engine Claim/Cancel acceptance, retained output, two skip paths, and synthetic always-error controls | Native UP-000, TxM-007/008, and the original UP012 fixture |
+| [UP000](UP000/README.md) | Target-bound spending existence, retained output and an always-error control | Native UP-000, TxM-023 and compiled spending fixtures |
 | [UP001](UP001/README.md) | Passing and failing vaults, invalid input, and timeout | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP001` and fixed demo inputs |
-| [UP004](UP004/README.md) | Native app/engine Claim/Cancel rejection, retained output, two skip paths, timeout handling, and synthetic always-accepting controls | Native UP-004, TxM-007/008, and the original UP012 fixture |
-| [UP007](UP007/README.md) | Native app/engine Claim staking-credential rejection with expected official FAIL, linked applicability, retained output, skip paths, and compiled stake-enforcing control PASS | Native UP-007, TxM-007, and the original UP012 fixture |
-| [UP008](UP008/README.md) | Native app/engine Claim fixed-junk rejection with expected official FAIL, linked applicability, retained output, skip paths, and compiled exact-asset enforcing control PASS | Native UP-008, TxM-007, and the original UP012 fixture |
-| [UP011](UP011/README.md) | Native app/engine Claim payment-credential rejection, linked applicability, retained output, skip paths, and the compiled address-ignoring control | Native UP-011, TxM-007, and the original UP012 fixture |
+| [UP004](UP004/README.md) | Native rejection existence, target-bound action replays and permissive control | Native UP-004 and TxM-023 |
+| [UP007](UP007/README.md) | Native app/engine Claim staking-credential rejection with expected official FAIL, linked applicability, retained output, skip paths, and compiled stake-enforcing control PASS | Historical UP-007 with TxM-007 and the original UP012 fixture |
+| [UP008](UP008/README.md) | Native app/engine Claim fixed-junk rejection with expected official FAIL, linked applicability, retained output, skip paths, and compiled exact-asset enforcing control PASS | Historical UP-008 with TxM-007 and the original UP012 fixture |
+| [UP011](UP011/README.md) | Native app/engine Claim payment-credential rejection, linked applicability, retained output, skip paths, and the compiled address-ignoring control | Historical UP-011 with TxM-007 and the original UP012 fixture |
 | [UP012](UP012/README.md) | Four original vesting propositions, native TxM-009 vault and reusable preparation checks, unsupported-profile handling, and a semantic negative control | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP012` plus test-owned vesting and vault profiles |
-| [UP013](UP013/README.md) | Native app/engine fully unbounded-range rejection, linked applicability, retained output, two skip paths, and synthetic always-accepting controls | Native UP-013, TxM-007/008, and the original UP012 fixture |
-| [UP014](UP014/README.md) | Native app/engine Claim empty-list datum rejection, linked applicability, retained output, skip paths, and the compiled datum-ignoring control | Native UP-014, TxM-007, and the original UP012 fixture |
+| [UP013](UP013/README.md) | Native app/engine fully unbounded-range rejection, linked applicability, retained output, pinned vesting and shared-model controls | Native UP-013 on TxM-024 with separate Claim, Cancel, shared and timed profile checks |
+| [UP014](UP014/README.md) | Native app/engine Claim empty-list datum rejection, linked applicability, retained output, skip paths, and the compiled datum-ignoring control | Historical UP-014 with TxM-007 and the original UP012 fixture |
 | [UP015](UP015/README.md) | Claim output swap, nonidentity applicability, shared-model app scenarios, unsupported-profile handling, and a counterfactual rejection control | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP015`, native TxM-007, and shared test-only linear-vesting preparation |
 
 The UP001/UP012 scenario harnesses preserve the old report contract through the internal legacy fixture driver.
 UP000, UP004, UP007, UP008, UP011, UP013, and UP014 use the native catalogue and app with `UP012/Inputs/plutus.json`.
-UP007, UP008, UP011, and UP014 register only TxM-007 Claim; the other three use TxM-007/008.
-Their property-owned skip rules exclude the second native-allowlist
-vesting artifact. Public CLI runs remain separate from these automated app scenarios.
-UP015 reuses the same original fixture and TxM-007.
+The historical UP007, UP008, UP011 and UP014 scenarios retain TxM-007 Claim
+and the original compiler exclusion. The [continuation selection tests](../../Properties/Tests/ContinuationSelection.lean)
+cover all four validator examples and both vesting programs. UP000 and UP004 use TxM-023.
+UP012 and UP013 use TxM-024. Both vesting artifacts keep Claim, Cancel and
+`shared`. Other admitted programs get `timed`. Public CLI runs remain
+separate from these automated app scenarios.
+The legacy UP015 v1 scenario reuses the original fixture and TxM-007.
+The active UP-015 v2 suite qualifies all eight TxM-019 actions.
 
 UP007 and UP008 preserve their native goals' Valid expectations while requiring
 each reference run to record main Falsified and applicability Valid, yielding
@@ -149,10 +153,29 @@ sources, compiler artifacts, logs, and reports appear only in the local ignored
 where supporting definitions live.
 
 `workflow_preparation_tests` adds pure compatibility and compiled-program admission
-coverage. The runtime scenarios in UP012 use `preparation-demo`; earlier full
+coverage. The runtime scenarios in UP012 use the
+[preparation fixtures](UP012/preparation-demo/README.md). Earlier full
 UP-012 and public CLI validation produced
-the expected positive, negative, and failed-applicability outcomes. The historical
-vault-demo pilot expectations covered 30 combinations and 45 generated Lean files.
-With UP-000, UP-004, UP-007, UP-008, UP-011, UP-013, and UP-014 registered, its default selection has 60 combinations;
-the thirty added pairs are skipped and generate no Lean files. These expectations do not claim a
-new run of that demo.
+the expected positive, negative, and failed-applicability outcomes. The original
+vault-demo pilot expected 30 combinations and 45 generated Lean files. After the
+registration of UP-000, UP-004, UP-007, UP-008, UP-011, UP-013 and UP-014, the
+expected selection grew to 60 combinations. The thirty added pairs were expected
+to skip Lean generation.
+
+## Transaction-model admission probe
+
+From `formal/`, run the [probe](TxModels/ProbeCompatibility.lean) with one or more
+blueprint paths. It reports the first admission result for each logical validator
+using the spending requirements shared by TxM-009, TxM-010 and TxM-011.
+
+```sh
+lake build +Formal.Universal.Workflow.Tests.TxModels.ProbeCompatibility
+lake env lean --run Formal/Universal/Workflow/Tests/TxModels/ProbeCompatibility.lean \
+  Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json \
+  Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json \
+  Formal/Universal/Properties/Tests/TwoActions/blueprint.json \
+  Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json \
+  Formal/Universal/Workflow/Tests/UP012/Inputs/unsupported.json ../onchain/plutus.json
+```
+
+These six blueprints contain 15 fixture entries. Five pass schema admission.

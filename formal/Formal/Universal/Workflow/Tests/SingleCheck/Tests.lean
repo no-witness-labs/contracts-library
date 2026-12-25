@@ -176,6 +176,144 @@ private def assessmentChecks (target : TargetDescription) : IO Unit := do
     (fields.foldl (init := (0 : Nat)) (fun size _ _ => size + 1) == 6)
   IO.println "Single-check assessment integrity checks passed."
 
+/-- Independent obligations may prove one reorder branch unreachable while checking another. -/
+private def componentAssessmentChecks (target : TargetDescription) : IO Unit := do
+  let context ← fixtureContext
+  let pair : String → Bool → Array CheckJob := fun name optionalBranch =>
+    let support := { fixtureJob context (name ++ "_applies") with
+      component := some name, role := .applicability }
+    let main := { fixtureJob context name with
+      component := some name, optionalBranch
+      applicability := some ⟨support.moduleName, support.name⟩ }
+    #[main, support]
+  let jobs := pair "baseline" false ++ pair "permitted" true ++ pair "forbidden" true
+  let plan := { fixturePlan context target with jobs }
+  let assess := fun (states : Array Executor.ObservedResult) =>
+    Assessor.assessOne target context plan
+      (execution context ((jobs.zip states).map fun (job, state) => observation job state))
+  let matched := assess #[.valid, .valid, .valid, .valid, .valid, .falsified]
+  ensure "one applicable valid branch qualifies the result while the other is proved unreachable"
+    (matched.status == .pass && matched.notRun.isNone &&
+      matched.obligations.map (·.label) == #["PASS","PASS","PASS","PASS","NOT APPLICABLE","NOT APPLICABLE"] &&
+      matched.obligations.back?.any (·.observed == some .falsified))
+  let rows ← IO.ofExcept ((matched.toJson.getObjVal? "obligations") >>= Json.getArr?)
+  ensure "saved branch status and component are explicit"
+    (rows.back?.any fun row => (row.getObjValAs? String "status").toOption == some "NOT APPLICABLE" &&
+      (row.getObjValAs? String "component").toOption == some "forbidden")
+
+  let empty := assess #[.valid, .valid, .valid, .falsified, .valid, .falsified]
+  ensure "baseline success alone cannot qualify a reorder verdict"
+    (empty.status == .inconclusive && empty.notRun == some .notApplicable)
+  let actionJobs : String → Array CheckJob := fun group =>
+    jobs.map fun job => { job with
+      name := group ++ "_" ++ job.name
+      component := job.component.map (group ++ "_" ++ ·)
+      applicability := job.applicability.map fun ref => { ref with name := group ++ "_" ++ ref.name }
+      branchGroup := if job.optionalBranch then some group else none }
+  let grouped := { plan with jobs := actionJobs "first" ++ actionJobs "second" }
+  let groupedResults := fun (first second : Assessor.CheckResult) =>
+    (grouped.jobs.zip (first.obligations ++ second.obligations)).map fun (job, row) =>
+      observation job (row.observed.getD .inconclusive)
+  let assessGroups := fun results => Assessor.assessOne target context grouped (execution context results)
+  let mixed := assessGroups (groupedResults matched empty)
+  ensure "an applicable branch in one group cannot qualify an empty group"
+    (mixed.status == .inconclusive && mixed.notRun.isNone &&
+     mixed.reasons.contains "no applicable branch in group second")
+  ensure "all groups empty retains the single-group skip"
+    ((assessGroups (groupedResults empty empty)).notRun == some .notApplicable)
+  let qualified := groupedResults matched matched
+  let both := assessGroups qualified
+  let groupRows ← IO.ofExcept (both.toJson.getObjValAs? (Array Json) "obligations")
+  ensure "each group has an applicable branch with its own saved group label"
+    (both.status == .pass &&
+     groupRows[2]?.any (fun row => (row.getObjValAs? String "branch_group").toOption == some "first") &&
+     groupRows[8]?.any (fun row => (row.getObjValAs? String "branch_group").toOption == some "second"))
+  let moved := qualified.map fun row =>
+    if row.job.name == "second_permitted" then {row with job := {row.job with branchGroup := some "first"}}
+    else row
+  ensure "changed execution branch group cannot qualify a result" ((assessGroups moved).status == .inconclusive)
+  let badOriginal := assess #[.falsified, .valid, .valid, .falsified, .valid, .falsified]
+  ensure "an accepted policy-violating baseline independently falsifies the combination"
+    (badOriginal.status == .fail && badOriginal.notRun.isNone &&
+      badOriginal.obligations[0]?.any (·.status == .fail))
+  let badChange := assess #[.valid, .valid, .falsified, .valid, .valid, .falsified]
+  ensure "a witnessed violation on one reorder branch fails the combination" (badChange.status == .fail)
+  ensure "a supported failure survives an empty sibling group"
+    ((assessGroups (groupedResults empty badChange)).status == .fail)
+  let conflict := assess #[.valid, .valid, .falsified, .falsified, .valid, .falsified]
+  ensure "a falsified branch and an impossible guard are conflicting evidence"
+    (conflict.status == .inconclusive && conflict.notRun.isNone &&
+      conflict.obligations[2]?.any fun row => !row.inapplicable &&
+        row.issues.contains "falsified property conflicts with proved unreachable branch")
+  for incomplete in [
+      assess #[.valid, .valid, .valid, .falsified, .valid, .inconclusive],
+      assess #[.valid, .valid, .valid, .falsified, .valid],
+      assess #[.valid, .falsified, .valid, .falsified, .valid, .falsified]] do
+    ensure "unresolved evidence stays distinct from proved inapplicability"
+      (incomplete.status == .inconclusive && incomplete.notRun.isNone)
+  let twoAbsent := badOriginal.obligations.map (fun row =>
+    observation row.job (if row.job.role == .applicability && row.job.component != some "baseline"
+      then .falsified else .valid))
+  let timedOut := Assessor.assessOne target context plan {execution context twoAbsent with state := .timedOut}
+  let changed := twoAbsent.map fun item =>
+    if item.job.name == "forbidden_applies" then {item with job := {item.job with component := some "other"}}
+    else item
+  let tampered := Assessor.assessOne target context plan (execution context changed)
+  for result in [timedOut, tampered] do
+    ensure "timeout or changed attribution cannot mark a combination inapplicable"
+      (result.status == .inconclusive && result.notRun.isNone &&
+       result.obligations.back?.any fun row => !row.inapplicable)
+  IO.println "Independent baseline and branch assessment checks passed."
+
+/-- Each purpose has its own module and a complete counterexample refutes the conjunction. -/
+private def independentPurposeChecks (target : TargetDescription) : IO Unit := do
+  let context ← fixtureContext
+  let purpose := fun name => { fixtureJob context name with
+    moduleName := "Generated.Checks_" ++ name, component := some name }
+  let mint := purpose "mint"
+  let vote := purpose "vote"
+  let jobs := #[mint, vote]
+  let source : CheckJob → GeneratedModule := fun job =>
+    ⟨job.moduleName, s!"theorem {job.name} : True := by trivial\n"⟩
+  let plan := { fixturePlan context target with
+    jobs, modules := jobs.map source, skippedComponents := #["spend"] }
+  let assess := fun run => Assessor.assessOne target context plan run
+  let both := execution context #[observation mint .valid, observation vote .valid]
+  ensure "a complete verdict on every eligible purpose passes" ((assess both).status == .pass)
+  let missing := execution context #[observation mint .valid]
+  ensure "one passing purpose cannot cover a missing purpose" ((assess missing).status == .inconclusive)
+  let mislabelled := execution context #[observation { mint with component := some "vote" } .valid,
+                                         observation vote .valid]
+  ensure "a result attributed to the wrong purpose cannot pass" ((assess mislabelled).status == .inconclusive)
+  let overlap := { plan with skippedComponents := #["vote"] }
+  ensure "a declared purpose cannot also contribute an obligation"
+    ((context.validatePlan target overlap).isOk == false)
+
+  let path := fun (job : CheckJob) => System.FilePath.mk (job.moduleName ++ ".lean")
+  let diagnostic := fun (job : CheckJob) (message severity : String) => (Json.mkObj [
+    ("fileName", toJson (path job).toString), ("data", toJson message), ("severity", toJson severity),
+    ("pos", Json.mkObj [("line", toJson 1), ("column", toJson 0)])]).compress
+  let (first, _) := Executor.Diagnostics.observe (source mint) (path mint) #[mint] {
+    state := .finished, exitCode := some 1, stdout := diagnostic mint "❌ Falsified" "error" }
+  let (second, problems) := Executor.Diagnostics.observe (source vote) (path vote) #[vote] {
+    state := .timedOut, stdout := diagnostic vote "✅ Valid" "information" }
+  let stopped := { execution context (first ++ second) with
+    state := .timedOut, problems
+    modules := #[⟨mint.moduleName, path mint, { state := .finished, exitCode := some 1 }⟩,
+                 ⟨vote.moduleName, path vote, { state := .timedOut }⟩] }
+  let failed := { assess stopped with timedOut := true }
+  let check : App.CheckRun := { id := ⟨"fixture", 1, "TxM-fixture"⟩, result := some failed }
+  let rows ← IO.ofExcept (failed.toJson.getObjValAs? (Array Json) "obligations")
+  ensure "the saved reason for a timed-out obligation preserves its inconclusive assessment"
+    (rows[0]?.any (fun row => (row.getObjVal? "timed_out").isOk == false) &&
+     rows[1]?.any (fun row => (row.getObjValAs? Bool "timed_out").toOption == some true &&
+       (row.getObjValAs? String "status").toOption == some "INCONCLUSIVE"))
+  ensure "a completed falsification survives a later timeout and a declared-purpose skip"
+    (failed.status == .fail && check.displayStatus == "FAIL" &&
+     check.componentVerdicts == #[("mint", "FAIL"), ("vote", "TIMEOUT"), ("spend", "SKIPPED")] &&
+     failed.obligations.map (·.evidenceComplete) == #[true, false] &&
+     (failed.toJson.getObjValAs? (Array String) "skipped_components").toOption == some #["spend"])
+
 private def mockCheck (context : CheckContext) (mode := "valid") : ConfiguredCheck := {
   context
   generate := fun target modulePrefix =>
@@ -436,6 +574,8 @@ def runUnit : IO Unit := do
   adapterChecks
   let input ← prepared "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json" "vault.vault"
   assessmentChecks input.target
+  componentAssessmentChecks input.target
+  independentPurposeChecks input.target
   coordinatorChecks input.sourceText
 
 def run : IO Unit := do

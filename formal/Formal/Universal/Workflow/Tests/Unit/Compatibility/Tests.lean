@@ -28,7 +28,58 @@ private def assertAdmission (label : String) (value : TargetDescription) (expect
   unless result.isOk == expected do
     throw (IO.userError s!"FAIL: {label}: {repr result}")
 
+private def checkTags : IO Unit := do
+  let tags := Preparation.Compatibility.fieldlessSpendTags
+  let direct := target datum nullary
+  let sparse := "{\"anyOf\":[{\"title\":\"renamed\",\"dataType\":\"constructor\",\"index\":17,\"fields\":[]},"
+    ++ "{\"$ref\":\"#/definitions/雪~1~0\"}]}"
+  let defs := parse ("{\"雪/~\":" ++ nullary ++ ",\"alias\":" ++ sparse ++ "}")
+  let declared := target datum "{\"$ref\":\"#/definitions/alias\"}" (some defs)
+  unless tags direct == #[0] && tags declared == #[17, 0] &&
+      tags { declared with name := "changed", definitions := some (parse (defs.compress.replace "renamed" "ignored")) }
+        == #[17, 0] do
+    throw (IO.userError "FAIL: fieldless redeemer hints depend on annotations or lose declared tags")
+  assertAdmission "multiple witness hints do not broaden admission" declared false
+  for bad in ["{}", "null", "{\"anyOf\":[]}", "{\"anyOf\":{}}", "{\"dataType\":\"bytes\"}",
+      "{\"anyOf\":[" ++ nullary ++ ",{}]}",
+      "{\"anyOf\":[" ++ nullary ++ "," ++ datum ++ "]}",
+      "{\"anyOf\":[" ++ nullary ++ ",{\"$ref\":\"#/definitions/雪~1~0\"}]}",
+      "{\"$ref\":\"#/definitions/alias\",\"minLength\":0}",
+      "{\"$ref\":\"#/definitions/missing\"}", "{\"$ref\":\"#/definitions/a~2b\"}",
+      nullary.replace ":0" ":-1", nullary.replace ":0" ":0.5", nullary.replace "[]" "{}"] do
+    unless (tags (target datum bad (some defs))).isEmpty do
+      throw (IO.userError s!"FAIL: unexpected redeemer hints for {bad}")
+  let cycle := target datum "{\"$ref\":\"#/definitions/a\"}"
+    (some (parse "{\"a\":{\"anyOf\":[{\"$ref\":\"#/definitions/a\"}]}}"))
+  for ambiguous in [cycle, { direct with handlers := #[] },
+      { direct with handlers := direct.handlers ++ direct.handlers },
+      { direct with handlers := direct.handlers.map fun h => { h with redeemer := none } }] do
+    unless (tags ambiguous).isEmpty do throw (IO.userError "FAIL: ambiguous redeemer hints")
+
+private def checkRecords : IO Unit := do
+  let hints := Preparation.Compatibility.SimpleRecord.hints
+  let int := Json.mkObj [("dataType", .str "integer")]
+  let bytes := Json.mkObj [("dataType", .str "bytes")]
+  let list := Json.mkObj [("dataType", .str "list"), ("items", bytes)]
+  let field := Json.mkObj [("$ref", .str "#/definitions/field")]
+  let record := fun fields => Json.mkObj [("dataType", .str "constructor"),
+    ("index", toJson 6), ("fields", Json.arr fields)]
+  let base := target "{}" "{}" (some (Json.mkObj [("field", int)]))
+  let exampleTarget := fun data action => {base with handlers := base.handlers.map fun h =>
+    {h with datum := some (argument data), redeemer := some (argument action)}}
+  let numeric := exampleTarget (record #[field, int, int]) int
+  let mixed := exampleTarget (record #[bytes, list, int]) (parse nullary)
+  unless hints numeric == #[6, 3, 2, 2, 2] && hints mixed == #[6, 3, 0, 1, 2, 0] &&
+      hints {mixed with name := "renamed", compiledCode := ""} == hints mixed do
+    throw (IO.userError "FAIL: numeric or mixed record lost its declared shape")
+  for unknown in [exampleTarget (record #[]) int, exampleTarget (record #[int,int,int,int]) int,
+      exampleTarget (record #[Json.null]) int, exampleTarget (record #[int]) bytes,
+      {numeric with definitions := some (Json.mkObj [("field", field)])}] do
+    unless (hints unknown).isEmpty do throw (IO.userError "FAIL: unsupported record produced hints")
+
 def run : IO Unit := do
+  checkTags
+  checkRecords
   let original ← IO.FS.readFile "Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json"
   for selector in ["vault.vault", "vault_buggy.vault_buggy"] do
     match Formal.Universal.Workflow.Input.parse original selector with

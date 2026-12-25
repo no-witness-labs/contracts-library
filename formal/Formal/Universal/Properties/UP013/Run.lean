@@ -1,44 +1,50 @@
-import Formal.Universal.Properties.UP013.Definition
+import Formal.Universal.Properties.UP013.WitnessSearch
+import Formal.Universal.Properties.SpendingSearch
 import Formal.Universal.Workflow.Declarative.Types
-import Formal.Universal.TxModels.Artifacts.LinearVesting
+import Formal.Universal.TxModels.TimedProfiles
 
 namespace Formal.Universal.Properties.UP013
 
-open Formal.Universal.Workflow Formal.Universal.Workflow.Declarative
+open Formal.Universal.Workflow.Declarative
 
-private def skipOutsideReferenceArtifact (target : TargetDescription) (_model : Model) :
-    Except Generator.Error (Option String) := do
-  if target.compiledCode == Formal.Universal.TxModels.Artifacts.LinearVesting.referenceCompiledCode then
-    return none
-  return some "UP-013 requires the reference linear-vesting compiled artifact; the selected program is outside this property's pinned scope."
+private def rangeClaim : Goal :=
+  ⟨``statement, #["validScriptContext", "(accepts {fuel})", "(rejects {fuel})"]⟩
 
-/-- Each selected action supplies a rejection obligation and a separate applicability witness. -/
+private def rangeSupport : Goal :=
+  ⟨``applicability, #["validScriptContext", "(accepts {fuel})"]⟩
+
+private def component (profile : TxModels.TxM024.Profile) : Component := {
+  name := profile.name, statement := rangeClaim, applicability := some rangeSupport
+  contextArgument := some ("." ++ profile.name)
+  appliesTo := TxModels.TxM024.appliesTo profile
+  skipReason := TxModels.TxM024.skipReason profile }
+
+/-- Each admitted profile of the merged model gets its own range claim and applicability witness. -/
 def run : PropertyRun := {
-  models := #[
-    { id := "TxM-007", limitations := #[
-      "Covers time-sensitive Claim for the reference linear-vesting compiled artifact only. The second artifact admitted by the shared model is skipped for UP-013; fully unbounded-range rejection is not a universal requirement for all validators.",
-      "Claim has two inputs, two outputs, one signer, and one vested asset under fixed policyA. Its baseline range has a finite lower bound and no upper bound. Symbolic fields vary within that shape; arbitrary transactions are not covered.",
-      "Only the validity range changes, to (-infinity, +infinity). This does not quantify over every range with a missing lower bound. Applicability separately requires a valid accepted baseline and a valid changed context.",
-      "The script credential p.script remains symbolic and is not constrained to the supplied program's hash. Model validity does not establish full ledger reachability. Rejection means an error or a non-unit halt within the CEK bound; fuel exhaustion does not count."] },
-    { id := "TxM-008", limitations := #[
-      "Covers time-sensitive Cancel for the reference linear-vesting compiled artifact only. The second artifact admitted by the shared model is skipped for UP-013; fully unbounded-range rejection is not a universal requirement for all validators.",
-      "Cancel has two inputs, one output, one signer, and one vested asset under fixed policyA. Its baseline range has a finite lower bound and no upper bound. Symbolic fields vary within that shape; arbitrary transactions are not covered.",
-      "Only the validity range changes, to (-infinity, +infinity). This does not quantify over every range with a missing lower bound. Applicability separately requires a valid accepted baseline and a valid changed context.",
-      "The script credential p.script remains symbolic and is not constrained to the supplied program's hash. Model validity does not establish full ledger reachability. Rejection means an error or a non-unit halt within the CEK bound; fuel exhaustion does not count."] }]
-  statement := {
-    definition := ``statement
-    arguments := #["validScriptContext", "(accepts {fuel})", "(rejects {fuel})"] }
-  applicability := some {
-    definition := ``applicability
-    arguments := #["validScriptContext", "(accepts {fuel})"] }
+  models := #[{ id := "TxM-024", limitations := #[
+    "The broad profile binds the script input and continuations to the target hash. It permits an optional ADA input, an optional asset, one or two balanced outputs and independent signatories.",
+    "The two pinned vesting programs also admit Claim and Cancel with a symbolic script credential, one signer and one vested asset. Claim has two outputs and Cancel has one.",
+    "Vesting retains the original open-ended intervals. Other programs may also use an exclusive finite upper bound after the start. A surviving model-valid replacement falsifies the claim, including for protocols that legitimately permit an unbounded range."] }]
+  statement := rangeClaim
+  applicability := some rangeSupport
+  components := fun _ => TxModels.TxM024.rangeProfiles.map component
   theoremPrefix := "unboundedRange"
+  proofTactic := "verifyUP013"
+  witnessTags := fun target =>
+    if TxModels.TxM018.admitsVesting target then #[]
+    else Workflow.Preparation.Compatibility.SimpleRecord.acceptanceHints SpendingSearch.maxRecordFields target
+  proofFor := fun target job =>
+    if job.component == some "timed" && job.txModelId == some "TxM-024" &&
+        !TxModels.TxM018.admitsVesting target then
+      some ⟨"Formal.Universal.Properties.UP013.TimedRange", "verifyTimedRange"⟩
+    else if job.role == .property && job.component == some "shared" &&
+        job.txModelId == some "TxM-024" && TxModels.TxM018.admitsVesting target then
+      some ⟨"Formal.Universal.Properties.UP013.VestingRange.Verify", "verifyVestingRange"⟩
+    else none
+  applicabilityFirst := fun _ => true
   fuel := 1000000
-  skipReason := skipOutsideReferenceArtifact
-  scope := "For each selected Claim or Cancel model, replace only the validity range with (-infinity, +infinity). " ++
-    "If the baseline is model-valid and accepted and the changed context is model-valid, require explicit rejection within 1,000,000 CEK steps. " ++
-    "Each action has a separate applicability obligation witnessing those three premises. " ++
-    "This checks time-sensitive actions of the reference linear-vesting artifact; it is not a universal requirement for all validators. " ++
-    "It does not cover every range without a lower bound, arbitrary transactions, or full ledger reachability. " ++
-    "Fuel exhaustion does not establish rejection, and the CEK bound is not a ledger CPU or memory budget." }
+  scope := "Replace only the validity range with (-infinity, +infinity). " ++
+    "Require explicit rejection within 1,000,000 CEK steps whenever the original is model-valid and accepted and the changed context is model-valid. " ++
+    "Applicability requires a witness to all three premises. Fuel exhaustion cannot witness explicit rejection." }
 
 end Formal.Universal.Properties.UP013

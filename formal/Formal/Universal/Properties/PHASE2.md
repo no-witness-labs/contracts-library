@@ -1,6 +1,9 @@
 # Phase 2 property coverage
 
-The CLI reports a separate result for each admitted validator, property and transaction model. The bank contains ten registered properties, eleven transaction models and twenty-four pairings. Other Lean definitions below support property authors and have separate validation.
+At the Phase 2 checkpoint, the bank contained ten registered properties, eleven
+transaction models and twenty-four pairings. The table also includes separately
+validated definitions for property authors. See the [current registrations](../Workflow/Docs/RECONCILIATION.md#current-delivery-status)
+for the active CLI bindings.
 
 | Candidate | Scope and evidence |
 | --- | --- |

@@ -6,14 +6,15 @@ retain their original revisions, models, and bounds. Run commands from `formal/`
 unless a section says otherwise.
 
 UP-014 checks rejection after replacing the first continuation's inline datum
-in the fixed linear-vesting Claim model. The replacement has exactly this shape:
+on each selected profile. Every replacement has the following six fields.
 
 ```text
 Constr 0 [credential1, credential2, List [], Int start, Int end, Int recovery]
 ```
 
 The two credentials and three integers are symbolic. The vesting-asset list is
-always empty; the baseline Claim datum contains one vested asset. The mutation
+always empty. Only the narrow Claim requires the baseline continuation's datum
+to carry the input's one vested asset. The mutation
 preserves the output's address and value. It adds no semantic validity constraint
 on the replacement credentials or schedule. It does not cover every typed
 `VestingDatum`, nonempty replacement lists, or broader datum integrity.
@@ -45,73 +46,79 @@ independently establish reliance on the datum.
 `statementFor` and `applicabilityFor` take a Lean encoder
 `B → Data` for the replacement values. For example, `fun (_ : Unit) => datum`
 tests a single specified datum. Choose the family from changes the action
-is intended to reject. The registered Claim check uses the six-field vesting
+is intended to reject. Every registered profile uses the six-field vesting
 encoding above. [Encoder equivalences](Tests/Parity.lean)
 
 A rejection rule over a family transfers to any subset of its replacements.
 The subset needs its own applicability witness. A witness in the subset also
 establishes applicability of the parent family.
 
-## Run the reference check
+## Action profiles
 
-With the [workflow prerequisites](../../Workflow/Docs/USER-GUIDE.md#prepare-once)
-available, run from `formal/`:
+From a [validator example](../../Workflow/Tests/Projects/README.md), run
+`plutus-upv run --check UP-014`. [Run.lean](Run.lean) selects
+[TxM-022](../../TxModels/Definitions/TxM022.lean) for each unparameterized
+Plutus V3 program with a spending handler. The five pinned programs keep
+their [TxM-021 profiles](../UP007/README.md#action-families-and-interpretation).
+The historical Claim keeps its symbolic script credential on both vesting
+programs. Wider Claim and Rotate use the target hash and allow two independent
+continuations. Each eligible profile has separate applicability and property
+observations under one 300-second pairing deadline.
 
-```sh
-./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-014 --timeout-ms 300000
-```
+The replacement stays fixed to the empty-list vesting encoding on every action,
+including Rotate. This tests whether the first continuation accepts that specific
+family of changes. It leaves arbitrary successor committee datums outside the
+claim. A second qualifying output can remain unchanged. Keep the narrow
+Claim PASS separate from the wider Claim FAIL. The wider failure refutes
+the rule on the union.
 
-[Run.lean](Run.lean) registers only TxM-007 Claim. Its single combination emits
-two linked obligations:
+The [profile proofs](Tests/ContinuationFamilies.lean) retain complete contexts,
+redirects and changes for every earlier input. [Matched examples](Tests/Examples.lean)
+check one and two continuations on the same program. The [verifier](Verify.lean)
+uses concrete inputs only to establish applicability or refute a universal.
+It keeps the original full goal when a suggested proof fails. The native checks
+trust Lean's compiler and Blaster retains the `blasterProven` SMT assumption.
+Bounded execution on model-valid transactions leaves ledger reachability open.
 
-| Role | Obligation | Expected reference observation |
-| --- | --- | --- |
-| Primary | `continuationOtherDatum_claim` | Valid |
-| Applicability | `continuationOtherDatum_claim_applies` | Valid |
+A proved unreachable joint guard makes the profile **NOT APPLICABLE**. If
+all profiles are inapplicable, the CLI counts the pairing under SKIPPED and
+retains the obligations. Unsupported programs have no generated obligations.
+Missing proof evidence or a timeout leaves a check unresolved.
 
-These observations qualify one PASS combination. A primary observation cannot
-establish PASS without trustworthy linked applicability. Missing, falsified,
-timed-out, or untrusted applicability leaves the property unresolved. The command
-and expectations are not a record of a fresh run; consult the
-[validation record](VALIDATION.md) and retained execution evidence.
+## Shared spending
 
-Open the terminal's `Review` path. The
-`validators/linear_vesting.linear_vesting/UP-014-v1-TxM-007/` directory retains
-generated `Types.lean`, `Tx.lean`, and `Checks.lean`, plus result and execution
-records. The shared source snapshot captures imported property and model modules.
-A zero app exit records completed orchestration and retention, separately from
-the proof outcome.
+Other admitted programs use one `shared` profile. [TxM-016](../../TxModels/Definitions/TxM016.lean)
+binds the target script hash and varies the raw datum, redeemer, signers,
+values and destinations. The baseline permits an optional fee input and
+one or two balanced outputs with at most one non-ADA asset. A verdict covers
+this family without identifying individual actions.
 
-## Scope and admission
+The [shared verifier](SharedVerify.lean) tries a single return and can
+also use [declared records](../UP007/README.md#other-spending-programs).
+The replacement keeps the empty asset list in both cases. An example
+can establish applicability or refute the rule. A PASS requires an
+independent witness and a proof for all eligible inputs and replacements.
 
-The run declaration admits only the original compiled artifact in
-`Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json`. It skips the second vesting artifact
-recognized by native TxM-007 admission. Unknown artifacts remain unsupported.
-These paths produce no proof obligations and establish no passing property.
-Default selection and the existing all-enabled example switch file include UP-014.
+For a matching compiled program, the [datum comparison](HeadDatum.lean)
+checks the path after the address comparison as well as the signer loop.
+An accepted first script output on this path needs a three-field inline
+datum. UP-014 replaces it with six fields, including the empty asset list.
+The proof checks the exact encoding and the error path at the original
+fuel, for every replacement. The execution pattern is a sufficient condition
+only. A failed attempt leaves the original goal available to other methods.
 
-TxM-007 has two inputs and two outputs: a script continuation with an inline datum
-first, then a payout. It uses one signer, one vested asset under fixed `policyA`,
-key credentials for the beneficiary and locker, and addresses without staking
-credentials. The model does not constrain its symbolic script credential to the
-supplied program's hash. It excludes reference inputs, minting, and withdrawals.
-The changed datum falls outside this baseline family, so its validity remains
-an explicit premise.
+The alternative [first-output proof](FirstDatum.lean) checks a stronger condition in
+two parts. Every key payment allowed in the first position must cause an
+explicit error. That forces accepted baselines to return to the script
+first. The first script output must also cause an explicit error after the
+datum change for every pair of credentials and every triple of integers.
+The third field stays an empty list. An error within 1,024 steps persists
+to the original 1,000,000-step bound.
 
-Cancel is not a runnable UP-014 combination. TxM-008 has no continuation, so
-redirection leaves its context unchanged. An accepted baseline cannot also meet
-the redirect-rejection premise. The
-[standalone guide](../../Standalone/LinearVesting/UP014.md) retains the Cancel
-property's vacuous Valid result and expected false applicability diagnostic.
-Neither supplies Cancel mutation coverage.
-
-Results retain the fixed model, artifact, 1,000,000-step allowance, and Blaster
-SMT trust boundary. They do not establish general datum integrity, arbitrary
-transaction coverage, ledger reachability, source correspondence, or funds safety.
-The CEK bound is separate from ledger execution budgets and the CLI wall-clock
-timeout. A timeout or compiler/solver error leaves the affected claim unresolved.
-Broader datum replacement and the intended general rule remain open in
-[issue #35](https://github.com/no-witness-labs/contracts-library/issues/35).
+If replacing outputs preserves acceptance, the redirect guard cannot hold.
+The [shared verifier helpers](../SharedContinuation.lean) can prove this
+directly or through equal-cost signer searches. A missed proof leaves the
+full goal available under the same deadline.
 
 ## Tests and provenance
 
@@ -124,14 +131,14 @@ lake exe workflow_up014_tests --unit
 lake exe workflow_up014_tests --negative-control
 ```
 
-[Tests.lean](Tests.lean) checks the Claim-only binding, original-artifact
-restriction, and equivalence to the preserved standalone formulas. The
+[Tests.lean](Tests.lean) checks the shared pairing and the historical
+reference-only Claim binding against the preserved standalone formulas. The
 [workflow scenario](../../Workflow/Tests/UP014/README.md) exercises the
 native app API, retained output, skip paths, and linked applicability assessment.
 The public CLI command above is a separate end-to-end check. Both suites are
 registered in the aggregate; registration does not claim a complete aggregate pass.
 
-The negative control executes the existing compiled
+The historical negative control executes the existing compiled
 [continuation gate](Tests/Standalone/Project/validators/continuation_gate.ak).
 It finds its own input and requires the first output to keep that input's script
 payment credential, while ignoring the datum. It accepts the baseline and datum
@@ -140,6 +147,15 @@ observations are Falsified for the primary obligation and Valid for applicabilit
 A constant always-accepting program would fail the redirect guard and could not
 provide this control. The control retains its actual compiled input and script
 hash under a distinct test identity, with official property/binding metadata cleared.
+
+The [shared examples](Tests/SharedExamples.lean) replay the same compiled
+program and `output_dependent`. Both accept the empty-list replacement
+and reject the redirect on the single-return example. Run the registered
+TxM-022 check on the continuation gate from `formal/`.
+
+```sh
+./plutus-upv run Formal/Universal/Properties/UP014/Tests/Standalone/Inputs/control.json --check UP-014
+```
 
 The standalone guide preserves the original formulas, attribution, dependency
 pins, and measured results. Those historical observations do not establish a

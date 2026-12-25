@@ -1,91 +1,109 @@
-# UP-000: bounded model-valid acceptance
+# UP-000 bounded acceptance existence
 
-**Command paths (2026-11-16).** Examples use the relocated M1.1 paths. See the
-[migration validation](../../../../MIGRATION.md) for the checks performed. Historical outcomes
-retain their original revisions, models, and bounds. Run commands from `formal/`
-unless a section says otherwise.
+UP-000 asks whether the supplied validator accepts at least one model-valid
+spending context within 1,000,000 CEK steps. The workflow runs one check per
+validator with TxM-023. The input's payment credential is the hash of the
+actual compiled program. [Statement](Definition.lean) · [Registration](Run.lean)
+· [Model](../../TxModels/Definitions/TxM023.lean)
 
-UP-000 asks whether at least one context in a supplied family satisfies the
-configured validity and bounded acceptance predicates.
-[Definition.lean](Definition.lean) states this existential property without
-choosing a validator or transaction model. [metadata.json](metadata.json) records
-its identity, scope, and references.
-
-## Run the reference vesting checks
-
-With the [workflow prerequisites](../../Workflow/Docs/USER-GUIDE.md#prepare-once)
-available, run from `formal/`:
+From any of the four [validator example directories](../../Workflow/Tests/Projects/README.md),
+run the installed command. To select only this property:
 
 ```sh
-./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-000
+plutus-upv run --check UP-000
 ```
 
-The vesting fixture exercises TxM-007 (Claim) and TxM-008 (Cancel).
-Each admitted model gets one existence check within 1,000,000 CEK steps.
+## What the model covers
 
-## Run the reusable spending checks
+An unparameterized Plutus V3 program with a declared spending handler can use
+the model. One script input carries an inline datum. An optional key input can
+supply ADA. One or two outputs share the input value after the fee. The model
+allows ADA and at most one additional asset. Datum, redeemer, signer list, amounts,
+destinations, transaction IDs and the inclusive validity start vary. The end can
+remain unbounded or be a later, exclusive time. The validity check requires
+a finite interval to span at least 2 ms. The model has no reference inputs,
+minting, certificates or withdrawals.
+[Transaction construction](../../TxModels/SpendingShape.lean)
 
-From `formal/`, select the same property on the reusable preparation fixture:
+## Finding a witness
 
-```sh
-./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json --check UP-000
-```
+The [search](WitnessSearch.lean) starts with eight [common examples](../SpendingSearch.lean).
+The blueprint can supply a datum constructor with one to four fields.
+Each field can be an integer, a byte string or a list of byte strings.
 
-The workflow selects the models listed in [Run.lean](Run.lean). The terminal
-counts each property/model pairing. Open the printed `Review` path to see each
-result and its limitations. Each executed pairing retains the generated Lean
-statement in its own `Generated/Checks.lean` and the evaluator in `Generated/Types.lean`.
+For one to three datum fields, the search handles two basic redeemer shapes.
 
-## Scope and admission
+- For fieldless redeemer constructors, the search tries the declared tags
+  with key payouts or script returns and a second input to fund the fee.
+- For an integer redeemer, the search tries zero with a 2 ms validity
+  interval and varies the datum fields.
 
-| Model | Family | Admission |
-| --- | --- | --- |
-| TxM-007 | Claim, two inputs and two outputs | Original vesting artifact |
-| TxM-008 | Cancel, two inputs and one output | Original vesting artifact |
-| TxM-010 | One script input and one key output | Compatible spending schemas |
-| TxM-011 | The TxM-010 shape, optionally adding one key input locked to the signer | Compatible spending schemas |
+For four datum fields, UP-000 tries one datum and a single key payout. For
+fieldless actions it tries the first eight declared tags in order at the
+original start. If the datum contains an integer and fewer than eight
+examples were used, it retries those tags with the other start times from
+the common examples. Only the lower bound changes. The total stays within
+eight additional examples. An integer redeemer still gets one finite interval.
 
-The vesting models use one vested asset under fixed `policyA` and a symbolic
-script credential. This property skips the other compiler artifact admitted
-by those models. See the [model bank](../../TxModels/README.md).
+For a constructor or union with payloads, each alternative must declare
+zero to two supported fields. UP-000 keeps the tag and argument order.
+It tries distinct byte values, one or two signers, and at most eight
+additional transactions across all actions. A witness proves existence
+for one spend. It gives no verdict on the other actions.
 
-The reusable models require an unparameterized Plutus V3 validator with one
-declared spending handler and compatible datum/redeemer schemas. The own input
-uses the payment script hash computed from the supplied code. Both families
-use only ADA, one signer, an inline constructor carrying one key, and an empty
-constructor redeemer. The datum key, signer, and recipient vary independently.
+Missing shape information leaves admission and the full goal unchanged.
+Lean checks `validScriptContext` and a unit halt on the supplied program
+before accepting a concrete witness. The diagnostic gives the zero-based
+index in that program's candidate list.
 
-A PASS means the program accepts some context in the selected family by halting with unit. A FAIL within that family leaves transactions outside its scope open.
+After a miss, Blaster can search for one key payment with a separate input
+covering the fee. This search uses records with one integer and two or three
+byte strings. It preserves field order and uses distinct sample keys. The
+first key signs and the second receives the full script input amount.
+The amount, integer field and action tag vary. The tag must be one of
+the first eight declared fieldless actions. Z3 gets up to five seconds for
+this optional query. Lean preparation and the remaining searches still
+share the 300-second pairing limit. An inconclusive query leaves the
+original existential available.
 
-Each check requires `validScriptContext` and uses the same example for validity
-and acceptance. Blaster's SMT trust assumption and the selected transaction shape
-limit its conclusion. Ledger reachability, a minimum of 1 ADA per output, and a
-printed witness remain open under [issue #22](https://github.com/no-witness-labs/contracts-library/issues/22).
+Blaster can also search an ADA-only layout with two key payments.
+The input amount, fee, validity start and first payment vary independently.
+The second payment receives the balance.
+The keys, signers, datum, redeemer and other fields stay fixed in this search.
+A witness in either layout proves existence on TxM-023. The symbolic
+search does not print a concrete transaction.
 
-## Tests and provenance
+If the symbolic searches miss, Lean tries a stronger nonacceptance proof.
+It checks whether the program can return unit on any serialized datum within
+1,000,000 CEK steps. Every modeled context has such an encoding. A proof
+that none can return unit rules out the entire family. If this attempt
+also misses, Blaster receives the original existential over all TxM-023
+inputs. All attempts share the pairing deadline. A completed FAIL requires
+ruling out every valid accepted spend in this model at the registered bound.
+A timeout or unsupported solver operation leaves the question open. The property
+job’s diagnostics in `execution.json` record which search path ran.
 
-The [validation record](VALIDATION.md) documents the tested revision and results.
+A validator-level PASS requires one accepted spend. The [action replay](Tests/ActionWitnesses.lean)
+checks each named action independently on the four frozen compiled programs:
+vault Spend, vesting Claim and Cancel, receipt Indexed and Unordered, and quorum
+Update, Ratify and Rotate. It checks validity, the actual script hash, the action
+tag and field count, and unit at the first terminal step and the registered bound.
+These results establish model reachability. Ledger inclusion and authorization
+safety require separate evidence.
 
-From `formal/`:
+## Earlier models and replay
 
-```sh
-lake exe workflow_declarative_up000_tests
-lake exe workflow_up000_tests
-```
+[TxM-023 preserves every TxM-016 context](../Tests/SpendingTime.lean) with
+no validity end. A previous acceptance witness still works on the same
+program at the same bound. A previous FAIL leaves finite intervals open.
 
-[Tests.lean](Tests.lean) owns property/model checks, including equivalence with
-the original expanded Claim and Cancel formulas and artifact selection. The
-[workflow scenario](../../Workflow/Tests/UP000/README.md) checks the native
-catalogue, app, engine, retained output, skips, and synthetic always-error controls.
-Both suites belong to the workflow aggregate. The public CLI command above
-provides a separate end-to-end check; the retained standalone rejecting control
-also remains available through its original proof command.
+Earlier UP-000 runs selected TxM-007/008 for reference vesting and TxM-010/011
+for single-key spending. Their model IDs remain in their saved results.
+[Inclusion proofs](Tests/SharedFamily.lean) show that every old TxM-010/011
+context embeds, including both choices of fee input. For Claim and Cancel the
+same equality holds when the old symbolic script credential equals the selected
+validator's hash. [Historical results](VALIDATION.md) · [Standalone proof record](../../Standalone/LinearVesting/UP000.md)
 
-The [standalone record](../../Standalone/LinearVesting/UP000.md) preserves the
-original claims, PR #44/#53 attribution, dependency pins, measured results, and
-always-error control. Those historical results do not establish a fresh workflow
-run. The integration reuses the native model bank without changing the original
-propositions or their 1,000,000-step bound. Broader action reachability, minimum
-ADA, witness presentation, and other model/artifact coverage remain separate
-work under [issue #22](https://github.com/no-witness-labs/contracts-library/issues/22)
-and the model/integration follow-ups.
+From `formal/`, run `lake exe workflow_declarative_up000_tests` for the registration,
+inclusion and action regressions. Run `lake exe workflow_up000_tests` for the
+[end-to-end scenario](../../Workflow/Tests/UP000/README.md).

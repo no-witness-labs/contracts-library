@@ -82,8 +82,35 @@ be combined. An empty enabled set is a valid no-op that establishes no property.
 ## Read the terminal and run files
 
 Counts represent property/version/model combinations, not individual supporting
-obligations. The app supplies a key below its table and no overall verification
-verdict.
+obligations. The app supplies a key below its table. When a property has both PASS and FAIL
+for the same validator, the terminal also lists each executed model and its verdict.
+
+For checks with named components, **Verdicts by component** shows the result
+for each component under its model. Completed components retain their qualified
+results when a later module reaches the pairing deadline. A component whose own
+property module reaches that deadline shows **TIMEOUT**. The saved obligation has
+an INCONCLUSIVE assessment and `timed_out: true`.
+
+UP-007, UP-008, UP-011 and UP-014 use TxM-022. It keeps the pinned TxM-021
+profiles. Other unparameterized V3 programs with a spending handler get one
+`shared` profile without named actions. A pairing whose profiles all prove
+**NOT APPLICABLE** appears under SKIPPED with recorded obligations.
+An unsupported program has no obligations.
+[Stake](../../Properties/UP007/README.md) · [Added asset](../../Properties/UP008/README.md) · [Payment credential](../../Properties/UP011/README.md) · [Datum](../../Properties/UP014/README.md)
+
+UP-012 and UP-013 each use one TxM-024 pairing. Both pinned vesting programs
+keep Claim, Cancel and the open-ended `shared` profile. Other admitted programs
+use `timed`, which allows an optional finite end.
+
+[UP-012](../../Properties/UP012/README.md) also checks `keyDatum` on compatible
+schemas. It removes the first signer. An extra key in that position can give
+a FAIL alongside a one-signer PASS. [UP-013](../../Properties/UP013/README.md)
+replaces both time bounds with the fully unbounded interval.
+
+UP-015 v2 lists `baseline`, `permitted` and `forbidden` for each admitted action. **NOT APPLICABLE** on a reorder branch means its witness
+was proved unreachable. An inconclusive witness leaves the branch unresolved.
+A verified failure of the baseline remains a FAIL even when neither reorder
+branch has a witness. [UP-015 v2](../../Properties/UP015/README.md)
 
 | Terminal category | Meaning |
 | --- | --- |
@@ -93,7 +120,7 @@ verdict.
 | ERROR | No reliable result for another reason, including unestablished applicability, invalid plans, or evidence/preparation/storage failure |
 | TIMEOUT | Unresolved verification exceeded the executor's limit |
 
-Operational errors take precedence over timeout hints. Saved assessments use
+Operational errors take precedence over timeout hints. Saved combination assessments use
 PASS/FAIL/INCONCLUSIVE; typed `not_run` reasons and guarded `timed_out` flags in
 the run index distinguish terminal categories. The app does not infer them by
 parsing reason text.
@@ -112,8 +139,10 @@ output/run.<timestamp>.<unique-id>/
 └── validators/<validator>/<property>-v<version>-<model>/
     ├── check-result.json, input.json, execution.json
     └── Generated/
-        ├── Types.lean, Checks.lean
+        ├── Types.lean
         ├── Tx.lean                     # when the generator emits a model alias
+        ├── Applicability.lean or Applicability_<component>.lean  # when separate
+        ├── Checks.lean or Checks_<component>.lean
         └── compiler outputs and logs
 ```
 
@@ -178,9 +207,9 @@ Repository examples from `formal/`:
 
 ```sh
 # Deliberately failing undeclared-purpose control
-./plutus-upv run Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json vault_buggy.vault_buggy --check UP-001 --timeout-ms 120000
+./plutus-upv run Formal/Universal/Workflow/Tests/UP001/Inputs/plutus.json vault_buggy.vault_buggy --check UP-001
 
-# Compare one input with one or two inputs for the same spending validator
+# Check acceptance and explicit rejection on the same spending model
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json --validator missing_signature --check UP-000 --check UP-004
 
 # Invalid compiled input
@@ -189,13 +218,13 @@ Repository examples from `formal/`:
 # Original vesting artifact: expected qualified FAIL for this experimental rule
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/plutus.json --check UP-008 --timeout-ms 300000
 
-# Reusable structural admission; other unsupported model pairings are skipped
+# Reusable key-datum admission alongside the timed spending profile
 ./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json controller_gate.controller_gate --check UP-012 --timeout-ms 300000
 ```
 
-For the `missing_signature` example, compare `TxM-010` and `TxM-011` in the
-retained UP-004 results. The fixture accepts a single input and rejects two
-inputs. The wider model can therefore establish rejection through input count.
+For the `missing_signature` example, TxM-023 includes an optional second input.
+The frozen fixture can explicitly reject a transaction because of input count.
+Historical TxM-010 and TxM-011 runs recorded that difference separately.
 See [UP-004](../../Properties/UP004/README.md).
 
 Structural admission does not infer who must sign or establish general

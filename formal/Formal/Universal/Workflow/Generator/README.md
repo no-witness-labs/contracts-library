@@ -23,26 +23,24 @@ provider. Generator preserves that record in the plan without passing metadata
 to the proposition-generating function. Descriptions cannot change the emitted
 statements or their expectations. See the [metadata contract](../Docs/DEVELOPER-GUIDE.md#metadata-and-schemas).
 
-UP-001 binds its shared definition to generic purpose contexts. UP-011's native
-run binds its guarded payment-credential statement and linked applicability to
-TxM-007 Claim only, producing two obligations. Its original-artifact restriction
-and five premises appear in the
-[UP-011 guide](../../Properties/UP011/README.md).
+The [current catalogue](../Docs/RECONCILIATION.md#current-delivery-status)
+selects one model per property. A pairing can generate several obligations.
 
-UP-014 binds the exact empty-list datum replacement and linked applicability
-to TxM-007 Claim on the original artifact. Its two obligations retain all five
-standalone guards and the 1,000,000-step bound. See the
-[UP-014 guide](../../Properties/UP014/README.md) for the replacement
-shape, compiled datum-ignoring control, and limits on datum-integrity coverage.
-
-UP-012's test profile applies one shared definition and its applicability predicate to the
-Claim/Cancel models, producing four obligations. Native statements and metadata
-live in the [property bank](../../Properties/README.md). UP-015 applies
-output-reversal acceptance and nonidentity applicability to the same native Claim
-model, producing two obligations. Both vesting scenarios share the pinned artifact
-and [test-only preparation](../Tests/Profiles/LinearVesting.lean). Model construction
-lives in Formal/Universal/TxModels. Blueprint metadata alone does not supply those transaction
-shapes; the current profile supplies them explicitly.
+- [UP-001](../../Properties/UP001/README.md) emits one nonacceptance
+  obligation for each undeclared purpose in TxM-017.
+- [UP-012](../../Properties/UP012/README.md) and [UP-013](../../Properties/UP013/README.md)
+  generate a claim and a witness goal per eligible TxM-024 profile.
+  Pinned vesting programs get Claim, Cancel and `shared`. Other admitted
+  programs get `timed`. UP-012 also checks `keyDatum` for compatible schemas.
+- [UP-011](../../Properties/UP011/README.md) and [UP-014](../../Properties/UP014/README.md)
+  check the first matching output's payment credential and datum respectively.
+  Both keep the original Claim and wider Claim separate. Each profile has
+  its own five guards and witness goal. Both use TxM-022 for shared spending
+  on other admitted programs. UP-014 keeps its empty-list vesting replacement
+  on every profile, including Rotate and shared spending.
+- [UP-015 v2](../../Properties/UP015/README.md) generates a baseline and
+  permitted and forbidden reversal checks for each TxM-019 action. Each
+  check links to its own applicability job.
 
 A provider supplies property-specific generation through the common interface.
 The reusable Generator has no built-in candidate catalogue, validator snapshot,

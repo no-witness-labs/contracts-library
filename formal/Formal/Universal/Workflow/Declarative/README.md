@@ -41,15 +41,33 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 | `models` | `ModelUse.id` selects a model; `limitations` records that pairing's reviewed scope |
 | `statement` | Checked Lean declaration name and arguments before the context builder |
 | `applicability` | Optional supporting goal with the same argument convention |
+| `applicabilityFirst` | Compile each linked applicability goal before its claim in separate modules. Components run in declaration order under one pairing deadline. |
+| `components` | Named property goals with optional applicability, context specialization and a target-specific exclusion |
 | `fuel` | Positive CEK-step bound used in `{fuel}` argument placeholders |
+| `proofFor` | Select an optional proof module and tactic for a specific target and job. The generated check imports it only where selected. |
+| `declarationHeartbeats` | Optionally set a positive Lean heartbeat limit for one theorem. Other theorems keep their defaults. This leaves CEK fuel and the pairing deadline unchanged. |
+| `proofTactic` | Optional tactic identifier for the unfolded obligation. Defaults to `blaster`. UP-000 can prove existence by native reduction and record the checked candidate index. |
+| `witnessTags` | Optional numeric arguments for proof search. Every selected tactic, including a `proofFor` override, must accept the tags in order. The default adds no arguments. |
 | `theoremPrefix`, `theoremSuffix` | Generated obligation names; suffix defaults to the context-builder name |
 | `scope` | Shared explanation recorded with the generated jobs |
 | `skipReason` | Optional target/model exclusion after model admission |
 
-The current generator applies one primary goal and optional applicability goal
-to the selected context builder as the final argument. Both jobs expect Valid.
-It links applicability by exact module/name. A skip emits no proof modules or
-observations and establishes no passing property.
+The generator applies each goal to the selected context builder as its final
+argument. By default it emits the primary goal and optional applicability goal.
+Each guarded component links to its own applicability job by module and name.
+All jobs expect Valid and share the pairing deadline. With `applicabilityFirst`,
+the generator emits a separate applicability module before the claim.
+Components without a support goal also get their own checks module.
+
+| Condition | What the workflow records |
+| --- | --- |
+| `appliesTo` returns false | The generator omits the component for this program. |
+| A component's `skipReason` returns a reason | The component appears as SKIPPED without proof jobs. |
+| An optional branch has a valid implication and a falsified linked witness goal | The assessor records both observations and marks the branch NOT APPLICABLE. |
+
+For example, when all selected TxM-022 profiles prove inapplicable, the CLI counts
+the pairing under SKIPPED. Its [saved obligations](../Docs/USER-GUIDE.md#read-the-terminal-and-run-files)
+show both observations for each profile.
 
 Adding a compatible existing model changes the property's `models` list; adding
 a model supplies a new numbered native export. Authors must review the pairing's
@@ -57,6 +75,9 @@ meaning and admission requirements. Keep existing model domains, formulas,
 expected outcomes, and fuel stable unless a semantic change is explicitly agreed.
 Avoid importing concrete model implementations in Run files: those imports would
 be real preparation dependencies even when their models are not selected.
+
+Set `branchGroup` on optional branches of one action to require a reachable
+branch for that action even when another action has already passed.
 
 ## Discovery and retained evidence
 

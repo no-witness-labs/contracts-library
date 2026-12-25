@@ -29,6 +29,23 @@ def rejectedWithin (p : Program) (args : List Term) (fuel : Nat) : Prop :=
       | some (.Halt v) => v ≠ .VCon Const.Unit
       | _ => False
 
+open PlutusCore.UPLC.CekMachine (runSteps cekExecuteProgram)
+
+private theorem unitHalt (s : State) (fuel : Nat)
+    (halts : runSteps default s fuel = .Halt (.VCon Const.Unit)) :
+    runFor s fuel = some (.Halt (.VCon Const.Unit)) := by
+  induction fuel generalizing s with
+  | zero => cases s <;> simp_all [runSteps, runFor]
+  | succ n ih => cases s <;> simp_all [runSteps, runFor]
+
+theorem acceptance_excludes_rejection (program : Program) (args : List Term) (fuel : Nat)
+    (accepted : cekExecuteProgram program args fuel = .Halt (.VCon Const.Unit)) :
+    ¬ rejectedWithin program args fuel := by
+  cases program with
+  | Program ver body =>
+    have terminated := unitHalt (initialState (applyParams body args)) fuel accepted
+    simp [rejectedWithin, terminated]
+
 def signatoriesOf (h : ScriptContext) : List PubKeyHash := h.scriptContextTxInfo.txInfoSignatories
 
 def withSignatories (h : ScriptContext) (sigs : List PubKeyHash) : ScriptContext :=

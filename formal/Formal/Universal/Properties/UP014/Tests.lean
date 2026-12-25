@@ -1,4 +1,10 @@
 import Formal.Universal.Properties.UP014.Run
+import Formal.Universal.Properties.UP014.Tests.Historical
+import Formal.Universal.Properties.UP014.Tests.Examples
+import Formal.Universal.Properties.UP014.Tests.SharedProfiles
+import Formal.Universal.Properties.UP014.Tests.SharedExamples
+import Formal.Universal.Properties.UP014.SharedVerify
+import Formal.Universal.Properties.Tests.ContinuationSelection
 import Formal.Universal.Properties.UP014.Tests.Parity
 import Formal.Universal.Workflow.Declarative.Catalogue
 import Formal.Universal.Workflow.Input
@@ -8,11 +14,11 @@ namespace Formal.Universal.Properties.UP014.Tests
 
 open Lean Formal.Universal.Workflow Formal.Universal.Workflow.Declarative Formal.Universal.Workflow.Tests.Support
 
-private def models : Array Model := #[
+private def historicalModels : Array Model := #[
   { moduleName := "Formal.Universal.TxModels.Definitions.TxM007", runnable := TxModels.TxM007.runnable },
   { moduleName := "Formal.Universal.TxModels.Definitions.TxM008", runnable := TxModels.TxM008.runnable }]
 
-private def property (run : PropertyRun := UP014.run) : Property := {
+private def property (run : PropertyRun := Historical.run) : Property := {
   run
   runModule := "Formal.Universal.Properties.UP014.Run"
   definitionModule := "Formal.Universal.Properties.UP014.Definition"
@@ -20,19 +26,40 @@ private def property (run : PropertyRun := UP014.run) : Property := {
 
 private def contains (source fragment : String) : Bool := (source.splitOn fragment).length > 1
 
+private def unrelated : PlutusCore.UPLC.Term.Program :=
+  .Program (.Version 1 1 0) (.Lam "context" (.Const .Unit))
+
+open Elab Tactic Meta in
+example : statement CardanoLedgerApi.V3.validScriptContext
+    (ContinuationCheck.accepts unrelated Support.ledgerFuel)
+    (ContinuationCheck.rejects unrelated Support.ledgerFuel) (TxModels.TxM016.spend "sample") := by
+  unfold statement
+  run_tac do
+    let before ← getGoals
+    let goal ← getMainTarget
+    let proof ← `(tactic| refine (iff_true_intro (HeadDatum.applies unrelated
+      (by checkDatumTransition unrelated) "sample" Support.ledgerFuel
+      CardanoLedgerApi.V3.validScriptContext)).2 ?_)
+    if ← ContinuationCheck.checked proof true then throwError "accepted a mismatched program"
+    unless before == (← getGoals) && goal == (← getMainTarget) do
+      throwError "a missed datum comparison changed the goal"
+  intro p c1 c2 start finish recovery _ _ redirected
+  exact False.elim (Support.acceptance_excludes_rejection unrelated _ Support.ledgerFuel
+    (by rfl) redirected)
+
 private def expectError (label : String) (kind : Generator.ErrorKind)
     (result : Except Generator.Error GenerationPlan) : IO Unit := do
   match result with
   | .error error => check label (error.kind == kind)
   | .ok _ => throw (IO.userError s!"FAIL: {label}: generated an unexpected plan")
 
-def unit : IO Unit := do
-  let catalogue ← IO.ofExcept (← Catalogue.load #[property] models)
+private def checkHistorical : IO Unit := do
+  let catalogue ← IO.ofExcept (← Catalogue.load #[property] historicalModels)
   let id : CheckId := { propertyId := "UP-014", definitionVersion := 1, modelId := "TxM-007" }
-  check "UP-014 registers exactly Claim" (catalogue.checks == #[id])
+  check "historical UP-014 registers exactly Claim" (catalogue.checks == #[id])
   check "the rejection check keeps the original bound, names, and applicability"
-    (UP014.run.fuel == 1000000 && UP014.run.theoremPrefix == "continuationOtherDatum" &&
-     UP014.run.applicability.isSome)
+    (Historical.run.fuel == 1000000 && Historical.run.theoremPrefix == "continuationOtherDatum" &&
+     Historical.run.applicability.isSome)
   let metadata ← IO.ofExcept (← PropertyDefinition.readRecord (property).metadataPath)
   check "metadata identifies the native UP-014 definition"
     (metadata.id? == some "UP-014" && metadata.version? == some 1 &&
@@ -63,9 +90,9 @@ def unit : IO Unit := do
     (alternate.target.compiledCode == TxModels.Artifacts.LinearVesting.aiken1121CompiledCode &&
      alternate.target.compiledCode != input.target.compiledCode)
   let configured ← IO.ofExcept (catalogue.loadCheck id)
-  let some selected := UP014.run.models.find? (·.id == id.modelId)
+  let some selected := Historical.run.models.find? (·.id == id.modelId)
     | throw (IO.userError "missing selected model")
-  let some model := models.find? (·.runnable.metadata.id == id.modelId)
+  let some model := historicalModels.find? (·.runnable.metadata.id == id.modelId)
     | throw (IO.userError "missing native model")
   let nativeMetadata ← IO.ofExcept (TransactionModel.parse model.runnable.metadata.toJson)
   let binding := configured.context.binding
@@ -149,7 +176,7 @@ def unit : IO Unit := do
         binding := { binding with combinedCheck := malformed } } }
     expectError "inconsistent binding identity stops before execution" .invalidPlan
       (Generator.generateOne bad input.target "Generated.Malformed")
-  let some cancelModel := models.find? (·.runnable.metadata.id == "TxM-008")
+  let some cancelModel := historicalModels.find? (·.runnable.metadata.id == "TxM-008")
     | throw (IO.userError "missing Cancel model fixture")
   let cancelMetadata ← IO.ofExcept (TransactionModel.parse cancelModel.runnable.metadata.toJson)
   let mismatched : Generator.ConfiguredCheck := { configured with
@@ -162,14 +189,19 @@ def unit : IO Unit := do
   expectError "Cancel cannot bypass selection through direct generation" .unsupported
     (Formal.Universal.Workflow.Declarative.generate "UP-014" property cancelModel input.target "Generated.Cancel")
   for invalid in [
-      { UP014.run with models := #[{ id := "TxM-999" }] },
-      { UP014.run with models := #[{ id := "TxM-007" }, { id := "TxM-007" }] },
-      { UP014.run with statement := { UP014.run.statement with definition := ``Nat.add } }] do
+      { Historical.run with models := #[{ id := "TxM-999" }] },
+      { Historical.run with models := #[{ id := "TxM-007" }, { id := "TxM-007" }] },
+      { Historical.run with statement := { Historical.run.statement with definition := ``Nat.add } }] do
     check "unknown models, duplicate selections, and mismatched definitions are rejected"
-      (← Catalogue.load #[property invalid] models).toOption.isNone
+      (← Catalogue.load #[property invalid] historicalModels).toOption.isNone
   check "duplicate model exports are rejected"
-    (← Catalogue.load #[property] (models.push model)).toOption.isNone
-  IO.println "Declarative UP-014 unit checks passed: Claim registration, parity, applicability links, bindings, and admission controls."
+    (← Catalogue.load #[property] (historicalModels.push model)).toOption.isNone
+
+def unit : IO Unit := do
+  checkHistorical
+  SharedExamples.run
+  Properties.Tests.ContinuationSelection.run (property UP014.run) "UP-014" "continuationOtherDatum" "verifySharedDatum"
+  IO.println "UP-014 historical Claim and current continuation profile checks passed."
 
 end Formal.Universal.Properties.UP014.Tests
 
