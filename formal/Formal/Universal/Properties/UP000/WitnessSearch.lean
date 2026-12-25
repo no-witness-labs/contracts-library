@@ -14,6 +14,20 @@ open TxModels.TxM023 (Leaves)
 /-- The existential still ranges over all TxM-023 leaves. -/
 abbrev suggestions := SpendingSearch.acceptanceCandidates
 
+open SpendingSearch (RecordPayment funded)
+
+abbrev fundedLayout? := SpendingSearch.fundedLayout?
+
+/-- Funding the fee separately leaves the full input amount for one payment.
+    The declared action restriction is local to this witness search. -/
+private theorem ofFunded (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
+    (ctx : Leaves → ScriptContext) (ctor : Nat) (slots : List (Option Nat)) (actions : List Nat)
+    (h : ∃ p : RecordPayment, actions.any (fun i => p.tag == Int.ofNat i) = true ∧
+      valid (ctx (funded ctor slots p)) = true ∧ accepts (ctx (funded ctor slots p))) :
+    statement valid accepts ctx :=
+  let ⟨p, _, hv, ha⟩ := h
+  ⟨funded ctor slots p, hv, ha⟩
+
 private structure PaymentAmounts where
   ownAda : Int
   fee : Int
@@ -55,10 +69,18 @@ def tryNoWitness : TacticM Bool := do
   trySolverCertificate attempt ``False "UP-000 auxiliary nonacceptance proof"
 
 open Lean Elab Tactic in
-/-- Prove UP-000 by exhibiting a model-valid transaction that reaches unit on
-the supplied program at its declared bound. After the concrete examples, try
-symbolic two-payment transactions and bounded nonacceptance before
-searching the entire original family. -/
+private def tryPayment (attempt : TSyntax `tactic) : TacticM Bool := do
+  let before ← saveState
+  let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+    evalTactic attempt
+    unless (← getUnsolvedGoals).isEmpty && !(← getThe Core.State).messages.hasErrors do
+      throwError "incomplete symbolic witness search"
+  unless solved do before.restore
+  return solved
+
+open Lean Elab Tactic in
+/-- Concrete and symbolic witnesses suffice for existence. If both searches
+    miss, retain bounded nonacceptance and the complete original family. -/
 elab "verifyUP000" tags:num* : tactic => do
   let hints := tags.toList.map (·.getNat)
   let inputs := quote hints
@@ -72,15 +94,19 @@ elab "verifyUP000" tags:num* : tactic => do
     if solved then
       logInfo m!"UP-000 TxM-023 verified native witness {n}"
       return
-  let before ← saveState
-  let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-    evalTactic (← `(tactic| apply ofTwoPayments; unfold statement; blaster))
-    unless (← getUnsolvedGoals).isEmpty do throwError "incomplete symbolic witness search"
-  if solved then
+  if let some (ctor, slots, actions) := fundedLayout? hints then
+    -- Bound only this extra Z3 query. An undetermined result restores the
+    -- original goal for the existing searches at the same CEK allowance.
+    let attempt ← `(tactic|
+      (apply ofFunded _ _ _ $(quote ctor) $(quote slots) $(quote actions)
+       dsimp only [funded, List.map]
+       blaster (timeout: 5)))
+    if ← tryPayment attempt then
+      logInfo "UP-000 TxM-023 proved existence in the symbolic funded record search"
+      return
+  if ← tryPayment (← `(tactic| (apply ofTwoPayments; unfold statement; blaster))) then
     logInfo "UP-000 TxM-023 proved existence in the symbolic two-payment search"
     return
-  -- Discard diagnostics from the subfamily before checking the full existential.
-  before.restore
   if ← tryNoWitness then
     logInfo "UP-000 TxM-023 proved no serialized input can reach unit"
   else

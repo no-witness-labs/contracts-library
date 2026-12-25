@@ -3,6 +3,7 @@ import Formal.Universal.Properties.UP013.Tests.VestingResidual
 import Formal.Universal.Properties.UP013.Tests.SharedActions
 import Formal.Universal.Properties.UP013.Tests.CandidateRouting
 import Formal.Universal.Properties.UP013.Tests.ExactRange
+import Formal.Universal.Properties.UP013.Tests.FundedRecord
 import Formal.Universal.Properties.UP013.Tests.Domains
 import Formal.Universal.Properties.UP013.Tests.Merged
 import Formal.Universal.Properties.Tests.TimedProfiles

@@ -101,6 +101,46 @@ example : [[6, 0, 1, 0, 2, 2, 1], [6, 0, 1, 0, 2, 0, 2, 1, 0],
     [6, 0, 1, 0, 2, 1, 99]].all (fun tags => (suggestions tags).length == candidates.length) := by
   native_decide
 
+-- Integer position, sparse tags and key order come from the layout.
+example :
+    fundedLayout? [6, 4, 0, 2, 0, 0, 17, 41] ==
+      some (6, [some 0, none, some 1, some 2], [17, 41]) &&
+    fundedLayout? [5, 3, 0, 0, 2, 9, 8, 7, 6, 5, 4, 3, 2, 1] ==
+      some (5, [some 0, some 1, none], [9, 8, 7, 6, 5, 4, 3, 2]) := by
+  native_decide
+
+example : [[6, 4, 0, 0, 0, 2], [6, 4, 0, 2, 0, 2, 17], [6, 4, 0, 0, 1, 2, 17],
+    [6, 2, 0, 2, 17], [6, 0, 3, 0, 0, 2, 17, 1, 2]].all
+      (fun tags => (fundedLayout? tags).isNone) := by native_decide
+
+private def fundedAction (ctx : ScriptContext) : Prop :=
+  ctx.scriptContextTxInfo.txInfoInputs.length = 2 ∧ ctx.scriptContextRedeemer = .Constr 41 []
+
+-- No common example has this tag. Native four-field suggestions have one input.
+/--
+info: UP-000 TxM-023 proved existence in the symbolic funded record search
+---
+info: ✅ Valid
+-/
+#guard_msgs (info, error, ordering := sorted) in
+example : statement syntheticValid fundedAction (spend "hash") := by
+  unfold statement
+  verifyUP000 6 4 0 2 0 0 17 41
+
+-- Tag 41 is absent. Only the next search can choose a zero fee.
+private def tagOrZeroFee (ctx : ScriptContext) : Prop :=
+  ctx.scriptContextRedeemer = .Constr 41 [] ∨ ctx.scriptContextTxInfo.txInfoFee = 0
+
+/--
+info: UP-000 TxM-023 proved existence in the symbolic two-payment search
+---
+info: ✅ Valid
+-/
+#guard_msgs (info, error, ordering := sorted) in
+example : statement syntheticValid tagOrZeroFee (spend "hash") := by
+  unfold statement
+  verifyUP000 6 4 0 2 0 0 17
+
 -- A miss with a well-formed wider hint still reaches the original existential.
 /--
 info: UP-000 TxM-023 searching the full model

@@ -94,7 +94,15 @@ replaced by `rangeAlways`. A program may accept an open-ended interval with
 a finite start and still reject this replacement. Both proofs lift the
 error to the original 1,000,000-step bound. Applicability remains separate.
 
-A symbolic two-key payment search can supply a witness or a refutation.
+After a concrete miss, `timed` can try a [single payment](../SpendingSearch.lean)
+with a separate fee input. For one integer and two or three byte fields,
+the amount, integer field and declared fieldless action vary. Each job
+checks its own premises on one transaction. A refutation also requires
+acceptance after replacing both endpoints on that transaction. Z3 gets up
+to five seconds for this optional query. Lean preparation and all proof
+attempts still share the pairing deadline.
+
+A separate symbolic two-key payment search can supply a witness or a refutation.
 A proof that no serialized input reaches unit rules out applicability.
 If these attempts miss, the full goal remains available under the same
 deadline. Concrete reductions trust Lean's compiler. Symbolic proofs use
