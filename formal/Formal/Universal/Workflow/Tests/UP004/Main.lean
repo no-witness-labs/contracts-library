@@ -64,23 +64,24 @@ private def checkObservation (manifest : Json) (observation : Executor.ObservedR
      (job.getObjValAs? (Array String) "issues").toOption == some #[])
   let messages ← (← IO.ofExcept (job.getObjVal? "diagnostics" >>= Json.getArr?)).mapM fun diagnostic =>
     stringField diagnostic "message"
-  let native := messages.filter (·.startsWith "UP-004 TxM-016 verified native witness ")
-  let paired := messages.filter (·.startsWith "UP-004 TxM-016 verified accepted baseline and same-action rejection ")
-  let full := "UP-004 TxM-016 searching the full model"
+  let native := messages.filter (·.startsWith "UP-004 TxM-023 verified native witness ")
+  let paired := messages.filter (·.startsWith "UP-004 TxM-023 verified accepted baseline and same-action rejection ")
+  let full := "UP-004 TxM-023 searching the full model"
+  let uniform := "UP-004 TxM-023 proved unit on every spend for both upper-bound shapes"
   if observation == .valid then
     check "the reference vesting spend has a checked accepted Claim and its same-action rejection"
       ((← stringField job "observed") == "valid" &&
-       native == #["UP-004 TxM-016 verified native witness 1"] &&
-       paired == #["UP-004 TxM-016 verified accepted baseline and same-action rejection 1"] &&
-       !messages.contains full)
+       native == #["UP-004 TxM-023 verified native witness 1"] &&
+       paired == #["UP-004 TxM-023 verified accepted baseline and same-action rejection 1"] &&
+       !messages.contains full && !messages.contains uniform)
   else
     check "the complete family was falsified on the permissive vault"
       ((← stringField job "observed") == "falsified" && native.isEmpty && paired.isEmpty &&
-       messages.contains full && messages.contains "❌ Falsified")
+       messages.contains uniform && !messages.contains full && messages.contains "❌ Falsified")
 
 private def executed (blueprint selector : String) (status : Assessor.Status)
     (observation : Executor.ObservedResult) : IO System.FilePath := do
-  startCase s!"UP004: {selector} rejection existence" s!"one {status.label} check on TxM-016"
+  startCase s!"UP004: {selector} rejection existence" s!"one {status.label} check on TxM-023"
     "Catalogue.loadCheck -> App.Run.runWith -> Engine.verifyOne" 300000
   let run ← runApp blueprint selector
   let some result := run.validators[0]!.checks[0]!.result | throw (IO.userError "UP004: missing result")

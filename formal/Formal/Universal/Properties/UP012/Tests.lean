@@ -8,7 +8,8 @@ import Formal.Universal.Properties.UP012.Tests.SharedActions
 import Formal.Universal.Properties.UP012.Run
 import Formal.Universal.Properties.UP012.Tests.Historical
 import Formal.Universal.Properties.UP012.Tests.Merged
-import Formal.Universal.TxModels.Definitions.TxM020
+import Formal.Universal.Properties.Tests.TimedProfiles
+import Formal.Universal.TxModels.Definitions.TxM024
 import Formal.Universal.TxModels.Definitions.TxM007
 import Formal.Universal.TxModels.Definitions.TxM008
 import Formal.Universal.TxModels.Definitions.TxM009
@@ -87,7 +88,7 @@ private def checkHistoricalRegistration : IO Unit := do
 private def checkProfiles (configured : Generator.ConfiguredCheck) (target : TargetDescription)
     (expected : Array String) : IO Unit := do
   let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated.Merged").mapError toString)
-  let profiles := #["claim", "cancel", "keyDatum", "shared"]
+  let profiles := #["claim", "cancel", "keyDatum"]
   let excluded := profiles.filter fun profile => !expected.contains profile
   let modules := expected.flatMap fun profile =>
     #[s!"Generated.Merged.Applicability_{profile}", s!"Generated.Merged.Checks_{profile}"]
@@ -99,12 +100,15 @@ private def checkProfiles (configured : Generator.ConfiguredCheck) (target : Tar
   let some tx := plan.modules[1]? | throw (IO.userError "missing transaction source")
   check "the merged spend receives the selected V3 program and its hash"
     ((types.source.splitOn (reprStr target.compiledCode)).length == 2 &&
-     (tx.source.splitOn "abbrev spend := Formal.Universal.TxModels.TxM020.spend targetScriptHash").length == 2)
+     (tx.source.splitOn "abbrev spend := Formal.Universal.TxModels.TxM024.spend targetScriptHash").length == 2)
   check "the merged obligations retain the registered property and model snapshots"
     (plan.propertyDefinition == some configured.context.propertyDefinition &&
-     plan.jobs.all fun job => job.propertyId == "UP-012" && job.txModelId == some "TxM-020" &&
+     plan.jobs.all fun job => job.propertyId == "UP-012" && job.txModelId == some "TxM-024" &&
        job.binding == some configured.context.binding && job.expected == .valid &&
        !job.optionalBranch && job.branchGroup.isNone)
+  let hints := if expected.contains "shared" then #[]
+    else Preparation.Compatibility.SimpleRecord.hints target
+  let arguments := hints.foldl (fun acc tag => acc ++ " " ++ toString tag) ""
   for profile in expected do
     let #[main, support] := plan.jobs.filter (·.component == some profile)
       | throw (IO.userError s!"missing or duplicate signer obligations for {profile}")
@@ -121,26 +125,28 @@ private def checkProfiles (configured : Generator.ConfiguredCheck) (target : Tar
     for (job, defn) in [(main, "statement"), (support, "applicability")] do
       let some source := plan.modules.find? (·.name == job.moduleName)
         | throw (IO.userError s!"missing module {job.moduleName}")
-      let proof := s!"theorem {job.name} :\n    {job.statement} := by\n  unfold Formal.Universal.Properties.UP012.{defn}\n  verifyUP012\n"
+      let proof := s!"theorem {job.name} :\n    {job.statement} := by\n  unfold Formal.Universal.Properties.UP012.{defn}\n  verifyUP012{arguments}\n"
       check s!"{job.name} carries the expected generated declaration" ((source.source.splitOn proof).length == 2)
 
 private def checkMergedRegistration : IO Unit := do
-  let model : Model := ⟨"Formal.Universal.TxModels.Definitions.TxM020", TxModels.TxM020.runnable⟩
-  let id : CheckId := ⟨"UP-012", 1, "TxM-020"⟩
+  let model : Model := ⟨"Formal.Universal.TxModels.Definitions.TxM024", TxModels.TxM024.runnable⟩
+  let id : CheckId := ⟨"UP-012", 1, "TxM-024"⟩
   let catalogue ← IO.ofExcept (← Catalogue.load #[property UP012.run] #[model])
   check "a single v1 registration retains the full CEK allowance"
     (catalogue.checks == #[id] && UP012.run.fuel == 1000000)
   for old in historicalModels do
     check "historical IDs cannot silently select the merged domain"
       ((catalogue.loadCheck {id with modelId := old.runnable.metadata.id}).toOption.isNone)
+  check "the previous merged ID cannot silently select the timed domain"
+    ((catalogue.loadCheck {id with modelId := "TxM-020"}).toOption.isNone)
   check "an unregistered version cannot select this binding"
     ((catalogue.loadCheck {id with definitionVersion := 2}).toOption.isNone)
   let configured ← IO.ofExcept (catalogue.loadCheck id)
   let vesting := #["claim", "cancel", "shared"]
-  let keyDatum := #["keyDatum", "shared"]
+  let keyDatum := #["keyDatum", "timed"]
   let projects := "Formal/Universal/Workflow/Tests/Projects/"
   for (folder, profiles) in [("vault", keyDatum), ("linear-vesting", vesting),
-      ("distribution-receipt", #["shared"]), ("quorum-certificate", #["shared"])] do
+      ("distribution-receipt", #["timed"]), ("quorum-certificate", #["timed"])] do
     let name := folder.replace "-" "_"
     let input ← IO.ofExcept ((← Input.read (projects ++ folder ++ "/plutus.json") s!"{name}.{name}").mapError toString)
     checkProfiles configured input.target profiles
@@ -150,16 +156,26 @@ private def checkMergedRegistration : IO Unit := do
   let vault ← IO.ofExcept ((← Input.read (projects ++ "vault/plutus.json") "vault.vault").mapError toString)
   let some spend := vault.target.handlers.find? (·.purpose == some .spend)
     | throw (IO.userError "missing vault spend handler")
+  check "the generic redeemer generates no schema hints" (UP012.run.witnessTags vault.target).isEmpty
+  check "the pinned vesting route gets no proof hints"
+    (UP012.run.witnessTags reference.target).isEmpty
   -- Structural eligibility uses the spending schema. Only vesting requires a sole declared purpose.
   let mint := {spend with purpose := some .mint}
   checkProfiles configured {vault.target with name := reference.target.name, handlers := #[spend, mint]} keyDatum
-  checkProfiles configured {reference.target with handlers := reference.target.handlers.push mint} #["shared"]
-  checkProfiles configured {vault.target with handlers := #[{spend with datum := none}]} #["shared"]
-  checkProfiles configured {vault.target with definitions := none} #["shared"]
-  checkProfiles configured {vault.target with handlers := #[spend, spend]} #["shared"]
+  checkProfiles configured {reference.target with handlers := reference.target.handlers.push mint} #["timed"]
+  checkProfiles configured {vault.target with handlers := #[{spend with datum := none}]} #["timed"]
+  checkProfiles configured {vault.target with definitions := none} #["timed"]
+  checkProfiles configured {vault.target with handlers := #[spend, spend]} #["timed"]
+  let actions ← IO.ofExcept ((← Input.read "Formal/Universal/Properties/Tests/TwoActions/blueprint.json"
+    "action_gate.action_gate").mapError toString)
+  checkProfiles configured actions.target #["timed"]
+  check "fieldless action suggestions preserve tags outside keyDatum"
+    (UP012.run.witnessTags actions.target == #[0, 1, 0, 0, 1])
   for name in ["controller_gate", "missing_signature", "never_accept"] do
     let control ← IO.ofExcept ((← Input.read (inputs ++ "reusable.json") s!"{name}.{name}").mapError toString)
     checkProfiles configured control.target keyDatum
+    check "a narrow key-datum component coexists with numeric timed hints"
+      (UP012.run.witnessTags control.target == #[0, 1, 0, 0])
   let parameter : ArgumentDescription := {schema := .null, title := none, description := none}
   for target in [{vault.target with plutusVersion := "v2"}, {vault.target with parameters := some #[parameter]},
                  {vault.target with handlers := #[mint]}] do
@@ -218,7 +234,7 @@ def runTests : IO Unit := do
   checkHistoricalRegistration
   checkMergedRegistration
   SharedActions.run
-  IO.println "Declarative UP-012 checks passed for TxM-020, legacy bindings, action replays and linked applicability."
+  IO.println "Declarative UP-012 checks passed for TxM-024, legacy bindings, action replays and linked applicability."
 
 end Formal.Universal.Properties.UP012.Tests
 

@@ -1,12 +1,32 @@
-import Blaster
+import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.Properties.UP000.Definition
-import Formal.Universal.TxModels.Definitions.TxM016
+import Formal.Universal.Properties.SpendingSearch
 import PlutusCore.UPLC
 
 namespace Formal.Universal.Properties.UP000
-open PlutusCore.UPLC.CekMachine (State)
+open PlutusCore.UPLC.CekMachine (State cekExecuteProgram)
+open CardanoLedgerApi.IsData.Class (toTerm)
+open PlutusCore.UPLC.Term (Program)
+open Support (noRawUnit trySolverCertificate)
 open CardanoLedgerApi.V3 (ScriptContext)
-open Formal.Universal.TxModels.TxM016 (Leaves candidates twoKeyPayments)
+open TxModels.TxM023 (Leaves)
+
+/-- The existential still ranges over all TxM-023 leaves. -/
+abbrev suggestions := SpendingSearch.acceptanceCandidates
+
+open SpendingSearch (RecordPayment funded)
+
+abbrev fundedLayout? := SpendingSearch.fundedLayout?
+
+/-- Funding the fee separately leaves the full input amount for one payment.
+    The declared action restriction is local to this witness search. -/
+private theorem ofFunded (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
+    (ctx : Leaves → ScriptContext) (ctor : Nat) (slots : List (Option Nat)) (actions : List Nat)
+    (h : ∃ p : RecordPayment, actions.any (fun i => p.tag == Int.ofNat i) = true ∧
+      valid (ctx (funded ctor slots p)) = true ∧ accepts (ctx (funded ctor slots p))) :
+    statement valid accepts ctx :=
+  let ⟨p, _, hv, ha⟩ := h
+  ⟨funded ctor slots p, hv, ha⟩
 
 private structure PaymentAmounts where
   ownAda : Int
@@ -15,7 +35,7 @@ private structure PaymentAmounts where
   firstAda : Int
 
 private def PaymentAmounts.leaves (p : PaymentAmounts) : Leaves :=
-  twoKeyPayments p.ownAda p.fee p.validFrom p.firstAda
+  ⟨TxModels.TxM016.twoKeyPayments p.ownAda p.fee p.validFrom p.firstAda, none⟩
 
 private def twoPaymentContext (ctx : Leaves → ScriptContext) (p : PaymentAmounts) : ScriptContext :=
   ctx p.leaves
@@ -34,30 +54,62 @@ private theorem unitSound (s : State) (h : isUnit s = true) : s = .Halt (.VCon .
   unfold isUnit at h
   split at h <;> first | rfl | contradiction
 
+/-- Every serialized script context is a Plutus datum. A proof of bounded
+    nonacceptance on all raw data excludes every modeled acceptance witness. -/
+private theorem noWitness {A : Type} (p : Program) (fuel : Nat)
+    (valid : ScriptContext → Bool) (ctx : A → ScriptContext)
+    (none : noRawUnit p fuel) :
+    ¬ statement valid (fun c => cekExecuteProgram p [toTerm c] fuel = .Halt (.VCon .Unit)) ctx :=
+  fun ⟨_, _, accepted⟩ => none _ accepted
+
+open Lean Elab Tactic Meta in
+def tryNoWitness : TacticM Bool := do
+  let attempt ← `(tactic| refine (iff_false_intro
+    (noWitness _ _ _ _ (by unfold noRawUnit; intro d; blaster))).2 ?_)
+  trySolverCertificate attempt ``False "UP-000 auxiliary nonacceptance proof"
+
 open Lean Elab Tactic in
-/-- Prove UP-000 by exhibiting a model-valid transaction that reaches unit on
-the supplied program at its declared bound. After the concrete examples, try
-symbolic two-payment transactions, then the entire original family. -/
-elab "verifyUP000" : tactic => do
-  for n in [:candidates.length] do
+private def tryPayment (attempt : TSyntax `tactic) : TacticM Bool := do
+  let before ← saveState
+  let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+    evalTactic attempt
+    unless (← getUnsolvedGoals).isEmpty && !(← getThe Core.State).messages.hasErrors do
+      throwError "incomplete symbolic witness search"
+  unless solved do before.restore
+  return solved
+
+open Lean Elab Tactic in
+/-- Concrete and symbolic witnesses suffice for existence. If both searches
+    miss, retain bounded nonacceptance and the complete original family. -/
+elab "verifyUP000" tags:num* : tactic => do
+  let hints := tags.toList.map (·.getNat)
+  let inputs := quote hints
+  for n in [:(suggestions hints).length] do
     let i := Syntax.mkNumLit (toString n)
-    let attempt ← `(tactic| exact ⟨candidates[$i]'(by decide),
+    let attempt ← `(tactic| exact ⟨(suggestions $inputs)[$i]'(by decide),
       by native_decide, unitSound _ (by native_decide)⟩)
     let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
       evalTactic attempt
       unless (← getGoals).isEmpty do throwError "incomplete witness"
     if solved then
-      logInfo m!"UP-000 TxM-016 verified native witness {n}"
+      logInfo m!"UP-000 TxM-023 verified native witness {n}"
       return
-  let before ← saveState
-  let solved ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-    evalTactic (← `(tactic| apply ofTwoPayments; unfold statement; blaster))
-    unless (← getUnsolvedGoals).isEmpty do throwError "incomplete symbolic witness search"
-  if solved then
-    logInfo "UP-000 TxM-016 proved existence in the symbolic two-payment search"
+  if let some (ctor, slots, actions) := fundedLayout? hints then
+    -- Bound only this extra Z3 query. An undetermined result restores the
+    -- original goal for the existing searches at the same CEK allowance.
+    let attempt ← `(tactic|
+      (apply ofFunded _ _ _ $(quote ctor) $(quote slots) $(quote actions)
+       dsimp only [funded, List.map]
+       blaster (timeout: 5)))
+    if ← tryPayment attempt then
+      logInfo "UP-000 TxM-023 proved existence in the symbolic funded record search"
+      return
+  if ← tryPayment (← `(tactic| (apply ofTwoPayments; unfold statement; blaster))) then
+    logInfo "UP-000 TxM-023 proved existence in the symbolic two-payment search"
     return
-  -- Discard diagnostics from the subfamily before checking the full existential.
-  before.restore
-  logInfo "UP-000 TxM-016 searching the full model"
+  if ← tryNoWitness then
+    logInfo "UP-000 TxM-023 proved no serialized input can reach unit"
+  else
+    logInfo "UP-000 TxM-023 searching the full model"
   evalTactic (← `(tactic| blaster))
 end Formal.Universal.Properties.UP000

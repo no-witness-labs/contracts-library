@@ -33,9 +33,13 @@ independently establish reliance on staking credentials.
 
 ## Action families and interpretation
 
-[Run.lean](Run.lean) selects one [TxM-021](../../TxModels/Definitions/TxM021.lean)
-pairing per admitted program. Every profile has its own applicability check
-and implication under one 300-second deadline for the pairing.
+[Run.lean](Run.lean) selects one [TxM-022](../../TxModels/Definitions/TxM022.lean)
+pairing per unparameterized Plutus V3 program with a spending handler.
+Every profile checks its own applicability and implication. All profiles
+in a pairing share a 300-second executor deadline.
+
+For the five pinned spending programs, TxM-022 keeps every
+[TxM-021](../../TxModels/Definitions/TxM021.lean) profile below.
 
 | Profiles | Scope |
 | --- | --- |
@@ -51,6 +55,66 @@ If every profile is inapplicable, the CLI counts the pairing as SKIPPED and the
 saved obligations explain why. Unsupported compiled programs have no generated
 obligations. A timeout or missing observation leaves the affected claim open.
 
+### Other spending programs
+
+The `shared` profile uses [TxM-016](../../TxModels/Definitions/TxM016.lean).
+It binds the script input and matching outputs to the supplied program hash.
+It varies raw datum and redeemer data, signers, the validity start, values
+and destinations. It permits one optional fee input, one or two balanced
+outputs and at most one asset in addition to ADA. The result covers the
+program on this family. It gives no separate verdict for each redeemer tag.
+
+The [shared verifier](SharedVerify.lean) first tries a single script return.
+It can also try [records derived from the declared types](../SpendingSearch.lean)
+when the datum has one to three supported fields and the redeemer has
+fieldless constructors. A record must pass the same validity, acceptance,
+redirect and mutation checks. An example can establish applicability or
+refute the implication.
+
+For a datum with a byte string, a list of byte strings and an integer,
+and fieldless actions 0 and 1, the shared claim can try a
+[signer loop comparison](SignedTransition.lean). Two sample executions
+suggest where to find the loop. Lean must then check all proposed transitions
+against the supplied program, including malformed inputs and arbitrary signer
+lists. The comparison charges the same number of CEK steps on both paths.
+It handles a first script output whose stake changes and a first key payment
+whose acceptance survives redirecting later outputs.
+
+The generated claim for this shape allows 8,000,000 Lean heartbeats.
+This setting covers proof elaboration only. The CEK bound stays at 1,000,000
+steps and the pairing deadline stays at 300 seconds. A missed or unproved
+comparison leaves the original goal available to the other proof attempts.
+
+For a byte string followed by three integers and a single fieldless action
+at tag zero, the [scheduled signer proof](../ScheduledSigner.lean) can
+exclude redirect rejection. Both the claim and its guard receive the same
+8,000,000-heartbeat allowance. The schema and a sample execution guide
+selection only. The proof must cover malformed inputs, the three schedule
+comparisons, all signer lists and arbitrary output replacements at equal
+fuel. The datum tag and trailing fields remain unrestricted. A successful
+exclusion makes the shared check inapplicable. The same redirect premise
+is checked separately for UP-008, UP-011 and UP-014.
+
+Another [sufficient condition](FirstStake.lean) proves
+explicit rejection for two kinds of first output. The first pays a key.
+The second returns to the script with a staking credential. An error
+within 1,024 steps persists to the original 1,000,000-step bound.
+The positive verdict still requires an independent applicability witness.
+
+Alternatively, [output independence](../../TxModels/SharedOutputs.lean) proves
+that replacing the output list preserves acceptance. This rules out the
+redirect guard. The proof covers both possible input counts.
+
+A [signer search proof](../SignerLoop.lean) can establish this independence
+even when the signers form an arbitrary list. It finds a possible loop,
+checks the entry, every iteration and both exits on the supplied program,
+and proves that the two executions reach the same state at the same cost.
+It also proves explicit errors for inputs outside the recognized shapes.
+The CEK allowance stays fixed. When an attempt misses, the full goal
+remains available under the same deadline. A timeout leaves it unresolved.
+
+### Reading the result
+
 A supported FAIL on any profile refutes the rule on the union. The
 [example replays](Tests/Examples.lean) compare the same staking change on a
 single Rotate output and on two continuations. The former explicitly rejects
@@ -59,7 +123,8 @@ narrower universal open. The [stake-preservation rule](StakePreservation.lean)
 in [issue #28](https://github.com/no-witness-labs/contracts-library/issues/28)
 separately compares each selected return with the spent input.
 
-The [profile proofs](Tests/ContinuationFamilies.lean) preserve earlier
+The [routing proofs](Tests/SharedProfiles.lean) preserve the chosen context
+and applicability per profile. The [pinned proofs](Tests/ContinuationFamilies.lean) preserve earlier
 transactions, the redirect and every staking change. The [proof method](Verify.lean)
 checks concrete evidence on the actual program and falls back to the full
 formula if it cannot establish the required result. Native checks trust Lean's
@@ -92,7 +157,20 @@ expected primary and applicability observations are both Valid, producing a
 test-only PASS. The control retains its actual compiled input and script hash
 under a distinct test identity, with official property/binding metadata cleared.
 It does not add another official UP-007 combination.
-Use `--control` to run this compiled control separately.
+Use `--control` to run the historical Claim test. To exercise TxM-022 on
+the same compiled fixture from `formal/`, run the shared check.
+
+```sh
+./plutus-upv run Formal/Universal/Properties/UP007/Tests/Standalone/Inputs/control.json --check UP-007
+```
+
+The signer search regression should report `shared  NOT APPLICABLE`.
+The saved obligations must show Valid for the implication and Falsified
+for its applicability.
+
+```sh
+./plutus-upv run Formal/Universal/Workflow/Tests/UP012/Inputs/reusable.json --validator controller_gate.controller_gate --check UP-007
+```
 
 The standalone guide preserves the original formulas, attribution, dependency
 pins, and measured results. Those historical observations do not establish a

@@ -49,4 +49,18 @@ example : statement validScriptContext (accepts 0) (rejects 0) (fun _ : Leaves =
   unfold statement
   verifyUP013
 
+-- A nested tactic may leave the expected residual while reporting an
+-- error. That attempt must not survive or contaminate the fallback.
+open Lean Elab Tactic in
+elab "checkFailedReduction" : tactic => do
+  let original ← getGoals
+  let failed ← `(tactic| (apply id; run_tac Lean.logError "failed auxiliary proof"))
+  if ← checkedResidual failed ``True then throwError "accepted an erroneous proof"
+  unless original == (← getGoals) do throwError "changed the original goal"
+
+#guard_msgs in
+example : True := by
+  checkFailedReduction
+  trivial
+
 end Formal.Universal.Properties.UP013.Tests.CandidateRouting

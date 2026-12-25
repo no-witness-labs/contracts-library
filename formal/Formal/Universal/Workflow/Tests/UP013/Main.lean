@@ -166,16 +166,27 @@ def run : IO Unit := do
   NegativeControl.run
   IO.println "UP013 whole-workflow checks passed."
 
-/-- Regenerate the historic shared declaration or the merged shared component
-    using the model identity in the recorded run. -/
+/-- Regenerate only the declaration shape of the recorded rejecting control.
+    TxM-018 used the shared profile on every target and had no timed profile. -/
 def checkSharedVacuity (root : System.FilePath) : IO Unit := do
-  let id ← VacuityControl.recordedModel root "UP-013" Fixture.merged.modelId
+  let id ← VacuityControl.recordedModel root "UP-013" Fixture.merged.modelId #["TxM-018"]
   if id == Fixture.merged.modelId then
     VacuityControl.checkRun "UP-013" Fixture.property root Fixture.model
   else
     let historical := { Fixture.property.run with
-      models := #[{ id := "TxM-016" }], components := fun _ => #[] }
-    VacuityControl.checkRun "UP-013" { Fixture.property with run := historical } root
+      models := #[{ id }]
+      witnessTags := fun _ => #[]
+      proofFor := fun _ _ => none
+      components := fun model =>
+        if id == "TxM-016" then #[] else
+          ((Fixture.property.run.components model).filter (·.name != "timed")).map fun c =>
+            { c with appliesTo := fun _ => true } }
+    let old := { Fixture.property with run := historical }
+    if id == "TxM-016" then VacuityControl.checkRun "UP-013" old root
+    else
+      let prior : Declarative.Model :=
+        ⟨"Formal.Universal.TxModels.Definitions.TxM018", Formal.Universal.TxModels.TxM018.runnable⟩
+      VacuityControl.checkRun "UP-013" old root prior
 
 end Formal.Universal.Workflow.Tests.UP013
 

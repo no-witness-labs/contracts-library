@@ -27,21 +27,22 @@ def planFor (propertyId : String) (p : Declarative.Property) (blueprint : System
 
 /-- Read one supported v1 pairing from the run index. Older runs can also
     contain separate specialised checks for the same target. -/
-def recordedModel (root : System.FilePath) (propertyId mergedId : String) : IO String := do
+def recordedModel (root : System.FilePath) (propertyId mergedId : String)
+    (previous : Array String := #[]) : IO String := do
   let index ← IO.ofExcept (Json.parse (← IO.FS.readFile (root / "run.json")))
   let validators ← IO.ofExcept (index.getObjValAs? (Array Json) "validators")
   let #[target] := validators.filter (fun v =>
       (v.getObjValAs? String "name").toOption == some selector)
     | throw (IO.userError "expected one never_accept validator in the retained run index")
   let checks ← IO.ofExcept (target.getObjValAs? (Array Json) "checks")
-  let supported := #["TxM-016", mergedId]
+  let supported := #["TxM-016", mergedId] ++ previous
   let rows := checks.filter fun row =>
     let prop := row.getObjVal? "property"
     (prop >>= (·.getObjValAs? String "id")).toOption == some propertyId &&
     (prop >>= (·.getObjValAs? Nat "definition_version")).toOption == some 1 &&
     (row.getObjValAs? String "tx_model").toOption.any supported.contains
   let #[row] := rows | throw (IO.userError
-    s!"expected one shared {propertyId} v1 check (TxM-016 or {mergedId}); found {rows.size}")
+    s!"expected one shared {propertyId} v1 check from {supported}, found {rows.size}")
   let id ← stringField row "tx_model"
   let expected := s!"validators/{selector}/{propertyId}-v1-{id}/check-result.json"
   check "the index selects a completed shared-model check at its recorded path"

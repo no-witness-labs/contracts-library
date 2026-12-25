@@ -45,7 +45,9 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 | `components` | Named property goals with optional applicability, context specialization and a target-specific exclusion |
 | `fuel` | Positive CEK-step bound used in `{fuel}` argument placeholders |
 | `proofFor` | Select an optional proof module and tactic for a specific target and job. The generated check imports it only where selected. |
+| `declarationHeartbeats` | Optionally set a positive Lean heartbeat limit for one theorem. Other theorems keep their defaults. This leaves CEK fuel and the pairing deadline unchanged. |
 | `proofTactic` | Optional tactic identifier for the unfolded obligation. Defaults to `blaster`. UP-000 can prove existence by native reduction and record the checked candidate index. |
+| `witnessTags` | Optional numeric arguments for proof search. Every selected tactic, including a `proofFor` override, must accept the tags in order. The default adds no arguments. |
 | `theoremPrefix`, `theoremSuffix` | Generated obligation names; suffix defaults to the context-builder name |
 | `scope` | Shared explanation recorded with the generated jobs |
 | `skipReason` | Optional target/model exclusion after model admission |
@@ -63,7 +65,7 @@ Components without a support goal also get their own checks module.
 | A component's `skipReason` returns a reason | The component appears as SKIPPED without proof jobs. |
 | An optional branch has a valid implication and a falsified linked witness goal | The assessor records both observations and marks the branch NOT APPLICABLE. |
 
-For example, when all TxM-021 profiles prove inapplicable, the CLI counts
+For example, when all selected TxM-022 profiles prove inapplicable, the CLI counts
 the pairing under SKIPPED. Its [saved obligations](../Docs/USER-GUIDE.md#read-the-terminal-and-run-files)
 show both observations for each profile.
 

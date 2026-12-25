@@ -66,8 +66,11 @@ independently establish reliance on either field or on asset composition.
 
 ## Action families
 
-[Run.lean](Run.lean) checks the same [TxM-021 profiles](../UP007/README.md#action-families-and-interpretation)
-as UP-007. Each profile checks its own four premises within a shared 300-second
+[Run.lean](Run.lean) selects [TxM-022](../../TxModels/Definitions/TxM022.lean)
+for each unparameterized Plutus V3 program with a spending handler.
+The five pinned programs keep their [TxM-021 profiles](../UP007/README.md#action-families-and-interpretation).
+Other programs use one `shared` profile.
+Each profile checks its own four premises within a shared 300-second
 deadline per pairing. A supported failure on one profile refutes the rule on
 the union. When all profiles have unreachable guards the terminal counts the
 pairing as SKIPPED. The recorded obligations distinguish proved inapplicability
@@ -81,6 +84,45 @@ check both vesting programs and quorum Rotate against valid changes and repeated
 input references. Native computation trusts the Lean compiler. Blaster results
 retain the `blasterProven` SMT assumption. The result concerns the fixed asset
 and bounded family. Model validity alone cannot establish ledger reachability.
+
+## Shared spending
+
+The [shared profile](Tests/SharedProfiles.lean) uses [TxM-016](../../TxModels/Definitions/TxM016.lean).
+It binds the target script hash and varies the raw datum, redeemer, signers,
+values and destinations. The baseline permits an optional fee input and
+one or two balanced outputs with at most one non-ADA asset. A verdict covers
+this family without identifying individual actions.
+
+The [shared verifier](SharedVerify.lean) tries a single script return and
+can also use [declared records](../UP007/README.md#other-spending-programs).
+Both routes check the funding edit. A concrete example can establish
+applicability or refute the rule.
+A PASS needs an independent witness and a proof for all eligible inputs,
+funding references and lovelace amounts.
+
+The [value comparison](HeadValue.lean) can use the same
+[signed transition proof](../UP007/SignedTransition.lean) as UP-007.
+It permits different input and output tails to account for the funding
+input and change payment. A key payment first would preserve acceptance
+under redirect, contradicting the guard. At a script payment, the two
+executions spend equal fuel on the signer list. The extra asset changes
+the first value, so the changed execution errors before the accepted
+original could finish. The proof checks the supplied program and the
+whole shared family. Eligible claims use the same declaration-local Lean
+heartbeat setting as UP-007. CEK fuel and the pairing deadline stay fixed.
+
+The alternative [first-output proof](FirstJunk.lean)
+requires an explicit error if the first output pays a key. This forces
+accepted baselines to return to the script first. The proof then checks
+that adding the asset to that output causes an explicit error. For a valid
+change, any existing policy must sort before `zzzzjunk`. An error within
+2,048 steps persists to the original 1,000,000-step bound.
+
+A proof that replacing outputs preserves acceptance rules out the redirect
+guard. The [shared verifier helpers](../SharedContinuation.lean) can prove
+this directly or by checking the cost and result of a signer search.
+If these attempts miss, the full goal remains available within the same
+deadline. A timeout leaves the result unresolved.
 
 ## Tests and provenance
 
@@ -105,14 +147,25 @@ own input and requires the first output to keep its script payment credential
 and contain zero of exactly `zzzzjunk` / `zzzzjunk`. It checks that asset's
 quantity, not the number of token entries. The original vested policy `policyA`
 differs from the junk policy, even if the symbolic vested name equals `zzzzjunk`.
-The control retains the model, mutation, four premises, and CEK bound. Its
-expected primary and applicability observations are both Valid, producing a
-test-only PASS.
+The historical Claim control retains the model, mutation, four premises and
+CEK bound. It expects Valid for both the primary and applicability checks,
+producing a test-only PASS.
 
 The control retains its actual compiled input and script hash under a distinct
 test identity. Official property/binding metadata is null, and the original
 vesting input is retained separately as reference-only evidence. The control
 adds no official UP-008 combination. Use `--control` to run it separately.
+
+The [shared examples](Tests/SharedExamples.lean) replay the enforcing program
+and `output_dependent` on three layouts. With one return, both accept the
+baseline and reject the redirect. Only `enforcing` rejects the funded change.
+To run the registered TxM-022 check on each program, use these commands
+from `formal/`.
+
+```sh
+./plutus-upv run Formal/Universal/Properties/UP008/Tests/Standalone/Inputs/control.json --check UP-008
+./plutus-upv run Formal/Universal/Properties/UP010/Tests/Standalone/Inputs/control.json --check UP-008
+```
 
 The standalone guide preserves the original formulas, attribution, dependency
 pins, and measured results. Those historical observations do not establish a

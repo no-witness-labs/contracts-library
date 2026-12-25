@@ -63,7 +63,7 @@ private def checkObservation (manifest : Json) (observation : Executor.ObservedR
      (job.getObjValAs? (Array String) "issues").toOption == some #[])
   let messages ← (← IO.ofExcept (job.getObjVal? "diagnostics" >>= Json.getArr?)).mapM fun diagnostic =>
     stringField diagnostic "message"
-  let prefixText := "UP-000 TxM-016 verified native witness "
+  let prefixText := "UP-000 TxM-023 verified native witness "
   let witnesses := messages.filter (·.startsWith prefixText)
   if observation == .valid then
     let #[message] := witnesses | throw (IO.userError "UP000: expected one native witness in the positive fixture")
@@ -77,7 +77,7 @@ private def checkObservation (manifest : Json) (observation : Executor.ObservedR
 
 private def executed (blueprint selector : String) (status : Assessor.Status)
     (observation : Executor.ObservedResult) : IO Unit := do
-  startCase s!"UP000: {selector} acceptance existence" s!"one {status.label} check on TxM-016"
+  startCase s!"UP000: {selector} acceptance existence" s!"one {status.label} check on TxM-023"
     "Catalogue.loadCheck -> App.Run.runWith -> Engine.verifyOne" 300000
   let run ← runApp blueprint selector
   let some result := run.validators[0]!.checks[0]!.result | throw (IO.userError "UP000: missing result")

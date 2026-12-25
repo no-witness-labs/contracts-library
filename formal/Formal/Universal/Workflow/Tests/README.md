@@ -100,24 +100,25 @@ lake exe workflow_review_tests
 
 | Scenario | Coverage | Definition/model source |
 | --- | --- | --- |
-| [UP000](UP000/README.md) | Target-bound spending existence, retained output and an always-error control | Native UP-000, TxM-016 and compiled spending fixtures |
+| [UP000](UP000/README.md) | Target-bound spending existence, retained output and an always-error control | Native UP-000, TxM-023 and compiled spending fixtures |
 | [UP001](UP001/README.md) | Passing and failing vaults, invalid input, and timeout | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP001` and fixed demo inputs |
-| [UP004](UP004/README.md) | Native rejection existence, target-bound action replays and permissive control | Native UP-004 and TxM-016 |
+| [UP004](UP004/README.md) | Native rejection existence, target-bound action replays and permissive control | Native UP-004 and TxM-023 |
 | [UP007](UP007/README.md) | Native app/engine Claim staking-credential rejection with expected official FAIL, linked applicability, retained output, skip paths, and compiled stake-enforcing control PASS | Historical UP-007 with TxM-007 and the original UP012 fixture |
 | [UP008](UP008/README.md) | Native app/engine Claim fixed-junk rejection with expected official FAIL, linked applicability, retained output, skip paths, and compiled exact-asset enforcing control PASS | Historical UP-008 with TxM-007 and the original UP012 fixture |
 | [UP011](UP011/README.md) | Native app/engine Claim payment-credential rejection, linked applicability, retained output, skip paths, and the compiled address-ignoring control | Historical UP-011 with TxM-007 and the original UP012 fixture |
 | [UP012](UP012/README.md) | Four original vesting propositions, native TxM-009 vault and reusable preparation checks, unsupported-profile handling, and a semantic negative control | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP012` plus test-owned vesting and vault profiles |
-| [UP013](UP013/README.md) | Native app/engine fully unbounded-range rejection, linked applicability, retained output, pinned vesting and shared-model controls | Native UP-013 on TxM-018 with separate Claim, Cancel and shared component results |
+| [UP013](UP013/README.md) | Native app/engine fully unbounded-range rejection, linked applicability, retained output, pinned vesting and shared-model controls | Native UP-013 on TxM-024 with separate Claim, Cancel, shared and timed profile checks |
 | [UP014](UP014/README.md) | Native app/engine Claim empty-list datum rejection, linked applicability, retained output, skip paths, and the compiled datum-ignoring control | Historical UP-014 with TxM-007 and the original UP012 fixture |
 | [UP015](UP015/README.md) | Claim output swap, nonidentity applicability, shared-model app scenarios, unsupported-profile handling, and a counterfactual rejection control | `Formal.Universal.Workflow.Tests.Legacy.Candidates.UP015`, native TxM-007, and shared test-only linear-vesting preparation |
 
 The UP001/UP012 scenario harnesses preserve the old report contract through the internal legacy fixture driver.
 UP000, UP004, UP007, UP008, UP011, UP013, and UP014 use the native catalogue and app with `UP012/Inputs/plutus.json`.
 The historical UP007, UP008, UP011 and UP014 scenarios retain TxM-007 Claim
-and the original compiler exclusion. The current [TxM-021 selection tests](../../Properties/Tests/ContinuationSelection.lean)
-cover all four validator examples and both vesting programs. UP000 and UP004 use TxM-016.
-UP013 runs the TxM-018 shared profile on both vesting artifacts alongside its
-pinned Claim and Cancel profiles. Public CLI runs remain separate from these automated app scenarios.
+and the original compiler exclusion. The [continuation selection tests](../../Properties/Tests/ContinuationSelection.lean)
+cover all four validator examples and both vesting programs. UP000 and UP004 use TxM-023.
+UP012 and UP013 use TxM-024. Both vesting artifacts keep Claim, Cancel and
+`shared`. Other admitted programs get `timed`. Public CLI runs remain
+separate from these automated app scenarios.
 The legacy UP015 v1 scenario reuses the original fixture and TxM-007.
 The active UP-015 v2 suite qualifies all eight TxM-019 actions.
 

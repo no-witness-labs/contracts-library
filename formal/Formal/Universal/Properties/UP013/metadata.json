@@ -16,13 +16,14 @@
       "The check tests one range policy. Its suitability for an action depends on the action specification."
     ],
     "preconditions": [
-      "TxM-018 admits unparameterized Plutus V3 spending programs. The shared profile uses the supplied target's script hash. Two pinned linear-vesting programs with a sole spend handler also admit the Claim and Cancel profiles.",
+      "TxM-024 admits unparameterized Plutus V3 spending programs. The shared and timed profiles use the supplied script hash. Two pinned linear-vesting programs with a sole spend handler also admit Claim and Cancel.",
       "The original is model-valid and is accepted. Its changed context must also be model-valid."
     ],
     "limitations": [
       "Claim and Cancel retain their historical transaction shapes with one signer, one vested asset and a symbolic script credential.",
-      "The shared profile has one script input, an optional ADA input, one optional asset, independent signers and one or two balanced outputs.",
-      "All three profiles start with a finite lower bound and no upper bound. The mutation replaces the range with (-infinity, +infinity), preserving every other field.",
+      "The shared and timed profiles have one script input, an optional ADA input, one optional asset, independent signers and one or two balanced outputs.",
+      "The two pinned vesting programs keep the open-ended shared profile. Other admitted programs use the timed profile with an optional exclusive end. A valid finite interval spans at least 2 ms. The timed profile includes all earlier open-ended inputs. A proof over those inputs alone does not cover the additional intervals.",
+      "The original validity range has an inclusive finite start. The mutation replaces both endpoints with (-infinity, +infinity), preserving every other field. Removing only the start gives the same change on the original open-ended intervals, but differs when the original end is finite.",
       "Explicit rejection requires an error or a non-unit halt within the CEK allowance. Each admitted profile requires its own applicability witness. A timeout leaves the affected proof open.",
       "Compiled-model validity and the CEK bound do not establish ledger inclusion, deployed applicability or a protocol requirement to use a time bound."
     ]
@@ -39,6 +40,10 @@
     {
       "label": "Property-owned model selection and admission",
       "target": "formal/Formal/Universal/Properties/UP013/Run.lean"
+    },
+    {
+      "label": "Shared, timed and pinned vesting profiles",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM024.lean"
     },
     {
       "label": "Original standalone Claim and Cancel rejection and applicability obligations",
@@ -63,6 +68,10 @@
     {
       "label": "Open workflow integration and follow-up work",
       "target": "https://github.com/no-witness-labs/contracts-library/issues/96"
+    },
+    {
+      "label": "Spending with an optional finite exclusive end",
+      "target": "formal/Formal/Universal/TxModels/Definitions/TxM023.lean"
     }
   ]
 }

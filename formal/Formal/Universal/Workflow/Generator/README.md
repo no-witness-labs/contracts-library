@@ -28,14 +28,16 @@ selects one model per property. A pairing can generate several obligations.
 
 - [UP-001](../../Properties/UP001/README.md) emits one nonacceptance
   obligation for each undeclared purpose in TxM-017.
-- [UP-012](../../Properties/UP012/README.md) generates a signer-removal check
-  and a witness goal for each eligible TxM-020 profile. Each pinned
-  vesting program gets Claim, Cancel and shared spending.
+- [UP-012](../../Properties/UP012/README.md) and [UP-013](../../Properties/UP013/README.md)
+  generate a claim and a witness goal per eligible TxM-024 profile.
+  Pinned vesting programs get Claim, Cancel and `shared`. Other admitted
+  programs get `timed`. UP-012 also checks `keyDatum` for compatible schemas.
 - [UP-011](../../Properties/UP011/README.md) and [UP-014](../../Properties/UP014/README.md)
   check the first matching output's payment credential and datum respectively.
-  TxM-021 keeps the original Claim and wider Claim separate. Each profile has
-  its own five guards and witness goal. UP-014 keeps its empty-list vesting
-  replacement on every action, including Rotate.
+  Both keep the original Claim and wider Claim separate. Each profile has
+  its own five guards and witness goal. Both use TxM-022 for shared spending
+  on other admitted programs. UP-014 keeps its empty-list vesting replacement
+  on every profile, including Rotate and shared spending.
 - [UP-015 v2](../../Properties/UP015/README.md) generates a baseline and
   permitted and forbidden reversal checks for each TxM-019 action. Each
   check links to its own applicability job.

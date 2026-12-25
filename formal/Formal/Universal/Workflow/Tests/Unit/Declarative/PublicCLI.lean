@@ -115,8 +115,8 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
     let matched := entries.filter fun row =>
       (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some property
     let #[entry] := matched | throw (IO.userError s!"expected one shared spending binding for {property}")
-    check s!"default discovery selects TxM-016 for {property}"
-      ((entry.getObjValAs? String "tx_model").toOption == some "TxM-016")
+    check s!"default discovery selects TxM-023 for {property}"
+      ((entry.getObjValAs? String "tx_model").toOption == some "TxM-023")
   let purposeChecks := entries.filter fun row =>
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-001"
   check "default discovery selects only the merged purpose model for UP-001"
@@ -124,18 +124,20 @@ private def defaultSelection (root evidence : FilePath) : IO Unit := do
   for property in #["UP-007", "UP-008", "UP-011", "UP-014"] do
     let checks := entries.filter fun row =>
       (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some property
-    check s!"default discovery selects only the continuation family for {property}"
-      (checks.map (fun row => (row.getObjValAs? String "tx_model").toOption) == #[some "TxM-021"])
+    let #[entry] := checks | throw (IO.userError s!"expected one continuation binding for {property}")
+    check s!"default discovery selects TxM-022 for {property} v1"
+      ((entry.getObjValAs? String "tx_model").toOption == some "TxM-022" &&
+       (entry.getObjVal? "property" >>= fun p => p.getObjValAs? Nat "definition_version").toOption == some 1)
   let signerChecks := entries.filter fun row =>
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-012"
   check "default discovery selects only the merged signer model for UP-012"
     (signerChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption.getD "") ==
-      #["TxM-020"])
+      #["TxM-024"])
   let rangeChecks := entries.filter fun row =>
     (row.getObjVal? "property" >>= fun p => p.getObjValAs? String "id").toOption == some "UP-013"
   check "default discovery selects only the merged range model for UP-013"
     (rangeChecks.map (fun row => (row.getObjValAs? String "tx_model").toOption.getD "") ==
-      #["TxM-018"])
+      #["TxM-024"])
   check "unapplied parameters skip every registered combination"
     (results.size == 10 && results.all fun checkResult =>
       (checkResult.getObjValAs? String "status").toOption == some "INCONCLUSIVE" &&

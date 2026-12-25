@@ -27,7 +27,7 @@ def unit : IO Unit := do
   let some source := plan.modules.find? (·.name == "Generated.Checks")
     | throw (IO.userError "UP-000: missing generated check module")
   check "the negative control uses the registered witness search and fallback"
-    ((source.source.splitOn "\n").contains "  verifyUP000")
+    ((source.source.splitOn "\n").contains "  verifyUP000 0 1 0 0")
   IO.println "UP-000 admitted the frozen rejecting control for the shared spending model."
 
 end Formal.Universal.Workflow.Tests.UP000.NegativeControl

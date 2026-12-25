@@ -236,9 +236,9 @@ program and computes the V3-tagged Blake2b-224 hash, canonicalizing lowercase
 hex rather than trusting a declared hash. [TxM009 preparation](../Preparation/TxM009.lean)
 emits native-model aliases.
 
-The [UP-012 `keyDatum` profile](../../Properties/UP012/README.md#txm-020-spending-profiles)
-uses TxM-009's input check within TxM-020. The shared spending profile can
-run even if the target's schema excludes keyDatum.
+The [UP-012 `keyDatum` profile](../../Properties/UP012/README.md#txm-024-spending-profiles)
+uses TxM-009's input check within TxM-024. Excluding `keyDatum` leaves
+the selected `shared` or `timed` spending profile available.
 
 The historical TxM-010 and TxM-011 pairings reuse these requirements. Their builders take the
 computed 28-byte script hash as an argument. The generator supplies this value

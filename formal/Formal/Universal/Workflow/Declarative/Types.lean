@@ -47,8 +47,14 @@ structure PropertyRun where
   components : Model → Array Component := fun _ => #[]
   /-- Tactic used after unfolding the property definition in a generated job. -/
   proofTactic : String := "blaster"
+  /-- Optional natural-number arguments for witness search. These affect only
+      the proof attempt, never the generated proposition or admission. -/
+  witnessTags : TargetDescription → Array Nat := fun _ => #[]
   /-- Optional compiled-program proof. Its import is confined to the selected module. -/
   proofFor : TargetDescription → CheckJob → Option ProofMethod := fun _ _ => none
+  /-- Optional positive Lean elaboration limit for one theorem. The evaluator
+      bound and the pairing deadline are independent of this setting. -/
+  declarationHeartbeats : TargetDescription → CheckJob → Option Nat := fun _ _ => none
   theoremPrefix : String
   fuel : Nat
   scope : String

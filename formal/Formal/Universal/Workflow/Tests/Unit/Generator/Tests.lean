@@ -17,13 +17,15 @@ private def target (purposes : Array Purpose := #[.spend]) : TargetDescription :
         datum := none, redeemer := none, declaredHash := none }
     parameters := none, definitions := none, compiler := none }
 
-private def componentPlan (names : Array String) (supportFirst := false) :=
+private def componentPlan (names : Array String) (supportFirst := false) (limit : Option Nat := none) :=
   let goal : Declarative.Goal := { definition := `Fixture.statement, arguments := #[] }
   let model : Declarative.Model := ⟨"Fixture.Model", Formal.Universal.TxModels.TxM001.runnable⟩
   let property : Declarative.Property := {
     runModule := "Fixture.Run", definitionModule := "Fixture.Definition", metadataPath := "fixture.json"
     run := { models := #[{ id := "TxM-001" }], theoremPrefix := "rule", statement := goal,
              fuel := 1, scope := "component generation", applicabilityFirst := fun _ => supportFirst,
+             declarationHeartbeats := fun _ job =>
+               if job.role == .property && job.component == some "first" then limit else none,
              components := fun _ => names.map fun name =>
                { name, statement := goal, applicability := goal } } }
   Declarative.generate "fixture" property model target "Generated"
@@ -42,6 +44,17 @@ private def componentModules : IO Unit := do
   let grouped ← IO.ofExcept ((componentPlan names).mapError toString)
   check "ordinary linked component claims and witnesses share a module"
     (grouped.modules.map (·.name) == #["Generated.Types", "Generated.Tx", "Generated.Checks"])
+  let limited ← IO.ofExcept ((componentPlan names false (some 700000)).mapError toString)
+  let some first := grouped.jobs.find? (fun j => j.component == some "first" && j.role == .property)
+    | throw (IO.userError "missing first claim")
+  let decl := s!"theorem {first.name} :"
+  check "a local heartbeat setting changes only the requested declaration"
+    (limited.modules.map (·.source) == grouped.modules.map (fun m =>
+      m.source.replace decl ("set_option maxHeartbeats 700000 in\n" ++ decl)) &&
+     limited.modules.map (·.source) != grouped.modules.map (·.source))
+  match componentPlan names false (some 0) with
+  | .error e => check "an unlimited heartbeat request is invalid" (e.kind == .invalidPlan)
+  | .ok _ => throw (IO.userError "zero heartbeat limit accepted")
   let separate ← IO.ofExcept ((componentPlan names true).mapError toString)
   check "each support completes before its claim and the next component"
     (separate.modules.map (·.name) == #["Generated.Types", "Generated.Tx",

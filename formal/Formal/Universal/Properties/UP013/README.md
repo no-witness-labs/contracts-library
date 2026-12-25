@@ -15,6 +15,10 @@ plutus-upv run --check UP-013
 
 ## Interpreting a failure
 
+The [eight action replays](Tests/SharedActions.lean) use the original
+open-ended TxM-016 inputs. Their accepted changes also refute the rule
+on any wider profile containing those same inputs.
+
 | Frozen example | Intended time policy | Meaning of the observed result |
 | --- | --- | --- |
 | [Vault Spend](../../Workflow/Tests/Projects/vault/validators/vault.ak) | The owner must sign. The action imposes no time condition. | Acceptance after removing the bounds is expected. |
@@ -32,20 +36,25 @@ contracts. It discusses a missing start in general. The registered mutation
 replaces **both** bounds. [Catalogue issue #34](https://github.com/no-witness-labs/contracts-library/issues/34)
 · [Vesting specification](../../../../../docs/vesting/spec.md)
 
-## TxM-018 spending profiles
+## TxM-024 spending profiles
 
 | Component | Spending family |
 | --- | --- |
 | Claim | Pinned vesting Claim with two inputs, two outputs, one signer and one vested asset. |
 | Cancel | Pinned vesting Cancel with two inputs, one output, one signer and one vested asset. |
-| Shared | Target-hash-bound input with independently varying signers, datum and redeemer, an optional ADA input, and one or two balanced outputs. |
+| `shared` | Both pinned vesting programs. The validity range has an inclusive start and no end. |
+| `timed` | Other admitted programs. The same family also permits a finite exclusive end. |
 
-The two vesting families admit the historical reference program and the frozen
-Aiken 1.1.21 example. Their script credential is a symbolic field. The shared profile uses
-the supplied program’s hash for the script input and continuations. All three
-families start with a finite lower bound and no upper bound. The mutation changes
-only the validity range. [Vesting program pins](../../TxModels/Artifacts/LinearVesting.lean)
-· [Merged spending model](../../TxModels/Definitions/TxM018.lean)
+Claim and Cancel retain symbolic script credentials on the historical
+reference and the frozen Aiken 1.1.21 example. Their ranges stay open-ended.
+The workflow selects exactly one of `shared` and `timed`.
+Both bind the target script hash and allow independent signers, datum and
+redeemer, an optional ADA input and one or two balanced outputs. A valid
+finite interval spans at least 2 ms. The mutation preserves every field
+outside the validity range.
+[Vesting program pins](../../TxModels/Artifacts/LinearVesting.lean) ·
+[Model](../../TxModels/Definitions/TxM024.lean) ·
+[Profile selection and inclusion](../Tests/TimedProfiles.lean)
 
 If a program accepts both a valid original transaction and its valid unbounded
 variant, those two executions falsify the universal on any family containing
@@ -55,32 +64,54 @@ also requires the guarded rule over its full domain and a separate applicability
 witness. The validity and CEK predicates describe the model; ledger inclusion
 and the protocol’s intended timing requirements require separate evidence.
 
-The workflow checks the admitted components in Claim, Cancel, Shared order under
-one pairing deadline. Each has a separate applicability witness and universal
-claim. A witness from any profile establishes that the union has an applicable
-input. Each component needs its own witness for a qualified PASS. A shared
-timeout leaves a completed Claim or Cancel verdict visible. On
-other spending programs the shared verdict decides the check, and the two
-vesting components appear as skipped. Historical records use TxM-007, TxM-008
-and TxM-016. [Registration](Run.lean) · [Family equivalences](Tests/Merged.lean)
+The workflow checks Claim, Cancel and `shared` on each pinned program.
+A timeout on `shared` leaves completed Claim and Cancel verdicts visible.
+Other admitted programs use `timed` and skip Claim and Cancel. Each
+component has an independent applicability check and a universal claim.
+All components share one 300-second pairing deadline.
 
-The proof tactic tries existing model inputs and checks the original program on
-both transactions. It can certify uniform explicit error after the change by
-proving that **every** changed execution reaches error within a short prefix and
-lifting that fact to the registered fuel. A symbolic two-key payment search can
-supply applicability or an accepted range change that refutes the universal. A
-proof that no serialized input reaches unit makes the conditional vacuous and
-rules out applicability. An accepted original already rules out that explanation,
-so the claim search skips the nonacceptance proof when it has checked such a
-candidate. If the other attempts miss, the solver checks the original full
-goal within the remaining wall time. A rejected sample cannot
-establish a universal PASS. Concrete reductions use Lean compiler trust.
-Symbolic proofs use Blaster/Z3 trust. [Proof tactic](WitnessSearch.lean) ·
-[Compiled action replays](Tests/SharedActions.lean)
+[Earlier profile proofs](Tests/Merged.lean) preserve TxM-007, TxM-008 and
+TxM-016 inside TxM-018. The new `timed` profile keeps every TxM-016 input
+and its exact mutation. A PASS over those earlier inputs alone leaves
+the finite intervals unverified.
 
-The [finite-lower-bound variant](LowerBound.lean) preserves upper bounds when it
-removes a finite start. Its relation to this particular fully unbounded
-replacement is checked for the historical action families. [Domain checks](Tests/Domains.lean)
+## Proof search
+
+The [proof tactic](WitnessSearch.lean) checks candidate transactions on
+the supplied program. For `timed`, the blueprint can supply additional
+[examples](../SpendingSearch.lean). This profile also tries the bounded
+record suggestions used by UP-000, including four-field datums and
+constructors with up to two supported arguments. Both jobs check their
+own premises on the compiled program. A valid accepted original with a valid
+changed context witnesses applicability. If the program also accepts the
+change, the same example refutes the claim. A rejected sample cannot
+establish a universal PASS.
+
+The tactic can prove a uniform error on all changed contexts within
+512 steps. For `timed`, a [second proof](TimedRange.lean) checks for
+explicit error within 1,024 steps on serialized inputs with both endpoints
+replaced by `rangeAlways`. A program may accept an open-ended interval with
+a finite start and still reject this replacement. Both proofs lift the
+error to the original 1,000,000-step bound. Applicability remains separate.
+
+After a concrete miss, `timed` can try a [single payment](../SpendingSearch.lean)
+with a separate fee input. For one integer and two or three byte fields,
+the amount, integer field and declared fieldless action vary. Each job
+checks its own premises on one transaction. A refutation also requires
+acceptance after replacing both endpoints on that transaction. Z3 gets up
+to five seconds for this optional query. Lean preparation and all proof
+attempts still share the pairing deadline.
+
+A separate symbolic two-key payment search can supply a witness or a refutation.
+A proof that no serialized input reaches unit rules out applicability.
+If these attempts miss, the full goal remains available under the same
+deadline. Concrete reductions trust Lean's compiler. Symbolic proofs use
+Blaster and Z3.
+
+The [lower-bound variant](LowerBound.lean) removes the finite start and
+keeps the end. It agrees with the registered replacement on the original
+open-ended ranges. With a finite end the two mutations differ. UP-013 v1
+still replaces **both** endpoints. [Domain checks](Tests/Domains.lean)
 
 ## Shared vesting proof coverage
 

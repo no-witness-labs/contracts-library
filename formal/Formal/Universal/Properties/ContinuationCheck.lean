@@ -1,6 +1,6 @@
-import Blaster
+import Formal.Universal.Support.SolverCertificate
 import Formal.Universal.TxModels.ContinuationGuards
-import Formal.Universal.TxModels.Definitions.TxM021
+import Formal.Universal.TxModels.Definitions.TxM022
 
 namespace Formal.Universal.Properties.ContinuationCheck
 
@@ -69,15 +69,8 @@ open Lean Elab Tactic Meta
 
 /-- Accept a reduction only when the proof discharges the original proposition
     up to one constant truth value. Otherwise resume the unmodified goal. -/
-private def checked (proof : Syntax) (truth : Bool) : TacticM Bool := do
-  let before ← saveState
-  let ok ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
-    evalTactic proof
-    let [g] ← getUnsolvedGoals | throwError "unfinished continuation proof"
-    unless ← isDefEq (← g.getType) (mkConst (if truth then ``True else ``False)) do
-      throwError "unexpected continuation proof result"
-  unless ok do before.restore
-  return ok
+def checked (proof : Syntax) (truth : Bool) : TacticM Bool := do
+  Support.tryReduction proof (if truth then ``True else ``False)
 
 /-- Select a proof attempt by the model's domain. The checked proof itself
     must match the generated program, bound, context and full proposition. -/
@@ -127,8 +120,17 @@ private def tryProfile (vacuous excluded refuted witnessed : Name) : TacticM Boo
     return true
   return false
 
+/-- Reduce only the dependent TxM-022 wrapper before full symbolic
+    evaluation. The original context family, parameters and guards remain
+    definitionally equal. Blaster cannot translate the profile eliminator. -/
+def unfoldProfile : TacticM Unit := do
+  let context := mkIdent ((← getCurrNamespace) ++ `context)
+  let _ ← tryTactic <| Term.withoutErrToSorry <| withoutRecover do
+    evalTactic (← `(tactic| dsimp only [$context:term, TxM022.context]))
+
 def verify (vacuous excluded refuted witnessed : Name) : TacticM Unit := do
   unless ← tryProfile vacuous excluded refuted witnessed do
+    unfoldProfile
     logInfo "Continuation checking the original full goal"
   evalTactic (← `(tactic| blaster))
 

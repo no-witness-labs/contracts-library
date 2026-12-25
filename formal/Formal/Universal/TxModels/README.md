@@ -18,7 +18,7 @@ TxModels/
   Definitions/
     TxM001.lean
     ...
-    TxM021.lean
+    TxM024.lean
 ```
 
 | File | Contents |
@@ -27,8 +27,10 @@ TxModels/
 | [Common.lean](Common.lean) | Metadata fields, context assembly, and transaction builders |
 | [SpendingShape.lean](SpendingShape.lean) | Shared spending context with one script input, an optional fee input, and one or two outputs |
 | [OrderProfiles.lean](OrderProfiles.lean) | Exact program and action selection for output checks |
+| [TimedProfiles.lean](TimedProfiles.lean) | Signer and range profile selection for the original vesting family and optional validity ends |
 | [ContinuationProfiles.lean](ContinuationProfiles.lean) | Separate narrow and wider Claim profiles and the other seven spending actions |
 | [ContinuationGuards.lean](ContinuationGuards.lean) | Proofs that original acceptance and redirect rejection cannot both hold on six action families |
+| [SharedOutputs.lean](SharedOutputs.lean) | A sufficient condition for redirect rejection to be unreachable on the shared spending family |
 | [OutputAcceptance.lean](OutputAcceptance.lean) | Acceptance for arbitrary output lists on fixed inputs |
 | [OrderActions.lean](OrderActions.lean) | Output-parametric Spend, Cancel, Update and Ratify inputs |
 | [Receipt.lean](Receipt.lean) | Two-payment receipt context and its pinned compiled program |
@@ -62,6 +64,9 @@ The model IDs and constructors below belong to the `Formal.Universal.TxModels` n
 | TxM-019 | `TxM019.context` | [TxM019.lean](Definitions/TxM019.lean) |
 | TxM-020 | `TxM020.spend` | [TxM020.lean](Definitions/TxM020.lean) |
 | TxM-021 | `TxM021.context` | [TxM021.lean](Definitions/TxM021.lean) |
+| TxM-022 | `TxM022.context` | [TxM022.lean](Definitions/TxM022.lean) |
+| TxM-023 | `TxM023.spend` | [TxM023.lean](Definitions/TxM023.lean) |
+| TxM-024 | `TxM024.spend` | [TxM024.lean](Definitions/TxM024.lean) |
 
 Each model maintains four metadata fields: `id`, `title`, `plutus_version`, and
 `description`. Its `metadata` declaration stays in the same file as its constructor.
@@ -87,10 +92,19 @@ UP-001 checks the cases absent from each target’s declared handlers. The six e
 models retain their original fixed-purpose meanings for historical evidence. Spending
 schema requirements and pinned-artifact admission remain available for other models.
 
-TxM-018 uses one spending constructor for UP-013. Its shared family binds the
-script credential to the selected target. The two pinned vesting programs also
-admit Claim and Cancel with their original symbolic script credentials. Each
-admitted component has a separate applicability check within the pairing.
+TxM-024 selects one broad spending profile per program for UP-012 and UP-013.
+The two pinned vesting programs retain the open-ended `shared` profile from
+TxM-020 and TxM-018. Other admitted programs use `timed` from TxM-023.
+Both profiles bind the supplied script hash. Claim and Cancel keep their
+vesting pins and symbolic script credentials. Only UP-012 adds `keyDatum`
+for compatible schemas. [Profile selection and inclusion](../Properties/Tests/TimedProfiles.lean)
+
+TxM-023 adds an optional exclusive end to the inclusive validity start
+in TxM-016. With no end, every original input gives exactly the same context.
+An end can be any later time. The [interval proofs](../Properties/Tests/SpendingTime.lean)
+show that `validTxRange` requires at least 2 ms between start and end.
+An existing acceptance or rejection witness transfers to TxM-023. A claim
+that no such witness exists must cover the finite intervals too.
 
 Use `Formal.Universal.TxModels.Index.toJson` when a JSON consumer needs the catalogue.
 There is no separately authored model JSON list. The application checks the

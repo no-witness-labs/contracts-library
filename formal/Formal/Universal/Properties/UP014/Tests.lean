@@ -1,6 +1,9 @@
 import Formal.Universal.Properties.UP014.Run
 import Formal.Universal.Properties.UP014.Tests.Historical
 import Formal.Universal.Properties.UP014.Tests.Examples
+import Formal.Universal.Properties.UP014.Tests.SharedProfiles
+import Formal.Universal.Properties.UP014.Tests.SharedExamples
+import Formal.Universal.Properties.UP014.SharedVerify
 import Formal.Universal.Properties.Tests.ContinuationSelection
 import Formal.Universal.Properties.UP014.Tests.Parity
 import Formal.Universal.Workflow.Declarative.Catalogue
@@ -22,6 +25,27 @@ private def property (run : PropertyRun := Historical.run) : Property := {
   metadataPath := "Formal/Universal/Properties/UP014/metadata.json" }
 
 private def contains (source fragment : String) : Bool := (source.splitOn fragment).length > 1
+
+private def unrelated : PlutusCore.UPLC.Term.Program :=
+  .Program (.Version 1 1 0) (.Lam "context" (.Const .Unit))
+
+open Elab Tactic Meta in
+example : statement CardanoLedgerApi.V3.validScriptContext
+    (ContinuationCheck.accepts unrelated Support.ledgerFuel)
+    (ContinuationCheck.rejects unrelated Support.ledgerFuel) (TxModels.TxM016.spend "sample") := by
+  unfold statement
+  run_tac do
+    let before ← getGoals
+    let goal ← getMainTarget
+    let proof ← `(tactic| refine (iff_true_intro (HeadDatum.applies unrelated
+      (by checkDatumTransition unrelated) "sample" Support.ledgerFuel
+      CardanoLedgerApi.V3.validScriptContext)).2 ?_)
+    if ← ContinuationCheck.checked proof true then throwError "accepted a mismatched program"
+    unless before == (← getGoals) && goal == (← getMainTarget) do
+      throwError "a missed datum comparison changed the goal"
+  intro p c1 c2 start finish recovery _ _ redirected
+  exact False.elim (Support.acceptance_excludes_rejection unrelated _ Support.ledgerFuel
+    (by rfl) redirected)
 
 private def expectError (label : String) (kind : Generator.ErrorKind)
     (result : Except Generator.Error GenerationPlan) : IO Unit := do
@@ -175,7 +199,8 @@ private def checkHistorical : IO Unit := do
 
 def unit : IO Unit := do
   checkHistorical
-  Properties.Tests.ContinuationSelection.run (property UP014.run) "UP-014" "continuationOtherDatum"
+  SharedExamples.run
+  Properties.Tests.ContinuationSelection.run (property UP014.run) "UP-014" "continuationOtherDatum" "verifySharedDatum"
   IO.println "UP-014 historical Claim and current continuation profile checks passed."
 
 end Formal.Universal.Properties.UP014.Tests

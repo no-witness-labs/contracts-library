@@ -7,17 +7,17 @@
     "category": "universal"
   },
   "explanation": {
-    "summary": "Check rejection of a model-valid first-continuation staking change under five guards, separately for each eligible spending action.",
-    "claim": "For each selected action family, quantify over its leaves and sc : Option StakingCredential. Require baseline validScriptContext, baseline acceptance, explicit rejection after redirectContinuations, the original firstContinuation?.any staking-credential equality test against sc to be false, and validScriptContext after replacing only the first continuation's staking credential with sc. Under these five premises, the changed context must explicitly reject. A separate applicability obligation requires a witness to all five premises. Acceptance and explicit rejection use 1,000,000 CEK steps; rejection means an error or a non-unit halt, and fuel exhaustion does not count.",
+    "summary": "Check rejection of a model-valid first-continuation staking change under five guards on each selected spending profile.",
+    "claim": "For each selected spending profile, quantify over its leaves and sc : Option StakingCredential. Require baseline validScriptContext, baseline acceptance, explicit rejection after redirectContinuations, the original firstContinuation?.any staking-credential equality test against sc to be false, and validScriptContext after replacing only the first continuation's staking credential with sc. Under these five premises, the changed context must explicitly reject. A separate applicability obligation requires a witness to all five premises. Acceptance and explicit rejection use 1,000,000 CEK steps; rejection means an error or a non-unit halt, and fuel exhaustion does not count.",
     "purpose": "Keep the Claim result visible alongside wider output layouts. Establish all five guards together within each profile before qualifying its implication."
   },
   "scope": {
     "relevance_conditions": [
-      "TxM-021 covers the pinned vault, two vesting programs, distribution receipt and quorum certificate. A profile needs its own applicability witness.",
+      "TxM-022 preserves the TxM-021 profiles for the pinned programs. Other admitted programs use the shared TxM-016 spending family. Each profile needs independent evidence of applicability.",
       "The property requires rejection after a combined address-and-datum redirection. That guard does not independently prove that the validator relies on continuation staking credentials."
     ],
     "preconditions": [
-      "The target is an unparameterized Plutus V3 spending program whose compiled bytes select the profile.",
+      "The target is an unparameterized Plutus V3 program with a spending handler.",
       "The original modeled context satisfies validScriptContext.",
       "The supplied program accepts the original context within 1,000,000 CEK steps.",
       "The supplied program explicitly rejects redirectContinuations of the original context within the same bound.",
@@ -25,6 +25,7 @@
       "The context with only the first continuation's staking credential replaced by sc still satisfies validScriptContext."
     ],
     "limitations": [
+      "Shared spending uses the selected script hash, raw datum and redeemer, a variable signer list, one optional fee input, and one or two balanced outputs with at most one non-ADA asset. It yields a program-level result within that family, without named action coverage.",
       "Claim preserves the historical TxM-007 family on the reference artifact and the frozen vesting build. Its script credential p.script remains symbolic. One asset, one signer and two outputs are modeled. The unstaked continuation comes before the key payout.",
       "Wider Claim and Rotate bind the target hash. They allow one or two balanced outputs with independent inline datums and optional stake keys on script outputs. A result on this family can differ from a narrower result.",
       "Spend, Cancel, Update and Ratify vary all output lists on fixed inputs. Indexed and Unordered use two key payments. An unreachable redirect guard excludes the profile from mutation coverage.",

@@ -46,19 +46,32 @@ terminal distinguishes ERROR from TIMEOUT.
 ## Current delivery status
 
 The default selection covers all logical validators and ten properties, each
-with one registered model. UP-000 and UP-004 share TxM-016. UP-001 uses TxM-017,
-UP-013 uses TxM-018, UP-015 v2 uses TxM-019 and UP-012 uses TxM-020.
-UP-007, UP-008, UP-011 and UP-014 share TxM-021. A registration can include
-several actions, each with its own eligibility and applicability evidence.
+with one registered model. UP-000 and UP-004 share TxM-023. UP-001 uses
+TxM-017 and UP-015 v2 uses TxM-019. UP-012 and UP-013 share TxM-024.
+UP-007, UP-008, UP-011 and UP-014 share TxM-022. Each keeps the pinned
+TxM-021 profiles and uses one shared spending profile for other admitted
+programs. Each profile has its own eligibility and applicability evidence.
 See the [property bank](../../Properties/README.md) for individual claims and limits.
+
+[UP-000](../../Properties/UP000/README.md) and
+[UP-004](../../Properties/UP004/README.md) keep the original TxM-016
+contexts and allow a finite validity end. Earlier witnesses transfer to
+the same program and bound. A FAIL must cover the wider family.
+
+TxM-024 preserves Claim, Cancel and open-ended shared spending on the two
+pinned vesting programs. Other admitted programs use `timed` with an optional
+finite end. [UP-013](../../Properties/UP013/README.md) still replaces both
+bounds with the fully unbounded interval. Removing only the start gives
+the same change on the original open-ended intervals.
 
 UP-007 preserves the standalone Claim formula's five premises, linked
 applicability, and 1,000,000-step allowance. It changes only the first
 continuation's staking credential. The expected main Falsified and applicability
 Valid observations produce official FAIL; native expectations remain Valid.
 The compiled stake-enforcing control expects two Valid observations and a
-test-only PASS, with no official binding. TxM-021 preserves Claim and adds
-a separate wider Claim. Its Cancel profile proves the redirect guard unreachable
+test-only PASS on the historical Claim. TxM-022 retains the original and
+wider Claim profiles. It also supplies the TxM-016 shared spending family to
+programs outside the exact spending pins. Its Cancel profile proves the redirect guard unreachable
 on fixed recovery inputs for both pinned vesting programs. The
 [UP-007 guide](../../Properties/UP007/README.md) explains why this
 guarded rejection result establishes neither a vulnerability nor full
@@ -69,10 +82,10 @@ UP-008 preserves four Claim premises, linked applicability, and the
 continuation. An appended input funds the asset and lovelace; a separate output
 returns the lovelace. The quantified integer is lovelace, not token count.
 Historical Falsified/Valid observations remain the expected official FAIL, with
-both native expectations Valid. The compiled exact-asset enforcing control
-expects a test-only PASS with null official metadata and distinct retained input.
-The [UP-008 guide](../../Properties/UP008/README.md) records
-the TxM-021 profiles, their applicability checks and the historical controls.
+both native expectations Valid. The historical Claim control expects a test-only
+PASS with null official metadata. The same enforcing program can also run
+on the TxM-022 shared profile with its actual script hash. The
+[UP-008 guide](../../Properties/UP008/README.md) covers both routes.
 This integration does not implement issue #29's configurable token-count limit
 or establish a vulnerability; #29 and #96 remain open.
 
@@ -80,17 +93,19 @@ UP-011 preserves the standalone Claim formula's five premises and
 1,000,000-step allowance. It changes only the first continuation's payment
 credential, preserving staking, value, and datum. Its redirect guard changes both
 address and datum and does not independently establish address reliance.
-TxM-021 retains Claim separately from wider outputs. Its fixed-input Cancel
-profile proves the redirect guard unreachable.
+TxM-022 keeps the narrow Claim PASS separate from the wider Claim FAIL.
+The fixed-input Cancel profile has an unreachable redirect guard. The shared
+profile checks other programs at their own script hash.
 The [UP-011 guide](../../Properties/UP011/README.md) records
 that scope and the compiled address-ignoring control. This integration supplies
 neither a full-address rule nor general parity with PR #47's schema-generated
 action models.
 
-UP-014 uses the same TxM-021 profiles and preserves all five standalone premises,
-separate applicability, and the 1,000,000-step bound. Its exact inline replacement
-contains two symbolic credentials, an empty vesting-asset list, and three symbolic
-integers, including on Rotate. Cancel has an unreachable guard. The compiled
+UP-014 preserves all five premises, separate applicability and the
+1,000,000-step bound. Every profile, including Rotate and shared spending,
+uses two symbolic credentials, an empty vesting-asset list and three symbolic
+integers. The narrow Claim PASS and wider Claim FAIL remain separate.
+Cancel has an unreachable guard. The compiled
 continuation-gate control checks the payment credential while ignoring the datum.
 It requires a Falsified main goal with Valid applicability. The
 [UP-014 guide](../../Properties/UP014/README.md) distinguishes
@@ -141,10 +156,11 @@ inspection and earlier modular-provider experiments; PR #47's original proofs
 were not rerun. This documentation refresh adds no new proof-suite result.
 
 [UP-012](../../Properties/UP012/README.md) removes the first signer and
-checks applicability separately for each TxM-020 profile. Claim, Cancel and
-keyDatum keep their one-signer inputs. Shared spending allows a variable list,
-so removing the first key can preserve all required approvals. The positional
-rule from PR #55 and issue #33 differs from PR #47's UP-002 no-signature check.
+checks applicability separately for each TxM-024 profile. Claim, Cancel and
+`keyDatum` keep their one-signer inputs. Both `shared` and `timed` allow
+variable signer lists. Removing the first key can leave all required approvals
+intact. The positional rule from PR #55 and issue #33 differs from PR #47's
+UP-002 no-signature check.
 
 ## Reviewed UP-001 scope
 

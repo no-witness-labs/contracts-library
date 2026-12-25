@@ -10,7 +10,8 @@ plutus-upv run
 
 UP-001 reports one TxM-017 result for the five undeclared purposes. Spending is
 listed as skipped because the validator declares its spending handler.
-UP-004 checks for an explicitly rejected, model-valid spend using TxM-016. UP-015 checks whether reversing the outputs preserves
+UP-004 checks for an explicitly rejected, model-valid spend.
+UP-015 checks whether reversing the outputs preserves
 acceptance for a fixed owner-signed spend. The terminal's `Review` path
 links to the results, generated Lean and solver logs for each model.
 [Property bank](../../../../Properties/README.md)

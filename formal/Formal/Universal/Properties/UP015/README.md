@@ -12,6 +12,12 @@ action gets its own baseline and two reversal branches under the same
 another. [Model](../../TxModels/Definitions/TxM019.lean) ·
 [Family and policy equivalences](Tests/OrderFamilies.lean)
 
+For a program outside this set, the workflow records **SKIPPED** before
+generating obligations. The blueprint describes the inputs. It does not
+say which output orders an action should permit. An accepted reversal
+can agree with one policy and violate another. Extending the check needs
+an independently justified policy for the action.
+
 | Action | Output family | Order policy |
 | --- | --- | --- |
 | Vault Spend | Arbitrary list with fixed owner-signed input | Any order |

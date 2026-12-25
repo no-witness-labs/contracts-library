@@ -23,7 +23,7 @@ def plan (original : GenerationPlan) (target : TargetDescription) : Except Strin
   let claims := original.jobs.filter (·.role == .property)
   unless types.name == "Generated.Types" && original.jobs.size == 6 &&
       claims.map (·.component) == #[some "claim", some "cancel", some "shared"] &&
-      original.jobs.all (·.txModelId == some "TxM-018") do
+      original.jobs.all (·.txModelId == some Fixture.merged.modelId) do
     throw "always-accepting control: expected three admitted range components"
   original.validateBindings
   let synthetic ← Preparation.Program.support { target with compiledCode := controlBytes } "Generated" true
