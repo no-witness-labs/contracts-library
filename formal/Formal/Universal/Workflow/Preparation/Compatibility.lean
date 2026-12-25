@@ -205,7 +205,7 @@ private def layout (maxFields : Nat) (target : TargetDescription) : Except Strin
 def hints (t : TargetDescription) : Array Nat :=
   ((layout standardWidth t).toOption.map pack).getD #[]
 
-/-- Bound the additional examples and proof arguments used by UP-000. -/
+/-- Bound the additional examples and proof arguments for acceptance search. -/
 def extraLimit : Nat := 8
 
 /-- Zero in the datum arity slot separates payload hints from the fieldless format.

@@ -79,18 +79,30 @@ the finite intervals unverified.
 
 The [proof tactic](WitnessSearch.lean) checks candidate transactions on
 the supplied program. For `timed`, the blueprint can supply additional
-[examples](../SpendingSearch.lean). A valid accepted original with a valid
+[examples](../SpendingSearch.lean). This profile also tries the bounded
+record suggestions used by UP-000, including four-field datums and
+constructors with up to two supported arguments. Both jobs check their
+own premises on the compiled program. A valid accepted original with a valid
 changed context witnesses applicability. If the program also accepts the
 change, the same example refutes the claim. A rejected sample cannot
 establish a universal PASS.
 
 The tactic can prove a uniform error on all changed contexts within
 512 steps. For `timed`, a [second proof](TimedRange.lean) checks for
-explicit error within 1,024 steps on serialized inputs with an unbounded
-upper endpoint and an arbitrary lower endpoint. Both proofs lift the
+explicit error within 1,024 steps on serialized inputs with both endpoints
+replaced by `rangeAlways`. A program may accept an open-ended interval with
+a finite start and still reject this replacement. Both proofs lift the
 error to the original 1,000,000-step bound. Applicability remains separate.
 
-A symbolic two-key payment search can supply a witness or a refutation.
+After a concrete miss, `timed` can try a [single payment](../SpendingSearch.lean)
+with a separate fee input. For one integer and two or three byte fields,
+the amount, integer field and declared fieldless action vary. Each job
+checks its own premises on one transaction. A refutation also requires
+acceptance after replacing both endpoints on that transaction. Z3 gets up
+to five seconds for this optional query. Lean preparation and all proof
+attempts still share the pairing deadline.
+
+A separate symbolic two-key payment search can supply a witness or a refutation.
 A proof that no serialized input reaches unit rules out applicability.
 If these attempts miss, the full goal remains available under the same
 deadline. Concrete reductions trust Lean's compiler. Symbolic proofs use

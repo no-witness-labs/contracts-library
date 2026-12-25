@@ -2,6 +2,8 @@ import Formal.Universal.Properties.UP013.VestingRange.Verify
 import Formal.Universal.Properties.UP013.Tests.VestingResidual
 import Formal.Universal.Properties.UP013.Tests.SharedActions
 import Formal.Universal.Properties.UP013.Tests.CandidateRouting
+import Formal.Universal.Properties.UP013.Tests.ExactRange
+import Formal.Universal.Properties.UP013.Tests.FundedRecord
 import Formal.Universal.Properties.UP013.Tests.Domains
 import Formal.Universal.Properties.UP013.Tests.Merged
 import Formal.Universal.Properties.Tests.TimedProfiles
@@ -39,7 +41,7 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
     (profiles : Array String) : IO Unit := do
   let plan ← IO.ofExcept ((Generator.generateOne configured target "Generated.UP013").mapError toString)
   let pinned := TxModels.TxM018.admitsVesting target
-  let tags := Preparation.Compatibility.SimpleRecord.hints target
+  let tags := Preparation.Compatibility.SimpleRecord.acceptanceHints SpendingSearch.maxRecordFields target
   check "only the timed search receives numeric hints" (UP013.run.witnessTags target == if pinned then #[] else tags)
   let args := tags.foldl (fun s tag => s ++ " " ++ toString tag) ""
   check "only the ineligible profiles are skipped"
@@ -143,6 +145,16 @@ def unit : IO Unit := do
   checkPlan configured { input.target with name := "alias.renamed" } vestingProfiles
   for project in examples do
     checkPlan configured project.target (if project.target == rebuiltVesting.target then vestingProfiles else #["timed"])
+  let integer := Json.mkObj [("dataType", .str "integer")]
+  let record := fun (n : Nat) => Json.mkObj [
+    ("dataType", .str "constructor"), ("index", toJson 3), ("fields", .arr (Array.replicate n integer))]
+  let argument := fun schema => ({schema, title := none, description := none} : ArgumentDescription)
+  let extended := {vault.target with handlers := vault.target.handlers.map fun h =>
+    {h with datum := some (argument (record 4)), redeemer := some (argument (record 1))}}
+  check "a payload hint adds timed examples while the standard reader keeps its original bound"
+    ((Preparation.Compatibility.SimpleRecord.hints extended).isEmpty &&
+      UP013.run.witnessTags extended == #[3, 0, 4, 2, 2, 2, 2, 3, 1, 2])
+  checkPlan configured extended #["timed"]
   let raw ← IO.ofExcept ((← Input.read "Formal/Universal/Properties/UP010/Tests/Standalone/Inputs/control.json"
     "output_dependent.output_dependent").mapError toString)
   check "unrestricted Data still gets the complete timed family without schema hints"

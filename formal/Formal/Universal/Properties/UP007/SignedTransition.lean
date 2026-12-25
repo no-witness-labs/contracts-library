@@ -142,7 +142,7 @@ private theorem contradicts {s : State} {n fuel : Nat} (fail : runFor s n = some
   rw [b] at c
   cases c
 
-private theorem impossible {s t expected : State} {n : Nat} (fail : runFor s n = some .Error) :
+theorem impossible {s t expected : State} {n : Nat} (fail : runFor s n = some .Error) :
     transfer s t expected :=
   fun _ acc => False.elim (contradicts fail acc)
 
@@ -191,12 +191,15 @@ private theorem Common.atValue {g : Frame} (l : Common f i s) (r : Common g i t)
   · exact impossible l.unpaid
   exact after (eq_of_beq value)
 
-private theorem Common.pair (l : Common f i s) (r : Common f i t) {expected : State}
+private theorem Common.pair {g : Frame} (l : Common f i s) (r : Common g i t)
+    (signers : f.signers = g.signers) (own : f.ownValue = g.ownValue)
+    (amount : f.value = g.value) (ref : f.refScript = g.refScript) {expected : State}
     (after : transfer (ready i.mode s) (ready i.mode t) expected) : transfer s t expected := by
-  apply Common.atValue l r rfl
+  apply Common.atValue l r signers
   intro value
-  rw [value, beq_self_eq_true]
+  rw [← amount, ← own, value, beq_self_eq_true]
   apply paired (prefixOfAdvance l.scriptTest) (prefixOfAdvance r.scriptTest)
+  rw [← ref]
   cases f.refScript == Data.Constr 1 []
   · exact impossible l.hasScript
   exact after
@@ -215,20 +218,17 @@ private theorem different (h : ByteString) (sc : StakingCredential) :
     Data.Constr 0 [.Constr 1 [.B h], .Constr 1 []] at eq
   cases eq
 
-private theorem Progress.stake {h : ByteString} {old new : Option StakingCredential}
-    (l : Progress h (script h old) s) (r : Progress h (script h new) t)
-    (ne : (old == new) = false) : transfer s t .Error := by
+private theorem Progress.changeAddress {h : ByteString} {old : Option StakingCredential} {new : Data}
+    (l : Progress h (script h old) s) (r : Progress h new t)
+    (ne : old = none → (new == script h none) = false) : transfer s t .Error := by
   cases old with
   | some sc => exact l.wrong (different h sc) _
   | none =>
-    cases new with
-    | none => cases ne
-    | some sc =>
-      apply paired (prefixOfAdvance l.test) (prefixOfAdvance r.test)
-      rw [beq_self_eq_true, different]
-      apply paired (prefixOfAdvance l.busy) (prefixOfAdvance r.miss)
-      intro fuel _
-      cases fuel <;> rfl
+    apply paired (prefixOfAdvance l.test) (prefixOfAdvance r.test)
+    rw [beq_self_eq_true, ne rfl]
+    apply paired (prefixOfAdvance l.busy) (prefixOfAdvance r.miss)
+    intro fuel _
+    cases fuel <;> rfl
 
 private theorem Finish.tail {k : ByteString} {a : Data}
     (l : Finish f k a s) (r : Finish f k a t) : transfer s t unitHalt := by
@@ -288,12 +288,46 @@ theorem rejectValue (c : Paths prog) (l r : Frame) (red dat a b : Data) (xs ys :
   intro impossible
   cases impossible
 
+/-- For a change to the first script output's datum alone, only the progress
+    path through a successful address comparison can still accept. -/
+theorem afterAddress (c : Paths prog) (fr : Frame) (red dat : Data)
+    (sc : Option StakingCredential) (os : List Data) (replacement : Data)
+    (suffix : ∀ i : Input, i.mode = .progress → ∀ xs, i.queue = .List xs →
+      let branch := fun f =>
+        address (ready .progress (initial prog f i (script fr.h sc) os)) true
+      transfer (branch fr) (branch {fr with outDatum := replacement}) .Error) :
+    transfer (start prog fr red dat (script fr.h sc) os)
+      (start prog {fr with outDatum := replacement} red dat (script fr.h sc) os) .Error := by
+  intro fuel ok
+  obtain ⟨i, rfl, rfl⟩ := c.recognize ok
+  let changed := {fr with outDatum := replacement}
+  refine Common.pair (c.common fr i (script fr.h sc) os)
+    (c.common changed i (script fr.h sc) os) rfl rfl rfl rfl ?_ fuel ok
+  cases mode : i.mode with
+  | progress =>
+    by_cases h : ∃ xs, i.queue = .List xs
+    · obtain ⟨xs, eq⟩ := h
+      have left := c.progress fr i (script fr.h sc) os mode xs eq
+      have right := c.progress changed i (script fr.h sc) os mode xs eq
+      apply paired (prefixOfAdvance left.test) (prefixOfAdvance right.test)
+      change transfer (address _ (script fr.h sc == script fr.h none))
+        (address _ (script fr.h sc == script fr.h none)) .Error
+      cases script fr.h sc == script fr.h none
+      · exact cannotAccept (prefixOfAdvance left.miss)
+      · exact suffix i mode xs eq
+    · exact impossible (c.badProgress _ _ _ _ mode (fun xs eq => h ⟨xs, eq⟩))
+  | finish =>
+    by_cases h : i.queue = .List []
+    · exact (c.finish _ _ _ _ mode h).wrong
+    · exact impossible (c.badFinish _ _ _ _ mode h)
+
 /-- Both action paths certify the original guarded rule on all transaction inputs. -/
 theorem certificate (c : Paths prog) : Certificate prog := by
   constructor
   · intro fr red dat k os os' fuel ok
     obtain ⟨i, rfl, rfl⟩ := c.recognize ok
-    refine Common.pair (c.common fr i (key k) os) (c.common fr i (key k) os') ?_ fuel ok
+    refine Common.pair (c.common fr i (key k) os) (c.common fr i (key k) os')
+      rfl rfl rfl rfl ?_ fuel ok
     cases mode : i.mode with
     | progress =>
       by_cases h : ∃ xs, i.queue = .List xs
@@ -310,12 +344,12 @@ theorem certificate (c : Paths prog) : Certificate prog := by
   · intro fr red dat old new os ne fuel ok
     obtain ⟨i, rfl, rfl⟩ := c.recognize ok
     refine Common.pair (c.common fr i (script fr.h old) os)
-      (c.common fr i (script fr.h new) os) ?_ fuel ok
+      (c.common fr i new os) rfl rfl rfl rfl ?_ fuel ok
     cases mode : i.mode with
     | progress =>
       by_cases h : ∃ xs, i.queue = .List xs
       · obtain ⟨xs, eq⟩ := h
-        exact Progress.stake (c.progress _ _ _ _ mode xs eq) (c.progress _ _ _ _ mode xs eq) ne
+        exact Progress.changeAddress (c.progress _ _ _ _ mode xs eq) (c.progress _ _ _ _ mode xs eq) ne
       · exact impossible (c.badProgress _ _ _ _ mode (fun xs eq => h ⟨xs, eq⟩))
     | finish =>
       by_cases h : i.queue = .List []
