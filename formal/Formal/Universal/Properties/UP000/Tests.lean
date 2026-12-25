@@ -62,6 +62,52 @@ private def checkPlan (configured : Generator.ConfiguredCheck) (target : TargetD
       contains types.source "def args (ctx : ScriptContext) : List Term := [toTerm ctx]" &&
       contains types.source "cekExecuteProgram program (args ctx) fuel = .Halt (.VCon Const.Unit)")
 
+private def checkRecordWidth (target : TargetDescription) : IO Unit := do
+  let argument := fun (schema : Json) =>
+    ({schema, title := none, description := none} : ArgumentDescription)
+  let integer := Json.mkObj [("dataType", .str "integer")]
+  let ctor := fun (tag : Nat) (fields : Array Json) => Json.mkObj [
+    ("dataType", .str "constructor"), ("index", toJson tag), ("fields", .arr fields)]
+  let exampleOf := fun (n : Nat) (action : Json) => {target with
+    handlers := target.handlers.map fun h => {h with
+      datum := some (argument (ctor 6 (Array.replicate n integer)))
+      redeemer := some (argument action)}}
+  let simple := ctor 17 #[]
+  let hints := UP000.run.witnessTags
+  let legacy := Preparation.Compatibility.SimpleRecord.hints
+  check "UP-000 opts into four fields while the default reader keeps three"
+    (hints (exampleOf 3 simple) == legacy (exampleOf 3 simple) &&
+      (legacy (exampleOf 4 simple)).isEmpty &&
+      hints (exampleOf 4 simple) == #[6, 4, 2, 2, 2, 2, 17] &&
+      (hints (exampleOf 5 simple)).isEmpty)
+  let four := suggestions (hints (exampleOf 4 integer)).toList
+  check "a four-integer record adds one finite example after the common seeds"
+    (four.length == TxModels.TxM016.candidates.length + 1 &&
+      four.getLast?.any fun p => p.extra == some 1 && p.base.redeemer == .I 0)
+  let union := fun cases => Json.mkObj [("anyOf", Json.arr cases)]
+  let data := Json.mkObj [("dataType", .str "bytes")]
+  let mixed := union #[simple, ctor 2 #[integer], ctor 11 #[data, integer]]
+  let target3 := exampleOf 3 mixed
+  let target4 := exampleOf 4 mixed
+  check "mixed actions preserve their own tags and payloads without changing fieldless hints"
+    (hints target3 == #[6, 0, 3, 2, 2, 2, 17, 0, 2, 1, 2, 11, 2, 0, 2] &&
+     hints target4 == #[6, 0, 4, 2, 2, 2, 2, 17, 0, 2, 1, 2, 11, 2, 0, 2] &&
+     hints {target3 with name := "renamed", compiledCode := ""} == hints target3 &&
+     (legacy target3).isEmpty && (Preparation.Compatibility.fieldlessSpendTags target3).isEmpty)
+  for bad in [ctor 1 #[Json.null], ctor 1 #[integer, integer, integer], ctor 17 #[data]] do
+    check "an unsupported or duplicate branch discards the complete suggestion"
+      (hints (exampleOf 3 (union #[simple, bad]))).isEmpty
+  let eight := (Array.range 8).map fun n => ctor n #[integer]
+  let nine := union (eight.push (ctor 8 #[data]))
+  let fieldless := union ((Array.range 9).map fun n => ctor n #[])
+  check "only the new formats limit the number of encoded actions"
+    (hints (exampleOf 3 fieldless) == legacy (exampleOf 3 fieldless) &&
+     hints (exampleOf 4 fieldless) == #[6, 4, 2, 2, 2, 2, 0, 1, 2, 3, 4, 5, 6, 7] &&
+     !(hints (exampleOf 3 nine)).isEmpty &&
+     hints (exampleOf 3 nine) == hints (exampleOf 3 (union eight)))
+  check "an invalid ninth alternative still invalidates the hints"
+    (hints (exampleOf 4 (union (eight.push (ctor 8 #[Json.null]))))).isEmpty
+
 def unit : IO Unit := do
   let catalogue ← IO.ofExcept (← Catalogue.load #[property] #[model])
   check "UP-000 has one model and retains its version and evaluator bound"
@@ -91,6 +137,7 @@ def unit : IO Unit := do
     let input ← IO.ofExcept ((← Input.read (examples ++ folder ++ "/plutus.json") validator).mapError toString)
     checkPlan configured input.target
   let target := reference.target
+  checkRecordWidth target
   let parameter : ArgumentDescription := {
     schema := Json.mkObj [("dataType", .str "integer")], title := none, description := none }
   for unsupported in #[{ target with plutusVersion := "v2" },

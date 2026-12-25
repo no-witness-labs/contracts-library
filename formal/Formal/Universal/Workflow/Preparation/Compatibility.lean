@@ -84,7 +84,9 @@ def check (target : TargetDescription) (requirements : SpendingInputs) : Except 
   matchShape 128 target.definitions [] datum.schema requirements.datum
   matchShape 128 target.definitions [] redeemer.schema requirements.redeemer
 
-private def collectTags : Nat → Option Json → List String → Json → Array Nat → Except String (Array Nat)
+private abbrev Constructors := Array (Nat × Array Json)
+
+private def collectConstructors : Nat → Option Json → List String → Json → Constructors → Except String Constructors
   | 0, _, _, _, _ => .error "schema depth limit exceeded"
   | fuel + 1, definitions, seen, schema, acc => do
     let names ← keys schema
@@ -92,34 +94,35 @@ private def collectTags : Nat → Option Json → List String → Json → Array
       only names ["$ref"]
       let ref ← schema.getObjValAs? String "$ref"
       if seen.contains ref then throw "cyclic schema reference"
-      collectTags fuel definitions (ref :: seen) (← resolve definitions ref) acc
+      collectConstructors fuel definitions (ref :: seen) (← resolve definitions ref) acc
     else if names.contains "anyOf" then
       only names ["anyOf"]
       let branches ← (← schema.getObjVal? "anyOf").getArr?
       if branches.isEmpty then throw "empty redeemer union"
-      let mut tags := acc
+      let mut cases := acc
       for branch in branches do
-        tags ← collectTags fuel definitions seen branch tags
-      return tags
+        cases ← collectConstructors fuel definitions seen branch cases
+      return cases
     else
       only names ["dataType", "index", "fields"]
-      unless (← schema.getObjValAs? String "dataType") == "constructor" &&
-          (← (← schema.getObjVal? "fields").getArr?).isEmpty do
-        throw "expected a fieldless constructor"
+      unless (← schema.getObjValAs? String "dataType") == "constructor" do
+        throw "expected a constructor"
       let tag ← (← schema.getObjVal? "index").getNat?
-      if acc.contains tag then throw "ambiguous constructor index"
-      return acc.push tag
+      if acc.any (·.1 == tag) then throw "ambiguous constructor index"
+      return acc.push (tag, ← (← schema.getObjVal? "fields").getArr?)
 
 /-- Optional witness search hints in declaration order. An unknown or ambiguous
     alternative discards the whole list. These hints never decide admission. -/
 def fieldlessSpendTags (target : TargetDescription) : Array Nat := Id.run do
   let #[handler] := target.handlers.filter (·.purpose == some .spend) | return #[]
   let some redeemer := handler.redeemer | return #[]
-  return (collectTags 128 target.definitions [] redeemer.schema #[]).toOption.getD #[]
+  let .ok cases := collectConstructors 128 target.definitions [] redeemer.schema #[] | return #[]
+  if cases.any (!·.2.isEmpty) then return #[]
+  return cases.map Prod.fst
 
 namespace SimpleRecord
 
-/-- A plain constructor of up to three primitive fields. -/
+/-- Primitive fields understood by the record witness search. -/
 inductive Kind | bytes | byteList | integer deriving BEq, Repr
 
 private def code : Kind → Nat | .bytes => 0 | .byteList => 1 | .integer => 2
@@ -136,14 +139,18 @@ structure Layout where
 def pack (s : Layout) : Array Nat :=
   ([s.constructorTag, s.fields.length] ++ s.fields.map code ++ s.actions).toArray
 
-def unpack : List Nat → Option Layout
+def unpackUpTo (maxFields : Nat) : List Nat → Option Layout
   | tag :: arity :: rest => do
-    guard (0 < arity && arity ≤ 3 && rest.length ≥ arity)
+    guard (0 < arity && arity ≤ maxFields && rest.length ≥ arity)
     let fields ← (rest.take arity).mapM decode
     let actions := rest.drop arity
     guard (actions.eraseDups == actions)
     return ⟨tag, fields, actions⟩
   | _ => none
+
+private def standardWidth : Nat := 3
+
+def unpack := unpackUpTo standardWidth
 
 /-- Follow local definitions and singleton unions only. -/
 private def resolved (defs : Option Json) : Nat → Json → Except String Json
@@ -173,7 +180,8 @@ private def shape (defs : Option Json) (raw : Json) : Except String Kind := do
     return .byteList
   | _ => throw "unsupported field"
 
-private def layout (target : TargetDescription) : Except String Layout := do
+private def record (maxFields : Nat) (target : TargetDescription) :
+    Except String (Nat × List Kind × Json) := do
   let #[handler] := target.handlers.filter (·.purpose == some .spend) | throw "ambiguous spend"
   let some datum := handler.datum | throw "missing datum"
   let schema ← resolved target.definitions 16 datum.schema
@@ -181,17 +189,56 @@ private def layout (target : TargetDescription) : Except String Layout := do
   unless (← schema.getObjValAs? String "dataType") == "constructor" do throw "unsupported datum"
   let idx ← (← schema.getObjVal? "index").getNat?
   let fields ← (← schema.getObjVal? "fields").getArr?
-  unless 0 < fields.size && fields.size ≤ 3 do throw "unsupported arity"
+  unless 0 < fields.size && fields.size ≤ maxFields do throw "unsupported arity"
+  let some redeemer := handler.redeemer | throw "missing redeemer"
+  return (idx, ← fields.toList.mapM (shape target.definitions), redeemer.schema)
+
+private def layout (maxFields : Nat) (target : TargetDescription) : Except String Layout := do
+  let (idx, fields, redeemer) ← record maxFields target
   let actions := fieldlessSpendTags target
   if actions.isEmpty then
-    let some redeemer := handler.redeemer | throw "missing redeemer"
-    let red ← resolved target.definitions 16 redeemer.schema
+    let red ← resolved target.definitions 16 redeemer
     only (← keys red) ["dataType"]
     unless (← red.getObjValAs? String "dataType") == "integer" do throw "unsupported action"
-  return ⟨idx, ← fields.toList.mapM (shape target.definitions), actions.toList⟩
+  return ⟨idx, fields, actions.toList⟩
 
 def hints (t : TargetDescription) : Array Nat :=
-  ((layout t).toOption.map pack).getD #[]
+  ((layout standardWidth t).toOption.map pack).getD #[]
+
+/-- Bound the additional examples and proof arguments for acceptance search. -/
+def extraLimit : Nat := 8
+
+/-- Zero in the datum arity slot separates payload hints from the fieldless format.
+    Each following action supplies its own tag, arity and primitive field kinds. -/
+def acceptanceHints (maxFields : Nat) (t : TargetDescription) : Array Nat := Id.run do
+  if let .ok prior := layout maxFields t then
+    if prior.fields.length ≤ standardWidth then return pack prior
+    return pack {prior with actions := prior.actions.take extraLimit}
+  let .ok (tag, fields, redeemer) := record maxFields t | return #[]
+  let .ok cases := collectConstructors 128 t.definitions [] redeemer #[] | return #[]
+  let mut result := #[tag, 0, fields.length] ++ (fields.map code).toArray
+  -- Validate even the alternatives beyond the search limit.
+  for (index, args) in cases, i in [:cases.size] do
+    if args.size > 2 then return #[]
+    let .ok kinds := args.mapM (shape t.definitions) | return #[]
+    if i < extraLimit then result := result ++ #[index, args.size] ++ kinds.map code
+  return result
+
+private def payloads : List Nat → Option (List (Nat × List Kind))
+  | [] => some []
+  | tag :: 0 :: rest => return (tag, []) :: (← payloads rest)
+  | tag :: 1 :: a :: rest => return (tag, [← decode a]) :: (← payloads rest)
+  | tag :: 2 :: a :: b :: rest => return (tag, [← decode a, ← decode b]) :: (← payloads rest)
+  | _ => none
+
+def unpackPayloads (maxFields : Nat) : List Nat → Option (Nat × List Kind × List (Nat × List Kind))
+  | tag :: 0 :: n :: rest => do
+    guard (0 < n && n ≤ maxFields && n ≤ rest.length && rest.length ≤ n + 4 * extraLimit)
+    let actions ← payloads (rest.drop n)
+    let tags := actions.map Prod.fst
+    guard (!tags.isEmpty && tags.length ≤ extraLimit && tags.eraseDups == tags)
+    return (tag, ← (rest.take n).mapM decode, actions)
+  | _ => none
 
 end SimpleRecord
 

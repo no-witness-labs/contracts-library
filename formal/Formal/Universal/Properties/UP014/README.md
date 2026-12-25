@@ -99,7 +99,15 @@ The replacement keeps the empty asset list in both cases. An example
 can establish applicability or refute the rule. A PASS requires an
 independent witness and a proof for all eligible inputs and replacements.
 
-The [first-output proof](FirstDatum.lean) checks a stronger condition in
+For a matching compiled program, the [datum comparison](HeadDatum.lean)
+checks the path after the address comparison as well as the signer loop.
+An accepted first script output on this path needs a three-field inline
+datum. UP-014 replaces it with six fields, including the empty asset list.
+The proof checks the exact encoding and the error path at the original
+fuel, for every replacement. The execution pattern is a sufficient condition
+only. A failed attempt leaves the original goal available to other methods.
+
+The alternative [first-output proof](FirstDatum.lean) checks a stronger condition in
 two parts. Every key payment allowed in the first position must cause an
 explicit error. That forces accepted baselines to return to the script
 first. The first script output must also cause an explicit error after the

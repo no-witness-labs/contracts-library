@@ -45,6 +45,7 @@ argument. See [model preparation](../Docs/DEVELOPER-GUIDE.md#reusable-txm-009-ad
 | `components` | Named property goals with optional applicability, context specialization and a target-specific exclusion |
 | `fuel` | Positive CEK-step bound used in `{fuel}` argument placeholders |
 | `proofFor` | Select an optional proof module and tactic for a specific target and job. The generated check imports it only where selected. |
+| `declarationHeartbeats` | Optionally set a positive Lean heartbeat limit for one theorem. Other theorems keep their defaults. This leaves CEK fuel and the pairing deadline unchanged. |
 | `proofTactic` | Optional tactic identifier for the unfolded obligation. Defaults to `blaster`. UP-000 can prove existence by native reduction and record the checked candidate index. |
 | `witnessTags` | Optional numeric arguments for proof search. Every selected tactic, including a `proofFor` override, must accept the tags in order. The default adds no arguments. |
 | `theoremPrefix`, `theoremSuffix` | Generated obligation names; suffix defaults to the context-builder name |
