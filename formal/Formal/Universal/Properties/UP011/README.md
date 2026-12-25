@@ -93,7 +93,16 @@ rejects the key. A single accepted change under all five guards suffices
 to refute the rule.
 
 A PASS requires an independent witness and a proof for all eligible inputs
-and credentials. The [first-output proof](FirstPayment.lean) checks a
+and credentials. The [payment comparison](HeadPayment.lean) can reuse the
+[signed transition proof](../UP007/SignedTransition.lean) for a matching
+compiled program. The redirect guard excludes a key payment first when
+acceptance survives any output tail. On a first script payment, the change
+must replace the original credential. Both the key and different-script
+cases then fail the address comparison at the same remaining CEK fuel.
+The method uses the same scoped Lean heartbeat setting as UP-007. It keeps
+the original fuel and wall-clock bounds and allows fallback on a miss.
+
+The alternative [first-output proof](FirstPayment.lean) checks a
 stronger condition. It requires an explicit error whenever the first output
 pays a key or a different script from the spent input. An error within
 1,024 steps persists to the original 1,000,000-step bound.

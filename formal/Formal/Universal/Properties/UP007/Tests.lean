@@ -5,6 +5,7 @@ import Formal.Universal.Properties.UP007.Tests.Historical
 import Formal.Universal.Properties.UP007.Tests.Examples
 import Formal.Universal.Properties.UP007.Tests.SharedProfiles
 import Formal.Universal.Properties.UP007.Tests.SharedExamples
+import Formal.Universal.Properties.UP007.Tests.Transition
 import Formal.Universal.Properties.UP007.SharedVerify
 import Formal.Universal.Properties.Tests.ContinuationSelection
 import Formal.Universal.Properties.UP007.Tests.Parity

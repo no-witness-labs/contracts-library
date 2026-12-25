@@ -75,7 +75,7 @@ private def checkRecordWidth (target : TargetDescription) : IO Unit := do
   let simple := ctor 17 #[]
   let hints := UP000.run.witnessTags
   let legacy := Preparation.Compatibility.SimpleRecord.hints
-  check "only UP-000 opts into four fields"
+  check "UP-000 opts into four fields while the default reader keeps three"
     (hints (exampleOf 3 simple) == legacy (exampleOf 3 simple) &&
       (legacy (exampleOf 4 simple)).isEmpty &&
       hints (exampleOf 4 simple) == #[6, 4, 2, 2, 2, 2, 17] &&
