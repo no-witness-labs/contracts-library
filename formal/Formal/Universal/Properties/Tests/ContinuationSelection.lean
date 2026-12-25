@@ -12,7 +12,7 @@ private def contains (source fragment : String) : Bool := (source.splitOn fragme
 
 private def checkProfiles (configured : Generator.ConfiguredCheck) (id : CheckId)
     (theoremPrefix : String) (sharedTactic : String)
-    (target : TargetDescription) (profiles : Array String) : IO Unit := do
+    (target : TargetDescription) (profiles : Array String) (schedule : Bool := false) : IO Unit := do
   let code := id.propertyId.replace "-" ""
   let family := s!"Formal.Universal.Properties.{code}"
   let model := id.modelId.replace "-" ""
@@ -49,11 +49,13 @@ private def checkProfiles (configured : Generator.ConfiguredCheck) (id : CheckId
        main.statement == s!"{statement} {args}" && support.statement == s!"{applicability} {args}")
     let (proofModule, tactic) := if profile == "shared" then
       ("SharedVerify", sharedTactic) else ("Verify", s!"verify{code}")
-    let inputs := if profile == "shared" then Preparation.Compatibility.SimpleRecord.hints target else #[]
+    let inputs := if schedule then #[7, 4, 0, 2, 2, 2, 0]
+      else if profile == "shared" then Preparation.Compatibility.SimpleRecord.hints target else #[]
     let arguments := inputs.foldl (fun text tag => text ++ " " ++ toString tag) ""
     for (job, defn) in [(main, statement), (support, applicability)] do
       check s!"{job.name} verifies the selected proposition"
         (plan.modules.any fun m => m.name == job.moduleName &&
+          (contains m.source "set_option maxHeartbeats 8000000 in" == schedule) &&
           contains m.source s!"import {family}.{proofModule}\n" &&
           contains m.source s!"theorem {job.name} :\n    {job.statement} := by\n  unfold {defn}\n  {tactic}{arguments}\n")
 
@@ -99,6 +101,16 @@ def run (property : Property) (propertyId theoremPrefix : String)
   for other in [unpinned.target, {unpinned.target with name := target.name},
       {target with handlers := target.handlers.push mint}] do
     profilesFor other #["shared"]
+  let int := Lean.Json.mkObj [("dataType", .str "integer")]
+  let bytes := Lean.Json.mkObj [("dataType", .str "bytes")]
+  let ctor := fun (tag : Nat) fields =>
+    ({schema := Lean.Json.mkObj [("dataType", .str "constructor"), ("index", Lean.toJson tag),
+       ("fields", .arr fields)], title := none, description := none} : ArgumentDescription)
+  let shaped := fun fields => {unpinned.target with
+    handlers := unpinned.target.handlers.map fun h => {h with
+      datum := some (ctor 7 fields), redeemer := some (ctor 0 #[])}}
+  checkProfiles configured id theoremPrefix sharedTactic (shaped #[bytes, int, int, int]) #["shared"] true
+  profilesFor (shaped #[bytes, bytes, bytes, int]) #["shared"]
   -- A malformed program may clear the V3 spending gate, but cannot produce an evaluator.
   reject {target with compiledCode := target.compiledCode ++ "00"} .invalidPlan
 
