@@ -1,5 +1,6 @@
 import Formal.Universal.Properties.UP012.Tests.ReceiptSigners
 import Formal.Universal.Properties.UP012.Tests.SignerComparison
+import Formal.Universal.Properties.UP012.Tests.SplitApprovals
 import Formal.Universal.Properties.UP012.Tests.SplitWorkflow
 import Formal.Universal.Properties.UP012.Tests.SplitControl
 import Formal.Universal.Properties.UP012.Tests.Domains
