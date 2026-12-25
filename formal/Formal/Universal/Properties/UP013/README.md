@@ -89,8 +89,9 @@ establish a universal PASS.
 
 The tactic can prove a uniform error on all changed contexts within
 512 steps. For `timed`, a [second proof](TimedRange.lean) checks for
-explicit error within 1,024 steps on serialized inputs with an unbounded
-upper endpoint and an arbitrary lower endpoint. Both proofs lift the
+explicit error within 1,024 steps on serialized inputs with both endpoints
+replaced by `rangeAlways`. A program may accept an open-ended interval with
+a finite start and still reject this replacement. Both proofs lift the
 error to the original 1,000,000-step bound. Applicability remains separate.
 
 A symbolic two-key payment search can supply a witness or a refutation.
