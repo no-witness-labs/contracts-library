@@ -11,6 +11,7 @@ open CardanoLedgerApi.V3 (ScriptContext)
 open CardanoLedgerApi.IsData.Class (toTerm)
 open PlutusCore.Data (Data)
 open PlutusCore.UPLC.Term (Program)
+open PlutusCore.UPLC.CekMachine (cekExecuteProgram)
 open Support (rejectedWithin trySolverCertificate)
 
 /-- The eighth TxInfo field is the exact two-bound replacement. Every
@@ -41,12 +42,58 @@ private def tryReplacementError : TacticM Bool := do
        blaster))).2 ?_)
   trySolverCertificate proof ``True "UP-013 uniform error on the fully unbounded range"
 
+open SpendingSearch (funded fundedLayout? RecordPayment)
+open TxModels.TxM023 (Leaves)
+
+/-- Each job checks all three premises on one proposed transaction.
+    A success here gives no universal conclusion. -/
+private def eligible (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
+    (actions : List Nat) (p : RecordPayment) (c : ScriptContext) : Prop :=
+  actions.any (fun i => p.tag == Int.ofNat i) = true ∧ valid c = true ∧
+    accepts c ∧ valid (withRange c rangeAlways) = true
+
+private theorem recordApplies (valid : ScriptContext → Bool) (accepts : ScriptContext → Prop)
+    (ctx : Leaves → ScriptContext) (ctor : Nat) (slots : List (Option Nat)) (actions : List Nat)
+    (h : ∃ p, eligible valid accepts actions p (ctx (funded ctor slots p))) :
+    applicability valid accepts ctx := by
+  obtain ⟨p, _, hv, ha, hm⟩ := h
+  exact premises_apply _ _ _ (funded ctor slots p) hv ha hm
+
+private theorem recordRefutes (prog : Program) (fuel : Nat) (valid : ScriptContext → Bool)
+    (ctx : Leaves → ScriptContext) (ctor : Nat) (slots : List (Option Nat)) (actions : List Nat)
+    (h : ∃ p, let c := ctx (funded ctor slots p)
+      let accepts := fun t : ScriptContext =>
+        cekExecuteProgram prog [toTerm t] fuel = .Halt (.VCon .Unit)
+      eligible valid accepts actions p c ∧ accepts (withRange c rangeAlways)) :
+    ¬ statement valid
+      (fun c => cekExecuteProgram prog [toTerm c] fuel = .Halt (.VCon .Unit))
+      (fun c => rejectedWithin prog [toTerm c] fuel) ctx := by
+  obtain ⟨p, ⟨_, hv, ha, hm⟩, hb⟩ := h
+  exact acceptedUnbounded_refutes _ _ _ _ (funded ctor slots p) hv ha hm hb
+
+open Lean Elab Tactic in
+private def tryFunded (hints : List Nat) (isMain : Bool) : TacticM Bool := do
+  let some (ctor, slots, actions) := fundedLayout? hints | return false
+  let spend := mkIdent ((← getCurrNamespace) ++ `spend)
+  let solve ← `(tactic|
+    (dsimp only [eligible, funded, List.map, $spend:term, TxModels.TxM024.spend]
+     blaster (timeout: 5)))
+  let attempt ← if isMain then
+    `(tactic| refine (iff_false_intro
+      (recordRefutes _ _ _ _ $(quote ctor) $(quote slots) $(quote actions) (by $solve:tactic))).2 ?_)
+  else
+    `(tactic| refine (iff_true_intro
+      (recordApplies _ _ _ $(quote ctor) $(quote slots) $(quote actions) (by $solve:tactic))).2 ?_)
+  let label := if isMain then "accepted range replacement" else "applicability"
+  trySolverCertificate attempt (if isMain then ``False else ``True) s!"UP-013 funded record {label}"
+
 open Lean Elab Tactic in
 elab "verifyTimedRange" tags:num* : tactic => do
   let hints := tags.toList.map (·.getNat)
   let inputs := quote hints
   checkRange true (SpendingSearch.acceptanceCandidates hints).length (fun n => do
     let i := Syntax.mkNumLit (toString n)
-    `(term| (SpendingSearch.acceptanceCandidates $inputs)[$i]'(by decide))) tryReplacementError
+    `(term| (SpendingSearch.acceptanceCandidates $inputs)[$i]'(by decide)))
+    tryReplacementError (tryFunded hints)
 
 end Formal.Universal.Properties.UP013

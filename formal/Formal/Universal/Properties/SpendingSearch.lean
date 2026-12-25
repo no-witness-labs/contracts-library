@@ -117,4 +117,37 @@ def acceptanceCandidates (tags : List Nat) : List TxM023.Leaves := Id.run do
       ({base := {base with validFrom, redeemer := .Constr tag []}} : TxM023.Leaves)
   return prior ++ extra.take extraLimit
 
+/-- Prepare the schema once. Each byte field gets its own sample key and
+    the single integer field stays symbolic. -/
+def fundedLayout? (tags : List Nat) : Option (Nat × List (Option Nat) × List Nat) := do
+  let layout ← unpackUpTo maxRecordFields tags
+  guard (!layout.actions.isEmpty && layout.fields.count .integer == 1)
+  let mut keys := 0
+  let mut slots := #[]
+  for kind in layout.fields do
+    match kind with
+    | .bytes =>
+      slots := slots.push (some keys)
+      keys := keys + 1
+    | .integer => slots := slots.push none
+    | .byteList => failure
+  guard (keys ≥ 2)
+  return (layout.constructorTag, slots.toList, layout.actions.take extraLimit)
+
+structure RecordPayment where
+  total : Int
+  field : Int
+  tag : Int
+
+def funded (ctor : Nat) (slots : List (Option Nat)) (p : RecordPayment) : TxM023.Leaves :=
+  let seed := TxM016.candidates[0]'(by decide)
+  let fields := slots.map fun slot => match slot with
+    | some i => Data.B (sampleKey i)
+    | none => Data.I p.field
+  ⟨{seed with
+    ownAda := p.total
+    datum := .Constr ctor fields
+    redeemer := .Constr p.tag []
+    feeInput := some (sampleKey 3, seed.fee)}, none⟩
+
 end Formal.Universal.Properties.SpendingSearch

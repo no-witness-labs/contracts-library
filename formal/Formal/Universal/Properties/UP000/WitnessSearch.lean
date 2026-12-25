@@ -14,40 +14,9 @@ open TxModels.TxM023 (Leaves)
 /-- The existential still ranges over all TxM-023 leaves. -/
 abbrev suggestions := SpendingSearch.acceptanceCandidates
 
-open Workflow.Preparation.Compatibility.SimpleRecord
+open SpendingSearch (RecordPayment funded)
 
-/-- Prepare the schema once. Each byte field gets its own sample key and
-    the single integer field stays symbolic. -/
-def fundedLayout? (tags : List Nat) : Option (Nat × List (Option Nat) × List Nat) := do
-  let layout ← unpackUpTo SpendingSearch.maxRecordFields tags
-  guard (!layout.actions.isEmpty && layout.fields.count .integer == 1)
-  let mut keys := 0
-  let mut slots := #[]
-  for kind in layout.fields do
-    match kind with
-    | .bytes =>
-      slots := slots.push (some keys)
-      keys := keys + 1
-    | .integer => slots := slots.push none
-    | .byteList => failure
-  guard (keys ≥ 2)
-  return (layout.constructorTag, slots.toList, layout.actions.take extraLimit)
-
-private structure RecordPayment where
-  total : Int
-  field : Int
-  tag : Int
-
-private def funded (ctor : Nat) (slots : List (Option Nat)) (p : RecordPayment) : Leaves :=
-  let seed := TxModels.TxM016.candidates[0]'(by decide)
-  let fields := slots.map fun slot => match slot with
-    | some i => PlutusCore.Data.Data.B (SpendingSearch.sampleKey i)
-    | none => PlutusCore.Data.Data.I p.field
-  ⟨{seed with
-    ownAda := p.total
-    datum := .Constr ctor fields
-    redeemer := .Constr p.tag []
-    feeInput := some (SpendingSearch.sampleKey 3, seed.fee)}, none⟩
+abbrev fundedLayout? := SpendingSearch.fundedLayout?
 
 /-- Funding the fee separately leaves the full input amount for one payment.
     The declared action restriction is local to this witness search. -/
