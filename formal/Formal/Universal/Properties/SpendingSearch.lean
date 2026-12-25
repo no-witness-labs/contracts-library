@@ -81,7 +81,8 @@ private def sample (key : ByteString) : Kind → Data
   | .byteList => .List []
   | .integer => .I 1
 
-private def sampleKey (index : Nat) : ByteString := key (index + 3)
+/-- The first two sample keys are the signer and recipient of the single payment. -/
+def sampleKey (index : Nat) : ByteString := key (index + 3)
 
 private def sampleFields (offset : Nat) (fields : List Kind) : List Data :=
   fields.zipIdx.map fun (kind, i) => sample (sampleKey (offset + i)) kind

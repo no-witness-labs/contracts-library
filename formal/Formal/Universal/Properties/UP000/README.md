@@ -56,14 +56,24 @@ Lean checks `validScriptContext` and a unit halt on the supplied program
 before accepting a concrete witness. The diagnostic gives the zero-based
 index in that program's candidate list.
 
+After a miss, Blaster can search for one key payment with a separate input
+covering the fee. This search uses records with one integer and two or three
+byte strings. It preserves field order and uses distinct sample keys. The
+first key signs and the second receives the full script input amount.
+The amount, integer field and action tag vary. The tag must be one of
+the first eight declared fieldless actions. Z3 gets up to five seconds for
+this optional query. Lean preparation and the remaining searches still
+share the 300-second pairing limit. An inconclusive query leaves the
+original existential available.
+
 Blaster can also search an ADA-only layout with two key payments.
 The input amount, fee, validity start and first payment vary independently.
 The second payment receives the balance.
 The keys, signers, datum, redeemer and other fields stay fixed in this search.
-A witness in this layout proves existence on TxM-023. The symbolic search
-does not print a concrete transaction.
+A witness in either layout proves existence on TxM-023. The symbolic
+search does not print a concrete transaction.
 
-If the symbolic layout misses, Lean tries a stronger nonacceptance proof.
+If the symbolic searches miss, Lean tries a stronger nonacceptance proof.
 It checks whether the program can return unit on any serialized datum within
 1,000,000 CEK steps. Every modeled context has such an encoding. A proof
 that none can return unit rules out the entire family. If this attempt
